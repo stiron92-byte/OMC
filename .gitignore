@@ -30,6 +30,11 @@ env/
 .vscode/
 *.swp
 *.swo
+.cursorrules
+.cursorrules.bak
+
+# Node
+node_modules/
 
 # Environment variables
 .env
@@ -39,4 +44,7 @@ env/
 *.log
 
 # Docker
-.docker/ 
+.docker/
+
+# OS
+.DS_Store
