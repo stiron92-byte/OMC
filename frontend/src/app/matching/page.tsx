@@ -9,15 +9,6 @@ const MatchingPage = () => {
   const [isMatching, setIsMatching] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-//testtestststs 
-//ㅇㅇㅇㅇ
-  const tabItems = [
-    { id: 'home', icon: Home, label: '홈', path: '/' },
-    { id: 'matching', icon: Users, label: '1:1매칭', path: '/matching' },
-    { id: 'call', icon: Phone, label: '88통화', path: '/call' },
-    { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
-    { id: 'login', icon: User, label: '로그인', path: '/login' },
-  ];
 
   // 매칭된 상대방 정보
   const matchedProfile = {
@@ -330,7 +321,7 @@ const MatchingPage = () => {
             <span>매칭 시작하기</span>
           </button>
         </div>
-        <TabBarNavigation tabItems={tabItems} />
+        <TabBarNavigation/>
       </div>
     </div>
   );

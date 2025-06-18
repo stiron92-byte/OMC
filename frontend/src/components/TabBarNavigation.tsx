@@ -1,24 +1,45 @@
+// components/TabBarNavigation.tsx
+'use client';
 import { useRouter, usePathname } from 'next/navigation';
+import { useTabItems } from '@/hooks/useTabItems';
 import TabBar from './TabBar';
 
-interface TabItem {
-  id: string;
-  icon: React.ComponentType<any>;
-  label: string;
-  path: string;
-}
-
-interface TabBarNavigationProps {
-  tabItems: TabItem[];
-}
-
-export default function TabBarNavigation({ tabItems }: TabBarNavigationProps) {
+export default function TabBarNavigation() {
   const router = useRouter();
   const pathname = usePathname();
-  const activeTab = tabItems.find(item => item.path === pathname)?.id || tabItems[0].id;
-  const handleTabChange = (id: string) => {
-    const tab = tabItems.find(item => item.id === id);
-    if (tab && tab.path) router.push(tab.path);
+  const tabItems = useTabItems();
+  
+  // 현재 경로에 맞는 활성 탭 찾기
+  const getActiveTab = () => {
+    // 정확한 경로 매칭 우선
+    const exactMatch = tabItems.find(item => item.path === pathname);
+    if (exactMatch) return exactMatch.id;
+    
+    // 부분 매칭 (예: /profile/edit -> profile)
+    const partialMatch = tabItems.find(item => 
+      item.path !== '/' && pathname.startsWith(item.path)
+    );
+    if (partialMatch) return partialMatch.id;
+    
+    // 기본값
+    return tabItems[0]?.id || 'home';
   };
-  return <TabBar tabItems={tabItems} activeTab={activeTab} setActiveTab={handleTabChange} />;
-} 
+
+  const activeTab = getActiveTab();
+
+  const handleTabChange = (id: string) => {
+    console.log('탭 변경:', id);
+    const tab = tabItems.find(item => item.id === id);
+    if (tab && tab.path) {
+      router.push(tab.path);
+    }
+  };
+
+  return (
+    <TabBar 
+      tabItems={tabItems} 
+      activeTab={activeTab} 
+      setActiveTab={handleTabChange} 
+    />
+  );
+}

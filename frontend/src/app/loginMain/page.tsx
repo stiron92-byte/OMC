@@ -1,17 +1,9 @@
 'use client'
 import React, { useState, useRef } from 'react';
 import { Heart, Play, Home, Users, Phone, Bell, User, Camera, Sparkles, MessageCircle, Menu, Volume2, X, Image, CameraIcon, FileText, AlertCircle } from 'lucide-react';
-import TabBar from '@/components/TabBar';
 import { usePathname, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
-
-const tabItems = [
-  { id: 'home', icon: Home, label: '홈', path: '/' },
-  { id: 'matching', icon: Users, label: '1:1매칭', path: '/matching' },
-  { id: 'call', icon: Phone, label: '88통화', path: '/call' },
-  { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
-  { id: 'login', icon: User, label: '마이페이지', path: '/mypage' },
-];
+import TabBarNavigation from '@/components/TabBarNavigation';
 
 const LoveAppMain = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(true); // 로그인 상태로 변경
@@ -29,14 +21,6 @@ const LoveAppMain = () => {
     registrationProgress: 75 // 회원가입 진행률 (%)
   };
   
-  const activeTab = tabItems.find(item => item.path === pathname)?.id || 'home';
-
-  const handleTabChange = (id) => {
-    const tab = tabItems.find(item => item.id === id);
-    if (tab && tab.path) {
-      router.push(tab.path);
-    }
-  };
 
   // 카메라 모달 열기
   const handleCameraClick = () => {
@@ -365,7 +349,7 @@ const LoveAppMain = () => {
       />
 
       {/* Bottom Navigation */}
-      <TabBar tabItems={tabItems} activeTab={activeTab} setActiveTab={handleTabChange} />
+      <TabBarNavigation/>
     </div>
   );
 };

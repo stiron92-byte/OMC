@@ -11,13 +11,7 @@ const NotificationPage = () => {
   const [mounted, setMounted] = useState(false);
   const router = useRouter();
 
-  const tabItems = [
-    { id: 'home', icon: Home, label: '홈', path: '/' },
-    { id: 'matching', icon: Users, label: '1:1매칭', path: '/matching' },
-    { id: 'call', icon: Phone, label: '88통화', path: '/call' },
-    { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
-    { id: 'mypage', icon: User, label: '마이페이지', path: '/mypage' },
-  ];
+
 
   // 알림 데이터 (실제로는 API에서 가져올 데이터)
   const notificationData = [
@@ -299,7 +293,7 @@ const NotificationPage = () => {
         </div>
       </div>
 
-      <TabBarNavigation tabItems={tabItems} />
+      <TabBarNavigation/>
     </div>
   );
 };

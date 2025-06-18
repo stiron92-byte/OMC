@@ -1,37 +1,149 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Heart, ArrowLeft, Eye, EyeOff, Mail, Lock, MessageCircle, User, Home, Users, Phone, Bell } from 'lucide-react';
 import TabBarNavigation from '@/components/TabBarNavigation';
 import Header from '@/components/Header';
 import { useRouter } from 'next/navigation';
+import { useAuthActions, useAuthLoading, useSocialLoading, useLoginAttempts } from '@/store/AuthContext';
+
 
 const LoginPage = () => {
+  const router = useRouter();
+  
+  // 로컬 상태
   const [showPassword, setShowPassword] = useState(false);
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
-  const router = useRouter();
+  const [loginError, setLoginError] = useState('');
 
-  const tabItems = [
-    { id: 'home', icon: Home, label: '홈', path: '/' },
-    { id: 'matching', icon: Users, label: '1:1매칭', path: '/matching' },
-    { id: 'call', icon: Phone, label: '88통화', path: '/call' },
-    { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
-    { id: 'login', icon: User, label: '로그인', path: '/login' },
-  ];
+  // 스토어 상태 및 액션
+  const { login, socialLogin, requestPasswordReset } = useAuthActions();
+  const loading = useAuthLoading();
+  const socialLoading = useSocialLoading();
+  const { attempts, maxAttempts, remainingAttempts, isLocked, remainingLockTime } = useLoginAttempts();
 
   const socialLogins = [
-    { name: 'Google', color: 'from-red-500 to-orange-500', icon: '🔍' },
-    { name: 'KakaoTalk', color: 'from-yellow-400 to-yellow-500', icon: '💬' },
-    { name: 'Apple', color: 'from-gray-800 to-black', icon: '🍎' },
-    { name: 'Naver', color: 'from-green-500 to-green-600', icon: 'N' }
+    { name: 'Google', color: 'from-red-500 to-orange-500', icon: '🔍', key: 'google' },
+    { name: 'KakaoTalk', color: 'from-yellow-400 to-yellow-500', icon: '💬', key: 'kakao' },
+    { name: 'Apple', color: 'from-gray-800 to-black', icon: '🍎', key: 'apple' },
+    { name: 'Naver', color: 'from-green-500 to-green-600', icon: 'N', key: 'naver' }
   ];
 
-  const handleSignupClick = () => {
+  // 로그인 처리
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
 
-    router.push('/signup')
+    // 입력 검증
+    if (!id.trim()) {
+      setLoginError('아이디를 입력해주세요.');
+      return;
+    }
+
+    if (!password.trim()) {
+      setLoginError('비밀번호를 입력해주세요.');
+      return;
+    }
+
+    // 계정 잠금 확인
+    if (isLocked) {
+      setLoginError(`계정이 잠겨있습니다. ${remainingLockTime}분 후 다시 시도해주세요.`);
+      return;
+    }
+
+    try {
+      const result = await login({ id: id.trim(), password });
+
+      if (result.success) {
+        // 로그인 성공 - 메인 페이지로 이동
+        router.push('/');
+      } else {
+        setLoginError(result.error);
+        
+        // 로그인 시도 실패 경고
+        if (result.attempts) {
+          const remaining = maxAttempts - result.attempts;
+          if (remaining > 0) {
+            setLoginError(`${result.error} (남은 시도: ${remaining}회)`);
+          }
+        }
+      }
+    } catch (error) {
+      setLoginError('로그인 중 오류가 발생했습니다.');
+    }
   };
+
+  // 소셜 로그인 처리
+  const handleSocialLogin = async (provider: string) => {
+    try {
+      const result = await socialLogin(provider);
+      
+      if (result.success) {
+        router.push('/');
+      } else {
+        setLoginError(result.error);
+      }
+    } catch (error) {
+      setLoginError(`${provider} 로그인 중 오류가 발생했습니다.`);
+    }
+  };
+
+  // 비밀번호 찾기
+  const handleForgotPassword = async () => {
+    if (!id.trim()) {
+      setLoginError('비밀번호를 찾으려면 먼저 아이디를 입력해주세요.');
+      return;
+    }
+
+    try {
+      const result = await requestPasswordReset(id.trim());
+      
+      if (result.success) {
+        alert(result.message);
+      } else {
+        setLoginError(result.error);
+      }
+    } catch (error) {
+      setLoginError('비밀번호 재설정 요청 중 오류가 발생했습니다.');
+    }
+  };
+
+  const handleSignupClick = () => {
+    router.push('/signup');
+  };
+
+  // 입력값 변경시 에러 메시지 초기화
+  useEffect(() => {
+    if (loginError) {
+      setLoginError('');
+    }
+  }, [id, password]);
+
+  // 계정 잠금 상태 표시
+  if (isLocked) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex flex-col max-w-md mx-auto relative overflow-hidden">
+        <Header />
+        <main className="flex-1 px-6 relative z-10 flex items-center justify-center">
+          <div className="text-center">
+            <div className="w-20 h-20 bg-gradient-to-r from-red-500 to-red-600 rounded-full mx-auto flex items-center justify-center shadow-2xl mb-6">
+              <Lock className="w-10 h-10 text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-white mb-4">계정이 잠겼습니다</h1>
+            <p className="text-gray-300 mb-4">
+              로그인 시도 횟수를 초과하여 계정이 일시적으로 잠겼습니다.
+            </p>
+            <p className="text-pink-400 text-lg font-semibold">
+              {remainingLockTime}분 후 다시 시도할 수 있습니다.
+            </p>
+          </div>
+        </main>
+        <TabBarNavigation/>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex flex-col max-w-md mx-auto relative overflow-hidden">
@@ -58,8 +170,24 @@ const LoginPage = () => {
           <p className="text-gray-300">다시 만나서 반가워요!</p>
         </div>
 
+        {/* Error Message */}
+        {loginError && (
+          <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl">
+            <p className="text-red-300 text-sm text-center">{loginError}</p>
+          </div>
+        )}
+
+        {/* Login Attempts Warning */}
+        {attempts > 0 && !isLocked && (
+          <div className="mb-4 p-3 bg-yellow-500/20 border border-yellow-500/50 rounded-xl">
+            <p className="text-yellow-300 text-sm text-center">
+              로그인 실패: {attempts}/{maxAttempts} (남은 시도: {remainingAttempts}회)
+            </p>
+          </div>
+        )}
+
         {/* Login Form */}
-        <div className="space-y-4 mb-6">
+        <form onSubmit={handleLogin} className="space-y-4 mb-6">
           <div className="relative">
             <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
               <Mail className="w-5 h-5 text-gray-400" />
@@ -69,7 +197,8 @@ const LoginPage = () => {
               placeholder="아이디"
               value={id}
               onChange={(e) => setId(e.target.value)}
-              className="w-full pl-12 pr-4 py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all duration-200 text-white placeholder-gray-400"
+              disabled={loading}
+              className="w-full pl-12 pr-4 py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all duration-200 text-white placeholder-gray-400 disabled:opacity-50"
             />
           </div>
           <div className="relative">
@@ -81,12 +210,14 @@ const LoginPage = () => {
               placeholder="비밀번호"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full pl-12 pr-12 py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all duration-200 text-white placeholder-gray-400"
+              disabled={loading}
+              className="w-full pl-12 pr-12 py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all duration-200 text-white placeholder-gray-400 disabled:opacity-50"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-4 top-1/2 transform -translate-y-1/2"
+              disabled={loading}
+              className="absolute right-4 top-1/2 transform -translate-y-1/2 disabled:opacity-50"
             >
               {showPassword ? 
                 <EyeOff className="w-5 h-5 text-gray-400 hover:text-gray-300" /> : 
@@ -94,15 +225,31 @@ const LoginPage = () => {
               }
             </button>
           </div>
-          <button className="w-full bg-gradient-to-r from-pink-600 to-purple-600 text-white py-4 rounded-2xl font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:scale-[1.02] transition-all duration-200">
-            로그인
+          <button 
+            type="submit"
+            disabled={loading || !id.trim() || !password.trim()}
+            className="w-full bg-gradient-to-r from-pink-600 to-purple-600 text-white py-4 rounded-2xl font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:scale-[1.02] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+          >
+            {loading ? (
+              <div className="flex items-center justify-center">
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                로그인 중...
+              </div>
+            ) : (
+              '로그인'
+            )}
           </button>
-        </div>
+        </form>
 
         {/* Forgot Password */}
         {!isSignUp && (
           <div className="text-center mb-6">
-            <button className="text-pink-400 hover:text-pink-300 font-medium transition-colors duration-200">
+            <button 
+              type="button"
+              onClick={handleForgotPassword}
+              disabled={loading}
+              className="text-pink-400 hover:text-pink-300 font-medium transition-colors duration-200 disabled:opacity-50"
+            >
               비밀번호를 잊으셨나요?
             </button>
           </div>
@@ -120,11 +267,19 @@ const LoginPage = () => {
           {socialLogins.map((social, index) => (
             <button
               key={index}
-              className="flex items-center justify-center space-x-2 py-3 px-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl hover:bg-white/20 transition-all duration-200 hover:scale-[1.02]"
-              onClick={e => social.name === '회원가입' ? e.preventDefault() : undefined}
+              type="button"
+              onClick={() => handleSocialLogin(social.key)}
+              disabled={loading || socialLoading[social.key]}
+              className="flex items-center justify-center space-x-2 py-3 px-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl hover:bg-white/20 transition-all duration-200 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
             >
-              <span className="text-xl">{social.icon}</span>
-              <span className="text-sm font-medium text-white">{social.name}</span>
+              {socialLoading[social.key] ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              ) : (
+                <span className="text-xl">{social.icon}</span>
+              )}
+              <span className="text-sm font-medium text-white">
+                {socialLoading[social.key] ? '연결 중...' : social.name}
+              </span>
             </button>
           ))}
         </div>
@@ -135,6 +290,7 @@ const LoginPage = () => {
             {isSignUp ? '이미 계정이 있으신가요?' : '아직 계정이 없으신가요?'}
           </span>
           <button
+            type="button"
             className="ml-2 text-pink-400 hover:text-pink-300 font-semibold transition-colors duration-200"
             onClick={handleSignupClick}
           >
@@ -148,7 +304,7 @@ const LoginPage = () => {
         <p>로그인 시 <span className="text-pink-400">이용약관</span> 및 <span className="text-pink-400">개인정보처리방침</span>에 동의하는 것으로 간주됩니다.</p>
       </footer>
       
-      <TabBarNavigation tabItems={tabItems} />
+      <TabBarNavigation/>
     </div>
   );
 };

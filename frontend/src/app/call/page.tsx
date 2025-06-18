@@ -17,13 +17,7 @@ const BellIcon = Bell as React.ComponentType<React.SVGProps<SVGSVGElement>>;
 const UserIcon = User as React.ComponentType<React.SVGProps<SVGSVGElement>>;
 
 const CallPage = () => {
-    const tabItems = [
-        { id: 'home', icon: HomeIcon, label: '홈', path: '/' },
-        { id: 'matching', icon: UsersIcon, label: '1:1매칭', path: '/matching' },
-        { id: 'call', icon: PhoneIcon, label: '88통화', path: '/call' },
-        { id: 'notification', icon: BellIcon, label: '알림', path: '/notification' },
-        { id: 'login', icon: UserIcon, label: '로그인', path: '/login' },
-      ];
+
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isEventTime, setIsEventTime] = useState(false);
   const [timeToEvent, setTimeToEvent] = useState('');
@@ -290,7 +284,7 @@ const CallPage = () => {
           )}
         </div>
       </div>
-      <TabBarNavigation tabItems={tabItems} />
+      <TabBarNavigation/>
     </div>
   );
 };

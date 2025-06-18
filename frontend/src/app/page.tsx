@@ -1,20 +1,19 @@
 'use client'
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Heart, Play, Home, Users, Phone, Bell, User, Camera, Sparkles, MessageCircle, Menu, Volume2, X, Image, CameraIcon } from 'lucide-react';
-import TabBar from '@/components/TabBar';
+import TabBarNavigation from '@/components/TabBarNavigation';
 import { usePathname, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
+import { useAuth, useIsAuthenticated, useUser } from '@/store/AuthContext';
 
-const tabItems = [
-  { id: 'home', icon: Home, label: '홈', path: '/' },
-  { id: 'matching', icon: Users, label: '1:1매칭', path: '/matching' },
-  { id: 'call', icon: Phone, label: '88통화', path: '/call' },
-  { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
-  { id: 'login', icon: User, label: '로그인', path: '/login' },
-];
+
 
 const LoveAppMain = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // 🔍 인증 상태 가져오기
+  const { state: authState } = useAuth();
+  const isAuthenticated = useIsAuthenticated();
+  const user = useUser();
+
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const pathname = usePathname();
@@ -22,17 +21,36 @@ const LoveAppMain = () => {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   
-  const activeTab = tabItems.find(item => item.path === pathname)?.id || 'home';
 
-  const handleTabChange = (id) => {
-    const tab = tabItems.find(item => item.id === id);
-    if (tab && tab.path) {
-      router.push(tab.path);
+  // 🔍 컴포넌트 마운트시 로그인 정보 확인
+  useEffect(() => {
+    console.log('=== 메인페이지 로그인 정보 확인 ===');
+    console.log('1. isAuthenticated:', isAuthenticated);
+    console.log('2. user 정보:', user);
+    console.log('3. 전체 authState:', authState);
+    console.log('4. localStorage accessToken:', 
+      typeof window !== 'undefined' ? localStorage.getItem('accessToken') : 'undefined'
+    );
+    console.log('===============================');
+  }, [isAuthenticated, user, authState]);
+
+  // 🔍 로그인 상태 변경시마다 로그 출력
+  useEffect(() => {
+    console.log('🔄 로그인 상태 변경 감지!');
+    console.log('- isAuthenticated:', isAuthenticated);
+    console.log('- user:', user);
+    
+    if (isAuthenticated && user) {
+      console.log(`✅ ${user.nickname || user.name}님이 로그인했습니다!`);
+    } else {
+      console.log('❌ 로그아웃 상태입니다.');
     }
-  };
+  }, [isAuthenticated, user]);
+
 
   // 카메라 모달 열기
   const handleCameraClick = () => {
+    console.log('📷 카메라 버튼 클릭 - 로그인 상태:', isAuthenticated);
     setShowCameraModal(true);
   };
 
@@ -56,12 +74,18 @@ const LoveAppMain = () => {
   const handleFileSelect = (event) => {
     const file = event.target.files[0];
     if (file) {
+      console.log('📸 이미지 선택됨:', {
+        fileName: file.name,
+        fileSize: file.size,
+        user: user?.name || '익명',
+        isAuthenticated
+      });
+
       const reader = new FileReader();
       reader.onload = (e) => {
         setSelectedImage(e.target.result);
-        // 여기서 이미지 업로드 처리를 할 수 있습니다
-        console.log('선택된 이미지:', file);
-        alert('이미지가 선택되었습니다!');
+        console.log('✅ 이미지 로드 완료');
+        alert(`${user?.nickname || user?.name || '사용자'}님의 이미지가 선택되었습니다!`);
       };
       reader.readAsDataURL(file);
     }
@@ -96,6 +120,13 @@ const LoveAppMain = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-900 via-purple-900 to-pink-900 text-white relative overflow-hidden">
+      {/* 🔍 디버그 정보 표시 (개발용)
+      <div className="fixed top-4 right-4 bg-black/80 text-white p-2 rounded text-xs z-50 max-w-xs">
+        <div>로그인: {isAuthenticated ? '✅' : '❌'}</div>
+        <div>사용자: {user?.nickname || '없음'}</div>
+        <div>ID: {user?.id || '없음'}</div>
+      </div> */}
+
       {/* Background Elements */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {/* Stars */}
@@ -140,7 +171,9 @@ const LoveAppMain = () => {
           <div className="bg-white/10 backdrop-blur-md rounded-full px-8 py-4 mb-12 border border-white/20">
             <div className="flex items-center justify-between">
               <div className="text-left">
-                <h2 className="text-lg font-medium mb-1">오늘의 추천</h2>
+                <h2 className="text-lg font-medium mb-1">
+                  {isAuthenticated ? `${user?.nickname || user?.name}님을 위한 추천` : '오늘의 추천'}
+                </h2>
                 <p className="text-white/80">호흡 이완 명상</p>
               </div>
               <button className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
@@ -177,8 +210,6 @@ const LoveAppMain = () => {
                 <div className="absolute -bottom-4 -left-4 w-6 h-6 bg-purple-400/30 rounded-full backdrop-blur-sm flex items-center justify-center">
                   <Heart className="w-3 h-3 text-white" fill="currentColor" />
                 </div>
-                
-
               </div>
               
               {/* Glow effect */}
@@ -191,7 +222,12 @@ const LoveAppMain = () => {
           </div>
 
           <p className="text-white/80 text-lg mb-8">
-            {selectedImage ? '멋진 프로필 사진이네요!' : '바로 지금, 꿈의 사랑을 만나보세요'}
+            {isAuthenticated 
+              ? `안녕하세요 ${user?.nickname || user?.name}님! ${selectedImage ? '멋진 프로필 사진이네요!' : '오늘도 멋진 하루 되세요!'}`
+              : selectedImage 
+                ? '멋진 프로필 사진이네요!' 
+                : '바로 지금, 꿈의 사랑을 만나보세요'
+            }
           </p>
         </div>
 
@@ -224,14 +260,31 @@ const LoveAppMain = () => {
         {/* Quick Actions */}
         <div className="grid grid-cols-3 gap-4">
           <button 
-            onClick={() => setIsLoggedIn(!isLoggedIn)}
+            onClick={() => {
+              console.log('💕 1:1 매칭 버튼 클릭 - 로그인 상태:', isAuthenticated);
+              if (!isAuthenticated) {
+                console.log('🚫 로그인이 필요합니다. 로그인 페이지로 이동합니다.');
+                router.push('/login');
+              } else {
+                console.log('✅ 로그인 상태 확인됨. 매칭 페이지로 이동합니다.');
+                router.push('/matching');
+              }
+            }}
             className="bg-white/10 backdrop-blur-md rounded-xl p-4 text-center border border-white/20 hover:bg-white/20 transition-all duration-200"
           >
             <Users className="w-8 h-8 text-white/80 mx-auto mb-2" />
             <span className="text-white/80 text-sm">1:1 매칭</span>
           </button>
           
-          <button className="bg-white/10 backdrop-blur-md rounded-xl p-4 text-center border border-white/20 hover:bg-white/20 transition-all duration-200">
+          <button 
+            onClick={() => {
+              console.log('💬 채팅 버튼 클릭 - 로그인 상태:', isAuthenticated);
+              if (!isAuthenticated) {
+                router.push('/login');
+              }
+            }}
+            className="bg-white/10 backdrop-blur-md rounded-xl p-4 text-center border border-white/20 hover:bg-white/20 transition-all duration-200"
+          >
             <MessageCircle className="w-8 h-8 text-white/80 mx-auto mb-2" />
             <span className="text-white/80 text-sm">채팅</span>
           </button>
@@ -310,10 +363,8 @@ const LoveAppMain = () => {
         className="hidden"
       />
 
-      {/* 선택된 이미지 미리보기 삭제 - 메인 영역에 표시되므로 불필요 */}
-
       {/* Bottom Navigation */}
-      <TabBar tabItems={tabItems} activeTab={activeTab} setActiveTab={handleTabChange} />
+      <TabBarNavigation/>
     </div>
   );
 };
