@@ -58,7 +58,7 @@ const NotificationPage = () => {
       message: '수진님이 회원님에게 관심을 표현했습니다',
       time: '3시간 전',
       isRead: true,
-      avatar: '/img/senior_woman.png',
+      avatar: '/img/young_woman.png',
       action: 'view_profile'
     },
     {
