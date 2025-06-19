@@ -208,13 +208,6 @@ const MatchingResultPage = () => {
           >
             프로필 확인하기
           </button>
-          
-          <button 
-            onClick={() => router.push('/matching')}
-            className="w-full bg-white/10 backdrop-blur-md border border-white/20 text-white py-3 rounded-2xl font-medium transition-all duration-200 hover:bg-white/20"
-          >
-            다른 매칭 찾기
-          </button>
         </div>
       </div>
     </div>

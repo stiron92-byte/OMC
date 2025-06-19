@@ -1,6 +1,6 @@
 // hooks/useTabItems.ts
 import { Home, Users, Phone, Bell, User, UserCheck } from 'lucide-react';
-import { useIsAuthenticated, useUser } from '@/store/AuthContext';
+import { useIsAuthenticated, useUser } from '@/app/login/store/AuthContext';
 
 export interface TabItem {
   id: string;

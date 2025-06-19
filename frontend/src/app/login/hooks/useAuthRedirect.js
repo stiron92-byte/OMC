@@ -2,22 +2,23 @@
 "use client";
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from './useAuth';
+import { useAuth } from '../store/AuthContext';
 
 export function useAuthRedirect(redirectTo = '/login', requireAuth = true) {
-  const { isAuthenticated, loading, hasHydrated, mounted } = useAuth();
+  const { state } = useAuth();
+  const { isAuthenticated, loading } = state;
   const router = useRouter();
 
   useEffect(() => {
-    // 하이드레이션과 마운트가 모두 완료된 후에만 리다이렉트
-    if (hasHydrated && mounted && !loading) {
+    // 로딩이 완료된 후에만 리다이렉트
+    if (!loading) {
       if (requireAuth && !isAuthenticated) {
         router.push(redirectTo);
       } else if (!requireAuth && isAuthenticated) {
         router.push('/');
       }
     }
-  }, [isAuthenticated, loading, hasHydrated, mounted, router, redirectTo, requireAuth]);
+  }, [isAuthenticated, loading, router, redirectTo, requireAuth]);
 
-  return { isAuthenticated, loading, hasHydrated };
+  return { isAuthenticated, loading, hasHydrated: true };
 }

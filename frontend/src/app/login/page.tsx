@@ -4,7 +4,7 @@ import { Heart, ArrowLeft, Eye, EyeOff, Mail, Lock, MessageCircle, User, Home, U
 import TabBarNavigation from '@/components/TabBarNavigation';
 import Header from '@/components/Header';
 import { useRouter } from 'next/navigation';
-import { useAuthActions, useAuthLoading, useSocialLoading, useLoginAttempts } from '@/store/AuthContext';
+import { useAuthActions, useAuthLoading, useSocialLoading, useLoginAttempts } from './store/AuthContext';
 
 
 const LoginPage = () => {
