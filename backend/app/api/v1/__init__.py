@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1 import auth, users, survey, matching
+from app.api.v1 import auth, users, survey, matching, user_reviews, payments, support_tickets, heart_transactions, user_heart_wallet, user_notifications, user_profiles, user_ideal_preferences, user_ideal_result
 
 api_router = APIRouter()
 
@@ -7,4 +7,13 @@ api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(users.router)
 api_router.include_router(survey.router)
-api_router.include_router(matching.router) 
+api_router.include_router(matching.router)
+api_router.include_router(user_reviews.router, prefix="/user-reviews", tags=["유저 리뷰"])
+api_router.include_router(payments.router, prefix="/payments", tags=["결제 내역"])
+api_router.include_router(support_tickets.router, prefix="/support-tickets", tags=["고객 문의"])
+api_router.include_router(heart_transactions.router, prefix="/heart-transactions", tags=["하트 거래 내역"])
+api_router.include_router(user_heart_wallet.router, prefix="/user-heart-wallet", tags=["하트 지갑"])
+api_router.include_router(user_notifications.router, prefix="/user-notifications", tags=["유저 알림"])
+api_router.include_router(user_profiles.router, prefix="/user-profiles", tags=["유저 프로필"])
+api_router.include_router(user_ideal_preferences.router, prefix="/user-ideal-preferences", tags=["이상형 선호"])
+api_router.include_router(user_ideal_result.router, prefix="/user-ideal-result", tags=["이상형 결과"]) 

@@ -3,10 +3,10 @@ from scipy.spatial.distance import cosine
 from typing import List, Dict, Tuple
 import json
 from sqlalchemy.orm import Session
-from app.models.personality import User, UserResponse, PersonalityQuestion
-from datetime import datetime
 from app.models.user import User, PartnerPreference, Match
+from datetime import datetime
 from app.utility.database import survey_collection
+from app.schemas.user import UserResponse
 
 class MatchingService:
     def __init__(self, db: Session):

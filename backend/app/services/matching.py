@@ -1,6 +1,6 @@
 from typing import List, Dict, Any
 from sqlalchemy.orm import Session
-from app.models.personality import User
+from app.models.user import User
 from app.database import mongodb
 
 class MatchingService:

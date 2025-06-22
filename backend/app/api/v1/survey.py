@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
-from app.models.personality import User, UserResponse, PersonalityQuestion
+from app.models.user import User
 from app.schemas.survey import SurveyResponse, PartnerPreference
 from app.services.matching import MatchingService
 
