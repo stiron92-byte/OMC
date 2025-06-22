@@ -18,43 +18,128 @@ npm start
 
 ```
 /omc
-├── backend/                    # 백엔드 로직 및 서버 관련 코드
-├── frontend/                   # 프론트엔드(화면단) 코드
-│   ├── .next/                  # Next.js 빌드 결과물
-│   ├── node_modules/           # 의존성 모듈
-│   ├── public/                 # 정적 파일
-│   ├── src/                    # 소스 코드
-│   │   ├── app/                # Next.js App Router 페이지
-│   │   ├── components/         # 재사용 가능한 UI 컴포넌트
-│   │   ├── hooks/              # 커스텀 React 훅
-│   │   ├── store/              # 상태 관리 (Zustand 등)
-│   │   ├── utils/              # 유틸리티 함수
-│   │   ├── lib/                # 라이브러리 설정
-│   │   └── data/               # 정적 데이터
-│   ├── test/                   # 테스트 파일
-│   ├── package.json            # 프로젝트 설정 및 의존성
-│   ├── tailwind.config.js      # Tailwind CSS 설정
-│   ├── tsconfig.json           # TypeScript 설정
-│   ├── next.config.ts          # Next.js 설정
-│   └── README.md               # 프론트엔드 문서
-├── publish/                    # UI/UX, 디자인, 스타일, 컴포넌트 등
-│   ├── .next/                  # Next.js 빌드 결과물
-│   ├── node_modules/           # 의존성 모듈
-│   ├── public/                 # 정적 파일
-│   ├── src/                    # 소스 코드
-│   │   ├── app/                # Next.js App Router 페이지
-│   │   ├── components/         # UI 컴포넌트
-│   │   └── data/               # 데이터 파일
-│   ├── test/                   # 테스트 파일
-│   ├── package.json            # 프로젝트 설정 및 의존성
-│   ├── tailwind.config.js      # Tailwind CSS 설정
-│   ├── tsconfig.json           # TypeScript 설정
-│   ├── next.config.ts          # Next.js 설정
-│   └── README.md               # 퍼블리싱 문서
-├── .git/                       # git 버전 관리 폴더
-├── .gitignore                  # git 무시 파일 목록
-├── .cursorrules.bak            # 커서 관련 설정 백업 파일
-└── README.md                   # 프로젝트 설명 파일
+├── 📁 backend/                   # 🐍 백엔드 서버 (Python/FastAPI)
+│   ├── app/                      # FastAPI 애플리케이션
+│   │   ├── api/                  # API 라우터
+│   │   │   └── v1/               # API v1 라우트
+│   │   ├── models/               # 데이터베이스 모델 (SQLAlchemy)
+│   │   ├── schemas/              # Pydantic 스키마 (데이터 검증)
+│   │   ├── services/             # 비즈니스 로직 서비스
+│   │   └── utility/              # 유틸리티 함수
+│   ├── requirements.txt          # Python 의존성
+│   ├── docker-compose.yml        # Docker 컨테이너 설정
+│   ├── Dockerfile                # Docker 이미지 빌드 설정
+│   └── test.py                   # 테스트 파일
+│
+│
+=============================================================================
+│
+│
+│
+├── 📁 frontend/                  # ⚛️ 프론트엔드 애플리케이션 (React/Next.js)
+│   ├── .next/                    # Next.js 빌드 결과물
+│   ├── node_modules/             # 의존성 모듈
+│   ├── public/                   # 정적 파일
+│   │   └── img/                  # 이미지 파일
+│   ├── src/                      # 소스 코드
+│   │   ├── app/                  # Next.js App Router 페이지
+│   │   │   ├── (main)/           # 메인 라우트 그룹
+│   │   │   │   ├── components/   # 메인 페이지 컴포넌트
+│   │   │   │   └── hooks/        # 메인 페이지 훅
+│   │   │   ├── call/             # 📞 통화 관련 페이지
+│   │   │   │   ├── [id]/         # 동적 통화 ID 페이지
+│   │   │   │   │   ├── components/
+│   │   │   │   │   └── hooks/
+│   │   │   │   ├── end/          # 통화 종료 페이지
+│   │   │   │   │   ├── components/
+│   │   │   │   │   └── hooks/
+│   │   │   │   ├── components/   # 통화 공통 컴포넌트
+│   │   │   │   └── hooks/        # 통화 관련 훅
+│   │   │   ├── customer-service/ # 🎧 고객서비스 페이지
+│   │   │   ├── login/            # 🔐 로그인 페이지
+│   │   │   │   ├── hooks/        # 인증 관련 훅
+│   │   │   │   │   ├── useAuthRedirect.js
+│   │   │   │   │   ├── useGuestRoute.js
+│   │   │   │   │   └── useProtectedRoute.js
+│   │   │   │   └── store/        # 인증 관련 상태 관리
+│   │   │   │       └── AuthContext.tsx
+│   │   │   ├── loginMain/        # 로그인 메인 페이지
+│   │   │   ├── matching/         # 💕 매칭 페이지
+│   │   │   │   └── [id]/         # 동적 매칭 ID 페이지
+│   │   │   ├── mypage/           # 👤 마이페이지
+│   │   │   │   ├── components/   # 마이페이지 컴포넌트
+│   │   │   │   └── hooks/        # 마이페이지 훅
+│   │   │   ├── notification/     # 🔔 알림 페이지  
+│   │   │   │   └── store/        # 알림 관련 상태 관리
+│   │   │   │       └── useNotificationStore.js
+│   │   │   ├── signup/           # 📝 회원가입 페이지
+│   │   │   │   ├── components/   # 회원가입 컴포넌트
+│   │   │   │   │   └── steps/    # 회원가입 단계별 컴포넌트
+│   │   │   │   ├── hooks/        # 회원가입 훅
+│   │   │   │   └── matchingtest/ # 매칭 테스트
+│   │   │   │       ├── components/
+│   │   │   │       └── hooks/
+│   │   │   ├── layout.tsx        # 루트 레이아웃
+│   │   │   └── globals.css       # 전역 스타일
+│   │   ├── components/           # 🧩 재사용 가능한 UI 컴포넌트
+│   │   ├── hooks/                # 🪝 공통 커스텀 React 훅
+│   │   │   ├── useTabItems.ts    # 네비게이션 탭 관리
+│   │   │   └── useHydrationSafeState.js # 하이드레이션 안전 상태
+│   │   ├── store/                # 🗄️ 전역 상태 관리 (Zustand)
+│   │   │   ├── useStore.js       # 메인 전역 스토어
+│   │   │   └── selectors.js      # 상태 선택자 함수
+│   │   ├── utils/                # 🛠️ 유틸리티 함수
+│   │   ├── lib/                  # 📚 라이브러리 설정
+│   │   │   └── config/           # 설정 파일
+│   │   └── data/                 # 📊 정적 데이터
+│   ├── test/                     # 🧪 테스트 파일
+│   ├── package.json              # 프로젝트 설정 및 의존성
+│   ├── tailwind.config.js        # Tailwind CSS 설정
+│   ├── tsconfig.json             # TypeScript 설정
+│   ├── next.config.ts            # Next.js 설정
+│   └── README.md                 # 프론트엔드 문서
+│
+│
+=============================================================================
+│
+│
+├── 📁 publish/                   # 🎨 UI/UX 디자인 시스템 (Design System)
+│   ├── .next/                    # Next.js 빌드 결과물
+│   ├── node_modules/             # 의존성 모듈
+│   ├── public/                   # 정적 파일
+│   │   └── img/                  # 이미지 파일
+│   ├── src/                      # 소스 코드
+│   │   ├── app/                  # Next.js App Router 페이지
+│   │   │   ├── call/             # 통화 관련 UI 컴포넌트
+│   │   │   │   ├── [id]/         # 동적 통화 페이지
+│   │   │   │   └── end/          # 통화 종료 페이지
+│   │   │   ├── customer-service/ # 고객서비스 UI
+│   │   │   ├── login/            # 로그인 UI 컴포넌트
+│   │   │   ├── loginMain/        # 로그인 메인 UI
+│   │   │   ├── matching/         # 매칭 UI 컴포넌트
+│   │   │   │   └── [id]/         # 동적 매칭 페이지
+│   │   │   ├── mypage/           # 마이페이지 UI
+│   │   │   ├── notification/     # 알림 UI 컴포넌트
+│   │   │   ├── profile/          # 프로필 UI 컴포넌트
+│   │   │   │   └── [id]/         # 동적 프로필 페이지
+│   │   │   └── signup/           # 회원가입 UI
+│   │   │       └── matchingtest/ # 매칭 테스트 UI
+│   │   ├── components/           # 🧩 디자인 시스템 컴포넌트
+│   │   └── data/                 # 📊 디자인 데이터
+│   ├── test/                     # 🧪 테스트 파일
+│   ├── package.json              # 프로젝트 설정 및 의존성
+│   ├── tailwind.config.js        # Tailwind CSS 설정
+│   ├── tsconfig.json             # TypeScript 설정
+│   ├── next.config.ts            # Next.js 설정
+│   └── README.md                 # 퍼블리싱 문서
+│
+├── .git/                         # git 버전 관리 폴더
+├── .gitignore                    # git 무시 파일 목록
+├── .cursorrules.bak              # 커서 관련 설정 백업 파일
+├── docker-compose.yml            # 전체 프로젝트 Docker 설정
+├── requirements.txt              # 전체 프로젝트 Python 의존성
+├── Dockerfile                    # 전체 프로젝트 Docker 이미지
+└── README.md                     # 📖 프로젝트 메인 문서
 ```
 
 ## 각 폴더 역할
@@ -94,15 +179,22 @@ npm start
 - **ESLint** - 코드 품질 관리
 - **PostCSS & Autoprefixer** - CSS 후처리
 
+**아키텍처 특징:**
+- **페이지별 모듈화**: 각 페이지별로 독립적인 hooks, store, components 폴더 구조
+- **공통 모듈 분리**: 전역에서 사용되는 hooks와 store는 src 레벨에서 관리
+- **라우트 그룹**: Next.js App Router의 라우트 그룹 기능 활용
+- **동적 라우팅**: call/[id], matching/[id] 등 동적 페이지 구조
+
 **역할:**
 - 사용자 인터페이스 (UI) 구현
-- 상태 관리 및 데이터 플로우 제어
+- 페이지별 상태 관리 및 전역 상태 관리
 - API 통신 및 데이터 페칭
 - 클라이언트 사이드 라우팅
 - 반응형 웹 디자인
-- 사용자 인증 상태 관리
-- 실시간 채팅 인터페이스
+- 사용자 인증 상태 관리 (로그인별 독립적 관리)
+- 실시간 통화 및 채팅 인터페이스
 - 매칭 시스템 UI/UX
+- 알림 시스템 (페이지별 독립적 store)
 
 ### Publish (UI/UX 디자인 시스템)
 **주요 기술 스택:**

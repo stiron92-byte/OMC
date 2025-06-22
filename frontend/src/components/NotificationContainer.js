@@ -1,6 +1,6 @@
 "use client";
 import React from 'react';
-import { useNotificationStore } from '@/store/slices/useNotificationStore';
+import { useNotificationStore } from '@/app/notification/store/useNotificationStore';
 import { X, CheckCircle, XCircle, AlertTriangle, Info } from 'lucide-react';
 
 const NotificationContainer = () => {
