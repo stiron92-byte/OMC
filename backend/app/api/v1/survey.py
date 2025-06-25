@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
-from app.models.user import User
+from app.models.users import Users
 from app.schemas.survey import SurveyResponse, PartnerPreference
 from app.services.matching import MatchingService
 
@@ -22,7 +22,7 @@ def submit_survey(
     """
     사용자의 심리 검사 응답 저장
     """
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(Users).filter(Users.id == user_id).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -48,7 +48,7 @@ def set_preferences(
     """
     사용자의 파트너 선호도 설정
     """
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(Users).filter(Users.id == user_id).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

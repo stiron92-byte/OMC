@@ -6,8 +6,8 @@ class UserReview(Base):
     __tablename__ = "user_reviews"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     content = Column(String(255))
     created_at = Column(TIMESTAMP, nullable=False)
 
-    user = relationship("User") 
+    user = relationship("Users") 

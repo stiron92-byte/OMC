@@ -6,7 +6,7 @@ class CallReports(Base):
 
     report_id = Column(Integer, primary_key=True, index=True)
     call_id = Column(Integer, ForeignKey("random_calls.call_id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
-    reported_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
+    user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
+    reported_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     reason = Column(String(255))
     created_at = Column(TIMESTAMP, nullable=False) 

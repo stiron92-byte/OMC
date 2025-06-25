@@ -1,6 +1,6 @@
 from typing import List, Dict, Any
 from sqlalchemy.orm import Session
-from app.models.user import User
+from app.models.users import Users
 from app.database import mongodb
 
 class MatchingService:
@@ -12,7 +12,7 @@ class MatchingService:
         사용자 ID에 대한 매칭 결과를 반환합니다.
         """
         # 사용자 정보 조회
-        user = self.db.query(User).filter(User.id == user_id).first()
+        user = self.db.query(Users).filter(Users.id == user_id).first()
         if not user:
             return []
 

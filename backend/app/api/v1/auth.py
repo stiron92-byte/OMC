@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from datetime import timedelta
 
 from app.utility.database import get_db
-from app.schemas.user import Token
 from app.services.auth_service import AuthService, ACCESS_TOKEN_EXPIRE_MINUTES
 
 router = APIRouter(
@@ -19,7 +18,6 @@ router = APIRouter(
 
 @router.post(
     "/token",
-    response_model=Token,
     summary="로그인 및 토큰 발급",
     description="""
     사용자 이메일과 비밀번호를 사용하여 로그인하고 JWT 토큰을 발급받습니다.

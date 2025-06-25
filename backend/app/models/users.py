@@ -1,16 +1,20 @@
-from sqlalchemy import Column, Integer, String, Date, TIMESTAMP
+from sqlalchemy import Column, String, Date, TIMESTAMP, Enum
 from sqlalchemy.orm import relationship
 from app.utility.database import Base
+from sqlalchemy.sql import func
 
 class Users(Base):
     __tablename__ = "users"
 
-    user_id = Column(Integer, primary_key=True, index=True)
+    user_code = Column(String(8), primary_key=True, index=True)
+    role = Column(Enum('user', 'admin'), default='user')
+    user_id = Column(String(20))
     name = Column(String(50), nullable=False)
     phone_number = Column(String(20), nullable=False, unique=True)
-    gender = Column(String(10), nullable=False)
+    gender = Column(Enum('male', 'female'), nullable=False)
     birthdate = Column(Date, nullable=False)
-    created_at = Column(TIMESTAMP, nullable=False)
+    created_at = Column(TIMESTAMP, server_default=func.now())
 
     profile = relationship("UserProfiles", back_populates="user", uselist=False)
+    ideal_preferences = relationship("UserIdealPreferences", back_populates="user", uselist=False)
     # 다른 관계는 추후 추가 

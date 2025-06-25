@@ -6,8 +6,8 @@ class MatchMeetings(Base):
 
     meeting_id = Column(Integer, primary_key=True, index=True)
     match_id = Column(Integer, ForeignKey("matching_results.match_id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
-    matched_user_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
+    user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
+    matched_user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     scheduled_at = Column(DateTime)
     location = Column(String(255))
     status = Column(String(50))

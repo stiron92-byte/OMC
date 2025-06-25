@@ -6,10 +6,10 @@ class HeartTransaction(Base):
     __tablename__ = "heart_transactions"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     amount = Column(Float, nullable=False)
     transaction_type = Column(String(50), nullable=False)
     description = Column(String(255))
     created_at = Column(TIMESTAMP, nullable=False)
 
-    user = relationship("User") 
+    user = relationship("Users") 

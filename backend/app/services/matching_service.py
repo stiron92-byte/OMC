@@ -1,12 +1,15 @@
 import numpy as np
 from scipy.spatial.distance import cosine
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Optional
 import json
 from sqlalchemy.orm import Session
-from app.models.user import User, PartnerPreference, Match
+from app.models.users import Users
 from datetime import datetime
 from app.utility.database import survey_collection
-from app.schemas.user import UserResponse
+from app.models.user_profiles import UserProfiles
+from app.models.user_ideal_preferences import UserIdealPreferences
+from app.models.matching_results import MatchingResults
+from app.crud.matching_results import create_matching_result, get_matching_results_by_user_id
 
 class MatchingService:
     def __init__(self, db: Session):
@@ -205,4 +208,26 @@ class MatchingService:
         
         # 매칭 점수 기준으로 정렬하고 상위 결과 반환
         final_matches.sort(key=lambda x: x["match_score"], reverse=True)
-        return final_matches[:limit] 
+        return final_matches[:limit]
+
+    def find_matches(self, user_id: int) -> List[dict]:
+        """사용자에 대한 매칭 결과 조회"""
+        # 매칭 결과 조회 로직
+        matching_results = get_matching_results_by_user_id(self.db, user_id)
+        return matching_results
+
+    def calculate_compatibility(self, user1_id: int, user2_id: int) -> float:
+        """두 사용자 간의 호환성 점수 계산"""
+        # 호환성 계산 로직 구현
+        # 예시: 0.0 ~ 1.0 사이의 점수 반환
+        return 0.75  # 임시 값
+
+    def create_match(self, user1_id: int, user2_id: int, compatibility_score: float) -> dict:
+        """새로운 매칭 결과 생성"""
+        match_data = {
+            "user_id": user1_id,
+            "matched_user_id": user2_id,
+            "compatibility_score": compatibility_score,
+            "match_status": "pending"
+        }
+        return create_matching_result(self.db, match_data) 

@@ -1,37 +1,28 @@
-from pydantic import BaseModel, EmailStr
-from typing import Optional, List
+from pydantic import BaseModel
+from typing import Optional
+from datetime import date, datetime
+from .user_profiles import UserProfileBase
+from .user_ideal_preferences import UserIdealPreferencesSignUpCreate
 
-class UserBase(BaseModel):
-    email: EmailStr
+class UserInfo(BaseModel):
+    user_id: str
     name: str
-    age: int
+    phone_number: str
     gender: str
-    location: str
-    bio: Optional[str] = None
+    birthdate: date
 
-class UserCreate(UserBase):
-    password: str
+class UserSignUp(BaseModel):
+    users: UserInfo
+    user_profiles: UserProfileBase
+    user_ideal_preferences: UserIdealPreferencesSignUpCreate
 
-class UserUpdate(BaseModel):
-    name: Optional[str] = None
-    age: Optional[int] = None
-    gender: Optional[str] = None
-    location: Optional[str] = None
-    bio: Optional[str] = None
-
-class User(UserBase):
-    id: int
-    is_active: bool
+class UserSignUpResponse(BaseModel):
+    user_code: str
+    name: str
+    phone_number: str
+    gender: str
+    birthdate: date
+    created_at: datetime
 
     class Config:
-        from_attributes = True
-
-class UserResponse(User):
-    pass
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str
-
-class TokenData(BaseModel):
-    email: Optional[str] = None 
+        from_attributes = True 

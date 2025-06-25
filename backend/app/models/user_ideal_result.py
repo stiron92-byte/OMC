@@ -5,7 +5,7 @@ class UserIdealResult(Base):
     __tablename__ = "user_ideal_result"
 
     result_id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
+    user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     category = Column(String(50))
     score_self = Column(Float)
     score_other = Column(Float)

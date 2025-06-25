@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.database import get_db
-from app.models.user import User
+from app.models.users import Users
 from app.schemas.matching import MatchRequest, MatchResponse
 from app.services.matching import MatchingService
 
@@ -22,7 +22,7 @@ def get_matches(
     """
     사용자의 매칭 결과 조회
     """
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(Users).filter(Users.id == user_id).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

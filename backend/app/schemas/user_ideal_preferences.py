@@ -1,6 +1,24 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, Literal
 from datetime import datetime
+
+class UserIdealPreferencesSignUpCreate(BaseModel):
+    priority_1: Literal[
+        'AGE', 'HEIGHT', 'WEIGHT', 'LOCATION', 'CHILDREN', 'INCOME', 'MARITAL_STATUS', 'RELIGION', 'PERSONALITY',
+        'OCCUPATION', 'HOBBY', 'EDUCATION', 'SMOKING', 'DRINKING', 'MBTI', 'FAMILY_BACKGROUND', 'PET',
+        'PHYSICAL_APPEARANCE', 'DIET', 'EXERCISE', 'POLITICAL_VIEW', 'MARRIAGE_INTENTION', 'CHILDREN_WILLINGNESS',
+        'CULTURAL_TASTE', 'LANGUAGE', 'TRAVEL_STYLE', 'FINANCIAL_VIEW', 'LIFESTYLE', 'COMMUNICATION_STYLE',
+        'CLEANLINESS'
+    ]
+    priority_1_value: Optional[str] = None
+    priority_2: Literal[
+        'AGE', 'HEIGHT', 'WEIGHT', 'LOCATION', 'CHILDREN', 'INCOME', 'MARITAL_STATUS', 'RELIGION', 'PERSONALITY',
+        'OCCUPATION', 'HOBBY', 'EDUCATION', 'SMOKING', 'DRINKING', 'MBTI', 'FAMILY_BACKGROUND', 'PET',
+        'PHYSICAL_APPEARANCE', 'DIET', 'EXERCISE', 'POLITICAL_VIEW', 'MARRIAGE_INTENTION', 'CHILDREN_WILLINGNESS',
+        'CULTURAL_TASTE', 'LANGUAGE', 'TRAVEL_STYLE', 'FINANCIAL_VIEW', 'LIFESTYLE', 'COMMUNICATION_STYLE',
+        'CLEANLINESS'
+    ]
+    priority_2_value: Optional[str] = None
 
 class UserIdealPreferencesBase(BaseModel):
     user_id: int = Field(..., description="사용자 ID")

@@ -6,8 +6,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from app.utility.database import get_db
-from app.models.user import User
-from app.schemas.user import TokenData
+from app.models.users import Users
 
 # JWT 설정
 SECRET_KEY = "your-secret-key"  # 실제 운영에서는 환경 변수로 관리
@@ -40,16 +39,16 @@ class AuthService:
         encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
         return encoded_jwt
 
-    def authenticate_user(self, email: str, password: str) -> Optional[User]:
+    def authenticate_user(self, email: str, password: str) -> Optional[Users]:
         """사용자 인증"""
-        user = self.db.query(User).filter(User.email == email).first()
+        user = self.db.query(Users).filter(Users.email == email).first()
         if not user:
             return None
         if not self.verify_password(password, user.password_hash):
             return None
         return user
 
-    async def get_current_user(self, token: str = Depends(oauth2_scheme)) -> User:
+    async def get_current_user(self, token: str = Depends(oauth2_scheme)) -> Users:
         """현재 인증된 사용자 조회"""
         credentials_exception = HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -61,16 +60,15 @@ class AuthService:
             email: str = payload.get("sub")
             if email is None:
                 raise credentials_exception
-            token_data = TokenData(email=email)
         except JWTError:
             raise credentials_exception
             
-        user = self.db.query(User).filter(User.email == token_data.email).first()
+        user = self.db.query(Users).filter(Users.email == email).first()
         if user is None:
             raise credentials_exception
         return user
 
-    async def get_current_active_user(self, current_user: User = Depends(get_current_user)) -> User:
+    async def get_current_active_user(self, current_user: Users = Depends(get_current_user)) -> Users:
         """현재 활성화된 사용자 조회"""
         if not current_user.is_active:
             raise HTTPException(status_code=400, detail="Inactive user")
