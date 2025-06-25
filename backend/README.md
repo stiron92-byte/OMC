@@ -331,6 +331,21 @@ docker-compose logs -f
 
 문제가 발생하거나 질문이 있으시면 이슈를 생성해 주세요.
 
+## 초기 DB 데이터 import 방법
+
+1. MariaDB 컨테이너가 실행 중인지 확인하세요.
+   ```bash
+   docker-compose up -d
+   ```
+
+2. init_data.sql 파일을 MariaDB에 import합니다.
+   ```bash
+   docker exec -i backend-mariadb-1 mysql -uroot -prootpassword senior_dating < init_data.sql
+   ```
+   - 컨테이너 이름, DB명, 계정, 비밀번호는 docker-compose.yml을 참고해 맞춰주세요.
+
+3. 정상적으로 import되었는지 DB에서 데이터 확인!
+
 ---
 
 **OMC Backend Team** 🚀 
