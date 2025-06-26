@@ -9,6 +9,7 @@ class Users(Base):
     user_code = Column(String(8), primary_key=True, index=True)
     role = Column(Enum('user', 'admin'), default='user')
     user_id = Column(String(20))
+    password = Column(String(128), nullable=False)
     name = Column(String(50), nullable=False)
     phone_number = Column(String(20), nullable=False, unique=True)
     gender = Column(Enum('male', 'female'), nullable=False)

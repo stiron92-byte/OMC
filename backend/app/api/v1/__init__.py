@@ -4,7 +4,7 @@ from app.api.v1 import auth, users, survey, matching, user_reviews, payments, su
 api_router = APIRouter()
 
 # API 버전 1 라우터 등록
-api_router.include_router(auth.router)
+api_router.include_router(auth.router, prefix="/auth", tags=["인증"])
 api_router.include_router(users.router)
 api_router.include_router(survey.router)
 api_router.include_router(matching.router)

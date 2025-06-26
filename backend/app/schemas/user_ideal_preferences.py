@@ -20,6 +20,16 @@ class UserIdealPreferencesSignUpCreate(BaseModel):
     ]
     priority_2_value: Optional[str] = None
 
+    class Config:
+        schema_extra = {
+            "example": {
+                "priority_1": "AGE",
+                "priority_1_value": "25-35",
+                "priority_2": "LOCATION",
+                "priority_2_value": "서울"
+            }
+        }
+
 class UserIdealPreferencesBase(BaseModel):
     user_id: int = Field(..., description="사용자 ID")
     age_min: Optional[int] = Field(None, description="최소 나이")

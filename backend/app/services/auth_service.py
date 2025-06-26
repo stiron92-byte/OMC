@@ -1,75 +1,84 @@
+import uuid
 from datetime import datetime, timedelta
-from typing import Optional
-from jose import JWTError, jwt
+from jose import jwt, JWTError
 from passlib.context import CryptContext
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status, Depends
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-from app.utility.database import get_db
 from app.models.users import Users
+from app.models.refresh_tokens import RefreshToken
 
-# JWT 설정
 SECRET_KEY = "your-secret-key"  # 실제 운영에서는 환경 변수로 관리
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 15
+REFRESH_TOKEN_EXPIRE_DAYS = 14
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
-class AuthService:
-    def __init__(self, db: Session):
-        self.db = db
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-    def verify_password(self, plain_password: str, hashed_password: str) -> bool:
-        """비밀번호 검증"""
-        return pwd_context.verify(plain_password, hashed_password)
+def get_password_hash(password: str) -> str:
+    return pwd_context.hash(password)
 
-    def get_password_hash(self, password: str) -> str:
-        """비밀번호 해싱"""
-        return pwd_context.hash(password)
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
 
-    def create_access_token(self, data: dict, expires_delta: Optional[timedelta] = None) -> str:
-        """JWT 토큰 생성"""
-        to_encode = data.copy()
-        if expires_delta:
-            expire = datetime.utcnow() + expires_delta
-        else:
-            expire = datetime.utcnow() + timedelta(minutes=15)
-        to_encode.update({"exp": expire})
-        encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-        return encoded_jwt
+def create_access_token(user_id: str, role: str):
+    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode = {"sub": user_id, "role": role, "exp": expire}
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-    def authenticate_user(self, email: str, password: str) -> Optional[Users]:
-        """사용자 인증"""
-        user = self.db.query(Users).filter(Users.email == email).first()
-        if not user:
-            return None
-        if not self.verify_password(password, user.password_hash):
-            return None
-        return user
+def create_refresh_token():
+    return str(uuid.uuid4())
 
-    async def get_current_user(self, token: str = Depends(oauth2_scheme)) -> Users:
-        """현재 인증된 사용자 조회"""
-        credentials_exception = HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-        try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            email: str = payload.get("sub")
-            if email is None:
-                raise credentials_exception
-        except JWTError:
-            raise credentials_exception
-            
-        user = self.db.query(Users).filter(Users.email == email).first()
-        if user is None:
-            raise credentials_exception
-        return user
+def decode_access_token(token: str):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except JWTError:
+        return None
 
-    async def get_current_active_user(self, current_user: Users = Depends(get_current_user)) -> Users:
-        """현재 활성화된 사용자 조회"""
-        if not current_user.is_active:
-            raise HTTPException(status_code=400, detail="Inactive user")
-        return current_user 
+def authenticate_user(db: Session, user_id: str, password: str):
+    user = db.query(Users).filter(Users.user_id == user_id).first()
+    if not user or not verify_password(password, user.password):
+        return None
+    return user
+
+def save_refresh_token(db: Session, user_id: str, token: str, expires_at, device_info, ip_address, user_agent):
+    db_token = RefreshToken(
+        user_id=user_id,
+        token=token,
+        expires_at=expires_at,
+        device_info=device_info,
+        ip_address=ip_address,
+        user_agent=user_agent
+    )
+    db.add(db_token)
+    db.commit()
+    db.refresh(db_token)
+    return db_token
+
+def revoke_refresh_token(db: Session, token: str):
+    db_token = db.query(RefreshToken).filter(RefreshToken.token == token).first()
+    if db_token:
+        db_token.revoked_at = datetime.utcnow()
+        db.commit()
+
+def get_valid_refresh_token(db: Session, token: str):
+    db_token = db.query(RefreshToken).filter(
+        RefreshToken.token == token,
+        RefreshToken.revoked_at == None,
+        RefreshToken.expires_at > datetime.utcnow()
+    ).first()
+    return db_token
+
+def get_current_user(token: str = Depends(oauth2_scheme)):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        # 만료되었으면 ExpiredSignatureError 발생 → except로 감
+        user_id = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        return user_id
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired token") 

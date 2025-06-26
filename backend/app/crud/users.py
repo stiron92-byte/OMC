@@ -6,6 +6,20 @@ from typing import Optional, List
 import random
 import string
 from datetime import datetime
+from passlib.context import CryptContext
+import re
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+def validate_password(password: str) -> bool:
+    # 최소 8자, 대문자, 소문자, 숫자, 특수문자 각각 1개 이상
+    if (len(password) < 8 or
+        not re.search(r"[A-Z]", password) or
+        not re.search(r"[a-z]", password) or
+        not re.search(r"[0-9]", password) or
+        not re.search(r"[^A-Za-z0-9]", password)):
+        return False
+    return True
 
 def generate_user_code(db: Session) -> str:
     """U + 년도 끝 2자리 + 5자리 숫자 증가 방식으로 user_code 생성"""
@@ -34,13 +48,16 @@ def generate_user_code(db: Session) -> str:
 def create_user_signup(db: Session, signup_data) -> dict:
     """사용자 회원가입 - users, user_profiles, user_ideal_preferences 테이블에 동시 삽입"""
     try:
-        # 새로운 user_code 생성
         user_code = generate_user_code(db)
-        
-        # users 테이블 삽입 (DDL에 맞춰 올바른 필드 사용)
+        # 비밀번호 정책 검사
+        password = signup_data.users.password
+        if not validate_password(password):
+            raise ValueError("비밀번호는 8자 이상, 대/소문자, 숫자, 특수문자를 모두 포함해야 합니다.")
+        hashed_password = pwd_context.hash(password)
         user = Users(
             user_code=user_code,
             user_id=signup_data.users.user_id,
+            password=hashed_password,
             name=signup_data.users.name,
             phone_number=signup_data.users.phone_number,
             gender=signup_data.users.gender,
@@ -56,20 +73,20 @@ def create_user_signup(db: Session, signup_data) -> dict:
             user_code=user_code,
             height=signup_data.user_profiles.height,
             weight=signup_data.user_profiles.weight,
-            family_status=signup_data.user_profiles.family_status,
-            has_children=signup_data.user_profiles.has_children,
             financial_status=signup_data.user_profiles.financial_status,
             religion=signup_data.user_profiles.religion,
             drinking=signup_data.user_profiles.drinking,
             smoking=signup_data.user_profiles.smoking,
             marital_status=signup_data.user_profiles.marital_status,
+            id_photo_url=signup_data.user_profiles.id_photo_url,
+            profile_photo_url=signup_data.user_profiles.profile_photo_url,
+            photo_match_result=signup_data.user_profiles.photo_match_result,
             children=signup_data.user_profiles.children,
             education=signup_data.user_profiles.education,
             income=signup_data.user_profiles.income,
-            id_photo_url=signup_data.user_profiles.id_photo_url,
-            profile_photo_url=signup_data.user_profiles.profile_photo_url,
-            photo_match_result=signup_data.user_profiles.photo_match_result
-            # photo_match_result는 기본값 '미확인'으로 설정됨
+            location=signup_data.user_profiles.location,
+            job=signup_data.user_profiles.job,
+            hobby=signup_data.user_profiles.hobby
         )
         db.add(profile)
         

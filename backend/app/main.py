@@ -21,6 +21,7 @@ from .routers import (
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
     master_tables
 )
+from app.openapi_examples import signup_example, login_example, refresh_example, verify_access_example
 
 # 데이터베이스 테이블 생성
 Base.metadata.create_all(bind=engine)
@@ -44,7 +45,7 @@ app.add_middleware(
 )
 
 # API 라우터 등록
-app.include_router(auth.router, prefix="/api/v1/auth", tags=["인증"])
+app.include_router(auth.router, prefix="/api/v1", tags=["인증"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["사용자"])
 app.include_router(survey.router, prefix="/api/v1/survey", tags=["설문"])
 app.include_router(matching.router, prefix="/api/v1/matching", tags=["매칭"])
@@ -85,9 +86,7 @@ def custom_openapi():
         {"name": "인증", "description": "사용자 인증 관련 API"},
         {"name": "사용자", "description": "사용자 관리 API"},
         {"name": "설문", "description": "성격 설문 관련 API"},
-        {"name": "매칭", "description": "사용자 매칭 관련 API"},
-        {"name": "users", "description": "사용자 관리 API"},
-        {"name": "user-profiles", "description": "사용자 프로필 관리 API"},
+        {"name": "매칭", "description": "사용자 매칭 관련 API"},                
         {"name": "heart-transactions", "description": "하트 거래 관리 API"},
         {"name": "user-ideal-preferences", "description": "사용자 이상형 선호도 API"},
         {"name": "user-notifications", "description": "사용자 알림 관리 API"},
@@ -118,7 +117,41 @@ def custom_openapi():
             }
         }
     }
-    
+
+    # 사용자 회원가입 예시 강제 삽입
+    try:
+        signup_path = openapi_schema["paths"]["/api/v1/users/signup"]["post"]
+        signup_path["requestBody"]["content"]["application/json"]["example"] = signup_example
+    except Exception as e:
+        pass  # 경로가 없으면 무시
+
+    # 인증 관련 예시 강제 삽입
+    try:
+        login_path = openapi_schema["paths"]["/api/v1/auth/login"]["post"]
+        login_path["requestBody"]["content"]["application/json"]["example"] = login_example
+    except Exception as e:
+        pass
+    try:
+        refresh_path = openapi_schema["paths"]["/api/v1/auth/refresh"]["post"]
+        refresh_path["requestBody"]["content"]["application/json"]["example"] = refresh_example
+    except Exception as e:
+        pass
+    try:
+        logout_path = openapi_schema["paths"]["/api/v1/auth/logout"]["post"]
+        logout_path["requestBody"]["content"]["application/json"]["example"] = refresh_example
+    except Exception as e:
+        pass
+    try:
+        verify_access_path = openapi_schema["paths"]["/api/v1/auth/verify-access"]["post"]
+        verify_access_path["requestBody"]["content"]["application/json"]["example"] = verify_access_example
+    except Exception as e:
+        pass
+    try:
+        verify_refresh_path = openapi_schema["paths"]["/api/v1/auth/verify-refresh"]["post"]
+        verify_refresh_path["requestBody"]["content"]["application/json"]["example"] = refresh_example
+    except Exception as e:
+        pass
+
     app.openapi_schema = openapi_schema
     return app.openapi_schema
 

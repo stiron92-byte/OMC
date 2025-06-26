@@ -7,6 +7,7 @@ from .user_ideal_preferences import UserIdealPreferencesSignUpCreate
 class UserInfo(BaseModel):
     user_id: str
     name: str
+    password: str
     phone_number: str
     gender: str
     birthdate: date
