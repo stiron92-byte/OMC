@@ -9,7 +9,7 @@ import { useFormData } from './hooks/useFormData';
 import { useSteps } from './hooks/useSteps';
 
 const SignupFlow = () => {
-  const { formData, handleInputChange, handleKeywordToggle } = useFormData();
+  const { formData, handleInputChange, handleKeywordToggle, forceValidateField, errors } = useFormData();
   const steps = useSteps(formData);
   const {
     currentStep,
@@ -43,6 +43,8 @@ const SignupFlow = () => {
           currentStep={currentStep}
           totalSteps={steps.length}
           formData={formData}
+          errors={errors}
+          forceValidateField={forceValidateField}
           showPassword={showPassword}
           showConfirmPassword={showConfirmPassword}
           onInputChange={handleInputChange}

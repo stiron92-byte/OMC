@@ -1,17 +1,51 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, X, User, Settings, MessageCircle, Shield, LogOut } from 'lucide-react';
-
-// 아이콘 any 타입 래퍼
-const MenuIcon: any = Menu;
-const XIcon: any = X;
-const UserIcon: any = User;
-const SettingsIcon: any = Settings;
-const MessageCircleIcon: any = MessageCircle;
-const ShieldIcon: any = Shield;
-const LogOutIcon: any = LogOut;
+import { Menu, X, User, Settings, MessageCircle, Shield, LogOut, Bell } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useIsAuthenticated } from '@/app/login/store/AuthContext';
 
 const Header = () => {
+  const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(true);
+
+  // 가짜 API 호출 함수
+  const fetchNotificationCount = async (): Promise<number> => {
+    // 실제 API 호출 시뮬레이션 (1-2초 지연)
+    await new Promise(resolve => setTimeout(resolve, Math.random() * 1000 + 500));
+    
+    // 가짜 데이터 반환 (0-15 사이의 랜덤 숫자)
+    const mockNotificationCounts = [0, 1, 2, 3, 5, 8, 12, 15, 0, 1, 2];
+    const randomIndex = Math.floor(Math.random() * mockNotificationCounts.length);
+    return mockNotificationCounts[randomIndex];
+  };
+
+  // 알림 개수 가져오기
+  const loadNotificationCount = async () => {
+    try {
+      setIsLoadingNotifications(true);
+      const count = await fetchNotificationCount();
+      setNotificationCount(count);
+      console.log(`📧 알림 개수 업데이트: ${count}개`);
+    } catch (error) {
+      console.error('알림 개수 로딩 실패:', error);
+      setNotificationCount(0);
+    } finally {
+      setIsLoadingNotifications(false);
+    }
+  };
+
+  // 컴포넌트 마운트 시 알림 개수 로딩
+  useEffect(() => {
+    loadNotificationCount();
+    
+    // 30초마다 알림 개수 업데이트 (실제 앱에서는 웹소켓이나 실시간 업데이트 사용)
+    const interval = setInterval(() => {
+      loadNotificationCount();
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   // 메뉴가 열려있을 때 body 스크롤 방지
   useEffect(() => {
@@ -25,25 +59,72 @@ const Header = () => {
     };
   }, [isMenuOpen]);
 
-  const menuItems = [
-    { icon: UserIcon, label: '마이 프로필', href: '/profile' },
-    { icon: MessageCircleIcon, label: '채팅', href: '/chat' },
-    { icon: SettingsIcon, label: '설정', href: '/settings' },
-    { icon: ShieldIcon, label: '개인정보 보호', href: '/privacy' },
-    { icon: LogOutIcon, label: '로그인', href: '/login', isLogout: true }
+  const isAuthenticated = useIsAuthenticated();
+
+  const menuItems = isAuthenticated ? [
+    { icon: User, label: '마이 프로필', href: '/profile' },
+    { icon: Settings, label: '설정', href: '/settings' },
+    { icon: Shield, label: '개인정보 보호', href: '/privacy' },
+    { icon: LogOut, label: '로그아웃', href: '/', isLogout: true }
+  ] : [
+    { icon: User, label: '마이 프로필', href: '/profile' },
+    { icon: Settings, label: '설정', href: '/settings' },
+    { icon: Shield, label: '개인정보 보호', href: '/privacy' },
+    { icon: LogOut, label: '로그인', href: '/login', isLogout: true }
   ];
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const closeMenu = () => setIsMenuOpen(false);
+
+  const handleNotificationClick = async () => {
+    console.log('🔔 알림 버튼 클릭!');
+    console.log(`현재 알림 개수: ${notificationCount}개`);
+    
+    // 알림을 확인했으므로 카운트를 0으로 초기화 (실제로는 서버에 읽음 처리 API 호출)
+    setNotificationCount(0);
+    console.log('📫 알림 읽음 처리 완료');
+
+    
+    // 실제 프로젝트에서는 알림 페이지로 이동
+     router.push('/notification');
+  };
 
   return (
     <>
       {/* Header */}
       <header className="flex justify-between items-center p-6 relative z-10">
         <div />
-        <button onClick={toggleMenu} className="p-2">
-          <MenuIcon className="w-6 h-6 text-white/80 hover:text-white transition-colors" />
-        </button>
+        <div className="flex items-center gap-4">
+          {/* 알림 버튼 */}
+          <button 
+            onClick={handleNotificationClick}
+            className="relative p-2 hover:bg-white/10 rounded-full transition-all duration-200"
+            disabled={isLoadingNotifications}
+          >
+            <Bell className={`w-6 h-6 transition-colors ${
+              isLoadingNotifications 
+                ? 'text-white/40 animate-pulse' 
+                : 'text-white/80 hover:text-white'
+            }`} />
+            {/* 알림 개수 뱃지 */}
+            {!isLoadingNotifications && notificationCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-gradient-to-r from-pink-500 to-red-500 text-white text-xs font-bold rounded-full min-w-[20px] h-5 flex items-center justify-center px-1 shadow-lg animate-pulse">
+                {notificationCount > 99 ? '99+' : notificationCount}
+              </span>
+            )}
+            {/* 로딩 표시 */}
+            {isLoadingNotifications && (
+              <span className="absolute -top-1 -right-1 bg-gray-500 text-white text-xs font-bold rounded-full w-3 h-3 animate-spin flex items-center justify-center">
+                <div className="w-1 h-1 bg-white rounded-full"></div>
+              </span>
+            )}
+          </button>
+          
+          {/* 햄버거 메뉴 버튼 */}
+          <button onClick={toggleMenu} className="p-2 hover:bg-white/10 rounded-full transition-all duration-200">
+            <Menu className="w-6 h-6 text-white/80 hover:text-white transition-colors" />
+          </button>
+        </div>
       </header>
 
       {/* 오버레이 */}
@@ -65,11 +146,11 @@ const Header = () => {
             onClick={closeMenu}
             className="absolute top-4 right-4 p-2 hover:bg-white/10 rounded-full transition-all duration-200"
           >
-            <XIcon className="w-5 h-5 text-gray-300 hover:text-white" />
+            <X className="w-5 h-5 text-gray-300 hover:text-white" />
           </button>
           <div className="flex items-center space-x-3 pr-10">
             <div className="w-12 h-12 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full flex items-center justify-center shadow-lg">
-              <UserIcon className="w-6 h-6 text-white" />
+              <User className="w-6 h-6 text-white" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">안녕하세요!</h2>

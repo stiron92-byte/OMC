@@ -31,7 +31,7 @@ export const useIdealQuestionTemplates = () => {
       options: ['서울', '경기도', '부산', '대구', '인천', '광주', '대전', '울산', '기타 지역', '지역 상관없음'] 
     },
     
-    children: { 
+    has_children: { 
       question: '상대방의 자녀 계획에 대한\n선호도는?', 
       icon: '👶', 
       field: 'idealChildren', 

@@ -3,23 +3,61 @@
 import React from 'react';
 
 interface LocationStepProps {
-  stepData: any;
-  formData: any;
-  locationOptions: any;
-  onInputChange: (field: string, value: any) => void;
+  formData: {
+    location?: string;
+    locationDetail?: string;
+    [key: string]: unknown;
+  };
+  locationOptions: Record<string, string[]>;
+  locationCodes: Record<string, string>;
+  fetchSubLocations: (regionCode: string, displayName: string) => Promise<string[]>;
+  isLoading: boolean;
+  onInputChange: (field: string, value: string) => void;
   onNextStep: () => void;
 }
 
-export const LocationStep = ({ stepData, formData, locationOptions, onInputChange, onNextStep }: LocationStepProps) => {
+export const LocationStep = ({ 
+  formData, 
+  locationOptions, 
+  locationCodes, 
+  fetchSubLocations, 
+  isLoading,
+  onInputChange, 
+  onNextStep 
+}: LocationStepProps) => {
+  
+  // 메인 지역 선택 핸들러
+  const handleMainLocationSelect = async (province: string) => {
+    onInputChange('location', province);
+    onInputChange('locationDetail', ''); // 기존 상세 지역 초기화
+    
+    // 하위 지역 데이터가 없으면 API 호출
+    if (locationOptions[province]?.length === 0) {
+      const regionCode = locationCodes[province];
+      if (regionCode) {
+        await fetchSubLocations(regionCode, province);
+      }
+    }
+  };
+
+  // 로딩 중일 때 표시할 컴포넌트
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="text-white text-lg">지역 정보를 불러오는 중...</div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {!formData.location && (
         <div className="space-y-3">
           <p className="text-center text-gray-300 mb-4">시/도를 선택해주세요</p>
-          {stepData.provinces.map((province) => (
+          {Object.keys(locationOptions).map((province) => (
             <button
               key={province}
-              onClick={() => onInputChange('location', province)}
+              onClick={() => handleMainLocationSelect(province)}
               className="w-full p-4 text-left rounded-2xl bg-white/10 hover:bg-white/20 text-white transition-all duration-200 backdrop-blur-md border border-white/20"
             >
               {province}
@@ -42,6 +80,15 @@ export const LocationStep = ({ stepData, formData, locationOptions, onInputChang
               시/도 변경
             </button>
           </div>
+          
+          {/* 하위 지역 로딩 중 */}
+          {locationOptions[formData.location]?.length === 0 && (
+            <div className="text-center py-4">
+              <div className="text-gray-300">하위 지역을 불러오는 중...</div>
+            </div>
+          )}
+          
+          {/* 하위 지역 목록 */}
           {locationOptions[formData.location]?.map((district) => (
             <button
               key={district}

@@ -1,7 +1,6 @@
 // src/app/mypage/page.tsx - 마이페이지 메인
 'use client'
 import React, { useState, useEffect } from 'react';
-import { Heart } from 'lucide-react';
 import Header from '@/components/Header';
 import TabBarNavigation from '@/components/TabBarNavigation';
 import { ProfileSection } from './components/ProfileSection';

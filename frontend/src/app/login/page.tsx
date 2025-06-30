@@ -15,7 +15,7 @@ const LoginPage = () => {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
-  const [activeTab, setActiveTab] = useState('profile');
+  // const [activeTab, setActiveTab] = useState('profile');
   const [loginError, setLoginError] = useState('');
 
   // 스토어 상태 및 액션

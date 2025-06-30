@@ -18,7 +18,7 @@ export const useTabItems = (): TabItem[] => {
     { id: 'home', icon: Home, label: '홈', path: '/' },
     { id: 'matching', icon: Users, label: '1:1매칭', path: '/matching' },
     { id: 'call', icon: Phone, label: '88통화', path: '/call' },
-    { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
+    // { id: 'notification', icon: Bell, label: '알림', path: '/notification' },
   ];
 
   // 마지막 탭 (로그인 상태에 따라 변경)

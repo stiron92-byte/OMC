@@ -7,7 +7,29 @@ interface Answer {
   optionId: string;
 }
 
-export const useMatchingTest = (questions: any[]) => {
+interface Option {
+  id: string;
+  text: string;
+  desc?: string;
+}
+
+interface Question {
+  id: string;
+  question: string;
+  icon: string;
+  purpose?: string;
+  options: Option[];
+  category?: string;
+}
+
+interface CategoryAnalysis {
+  [category: string]: {
+    question: string;
+    answer: string;
+  }[];
+}
+
+export const useMatchingTest = (questions: Question[]) => {
   const [currentStep, setCurrentStep] = useState<number>(-1); // -1: 시작 화면, 0~: 질문 화면
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [showResult, setShowResult] = useState<boolean>(false);
@@ -59,10 +81,78 @@ export const useMatchingTest = (questions: any[]) => {
       if (currentStep < questions.length - 1) {
         setCurrentStep(currentStep + 1);
       } else {
-        // 테스트 완료
+        // 테스트 완료 - 결과 분석 및 출력
+        const finalAnswers = [...newAnswers];
+        analyzeAndLogResults(finalAnswers, questions);
         setShowResult(true);
       }
     }, 300);
+  };
+
+  // 결과 분석 및 출력 함수
+  const analyzeAndLogResults = (userAnswers: Answer[], testQuestions: Question[]) => {
+    console.log('🎯 === 매칭테스트 결과 분석 ===');
+    console.log('📊 전체 답변 데이터:', userAnswers);
+    
+    // 각 질문별 답변 상세 분석
+    const detailedResults = userAnswers.map((answer, index) => {
+      const question = testQuestions[index];
+      const selectedOption = question?.options?.find((opt: any) => opt.id === answer.optionId);
+      
+      return {
+        questionNumber: index + 1,
+        questionId: answer.questionId,
+        questionText: question?.question || 'Unknown Question',
+        selectedOptionId: answer.optionId,
+        selectedOptionText: selectedOption?.text || 'Unknown Option',
+        category: question?.category || 'Uncategorized'
+      };
+    });
+
+    console.log('📝 상세 답변 분석:');
+    detailedResults.forEach((result, index) => {
+      console.log(`${index + 1}. ${result.questionText}`);
+      console.log(`   ✅ 선택: ${result.selectedOptionText}`);
+      console.log(`   🏷️ 카테고리: ${result.category}`);
+      console.log('---');
+    });
+
+    // 카테고리별 분석
+    const categoryAnalysis: CategoryAnalysis = detailedResults.reduce((acc: CategoryAnalysis, result) => {
+      const category = result.category;
+      if (!acc[category]) {
+        acc[category] = [];
+      }
+      acc[category].push({
+        question: result.questionText,
+        answer: result.selectedOptionText
+      });
+      return acc;
+    }, {});
+
+    console.log('📊 카테고리별 분석:');
+    Object.keys(categoryAnalysis).forEach(category => {
+      console.log(`🔸 ${category}:`, categoryAnalysis[category]);
+    });
+
+    // 결과 요약
+    const summary = {
+      totalQuestions: userAnswers.length,
+      completedAt: new Date().toISOString(),
+      categories: Object.keys(categoryAnalysis),
+      categoryCount: Object.keys(categoryAnalysis).length
+    };
+
+    console.log('📈 테스트 요약:', summary);
+    console.log('🎉 매칭테스트 완료!');
+    console.log('===========================================');
+
+    return {
+      answers: userAnswers,
+      detailedResults,
+      categoryAnalysis,
+      summary
+    };
   };
 
   const prevStep = () => {
