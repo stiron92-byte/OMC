@@ -44,9 +44,9 @@ def authenticate_user(db: Session, user_id: str, password: str):
         return None
     return user
 
-def save_refresh_token(db: Session, user_id: str, token: str, expires_at, device_info, ip_address, user_agent):
+def save_refresh_token(db: Session, user_code: str, token: str, expires_at, device_info, ip_address, user_agent):
     db_token = RefreshToken(
-        user_id=user_id,
+        user_code=user_code,
         token=token,
         expires_at=expires_at,
         device_info=device_info,

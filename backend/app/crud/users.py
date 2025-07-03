@@ -51,8 +51,8 @@ def create_user_signup(db: Session, signup_data) -> dict:
         user_code = generate_user_code(db)
         # 비밀번호 정책 검사
         password = signup_data.users.password
-        if not validate_password(password):
-            raise ValueError("비밀번호는 8자 이상, 대/소문자, 숫자, 특수문자를 모두 포함해야 합니다.")
+        # if not validate_password(password):
+        #     raise ValueError("비밀번호는 8자 이상, 대/소문자, 숫자, 특수문자를 모두 포함해야 합니다.")
         hashed_password = pwd_context.hash(password)
         user = Users(
             user_code=user_code,
@@ -63,10 +63,11 @@ def create_user_signup(db: Session, signup_data) -> dict:
             gender=signup_data.users.gender,
             birthdate=signup_data.users.birthdate
             # role은 기본값 'user'로 설정됨
+            # is_dormant는 기본값 False로 설정됨
             # created_at은 기본값 CURRENT_TIMESTAMP로 설정됨
         )
         db.add(user)
-        db.flush()  # user_code 생성
+        db.flush()
         
         # user_profiles 테이블 삽입 (DDL에 맞춰 올바른 필드 사용)
         profile = UserProfiles(
@@ -90,15 +91,16 @@ def create_user_signup(db: Session, signup_data) -> dict:
         )
         db.add(profile)
         
-        # user_ideal_preferences 테이블 삽입 (UserIdealPreferencesSignUpCreate 스키마에 맞춤)
-        preferences = UserIdealPreferences(
-            user_code=user_code,
-            priority_1=signup_data.user_ideal_preferences.priority_1,
-            priority_1_value=signup_data.user_ideal_preferences.priority_1_value,
-            priority_2=signup_data.user_ideal_preferences.priority_2,
-            priority_2_value=signup_data.user_ideal_preferences.priority_2_value
-        )
-        db.add(preferences)
+        # user_ideal_preferences 테이블 삽입 (새로운 스키마에 맞춤)
+        for preference_item in signup_data.user_ideal_preferences.preferences:
+            preference = UserIdealPreferences(
+                user_code=user_code,
+                priority_order=preference_item.priority_order,
+                field_code=preference_item.field_code,
+                desired_code=preference_item.desired_code,
+                desired_value=preference_item.desired_value
+            )
+            db.add(preference)
         
         db.commit()
         

@@ -16,4 +16,21 @@ from .call_next_steps import CallNextSteps
 from .matching_results import MatchingResults
 from .match_meetings import MatchMeetings
 from .user_decision import UserDecision
-from .user_ideal_result import UserIdealResult 
+from .user_ideal_result import UserIdealResult
+from .call_sessions import CallSession, CallLog
+
+# Master tables
+from .master_tables import (
+    ChildrenStatusTypes,
+    EducationLevels,
+    IncomeLevels,
+    ReligionTypes,
+    DrinkingTypes,
+    SmokingTypes,
+    MaritalStatusTypes,
+    JobCategories,
+    LocationTypes,
+    HeightRanges,
+    WeightRanges,
+    IdealPriorityTypes
+) 

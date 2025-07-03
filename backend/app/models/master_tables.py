@@ -90,12 +90,49 @@ class JobCategories(Base):
     sort_order = Column(Integer, default=0)
 
 # ============================================================================
-# 지역 마스터 테이블
+# 지역 마스터 테이블 (location_regions → location_types로 변경)
 # ============================================================================
-class LocationRegions(Base):
-    __tablename__ = "location_regions"
+class LocationTypes(Base):
+    __tablename__ = "location_types"
 
-    region_code = Column(String(20), primary_key=True, index=True)
+    location_code = Column(String(20), primary_key=True, index=True)
+    display_name = Column(String(100), nullable=False)
+    is_active = Column(Boolean, default=True)
+    sort_order = Column(Integer, default=0)
+
+# ============================================================================
+# 키 범위 마스터 테이블 (새로 추가)
+# ============================================================================
+class HeightRanges(Base):
+    __tablename__ = "height_ranges"
+
+    height_code = Column(String(10), primary_key=True, index=True)
+    display_name = Column(String(50), nullable=False)
+    min_height = Column(Integer)
+    max_height = Column(Integer)
+    sort_order = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True)
+
+# ============================================================================
+# 몸무게 범위 마스터 테이블 (새로 추가)
+# ============================================================================
+class WeightRanges(Base):
+    __tablename__ = "weight_ranges"
+
+    weight_code = Column(String(10), primary_key=True, index=True)
+    display_name = Column(String(50), nullable=False)
+    min_weight = Column(Integer)
+    max_weight = Column(Integer)
+    sort_order = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True)
+
+# ============================================================================
+# 이상형 우선순위 항목 마스터 테이블 (새로 추가)
+# ============================================================================
+class IdealPriorityTypes(Base):
+    __tablename__ = "ideal_priority_types"
+
+    priority_code = Column(String(50), primary_key=True, index=True)
     display_name = Column(String(100), nullable=False)
     is_active = Column(Boolean, default=True)
     sort_order = Column(Integer, default=0) 

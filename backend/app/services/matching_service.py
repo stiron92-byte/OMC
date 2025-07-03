@@ -10,10 +10,28 @@ from app.models.user_profiles import UserProfiles
 from app.models.user_ideal_preferences import UserIdealPreferences
 from app.models.matching_results import MatchingResults
 from app.crud.matching_results import create_matching_result, get_matching_results_by_user_id
+import redis.asyncio as redis
+import asyncio
+import uuid
+from datetime import datetime, time
+from typing import List, Dict, Any, Optional
+from sqlalchemy.orm import Session
+from app.database import get_redis
+from app.models.call_sessions import CallSession
+from app.services.janus_service import JanusService
+from app.services.janus_failover_service import janus_failover_service
+from app.services.redis_pubsub_service import redis_pubsub_service
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 class MatchingService:
     def __init__(self, db: Session):
         self.db = db
+        self.redis_client = None
+        self.matching_time = time(20, 0)  # 오후 8시 (config로 관리 가능)
+        self.max_wait_time = 300  # 5분 대기
 
     def vectorize_user_responses(self, user_id: int) -> np.ndarray:
         """사용자의 응답을 성격 벡터로 변환합니다."""
@@ -230,4 +248,267 @@ class MatchingService:
             "compatibility_score": compatibility_score,
             "match_status": "pending"
         }
-        return create_matching_result(self.db, match_data) 
+        return create_matching_result(self.db, match_data)
+
+    async def get_redis(self):
+        if not self.redis_client:
+            self.redis_client = await get_redis()
+        return self.redis_client
+    
+    async def add_user_to_queue(self, user_id: int, user_data: Dict[str, Any]):
+        """사용자를 매칭 대기열에 추가"""
+        redis_client = await self.get_redis()
+        
+        # 사용자 정보를 Redis에 저장
+        user_key = f"user:{user_id}"
+        await redis_client.hset(user_key, mapping={
+            "user_id": user_id,
+            "name": user_data.get("name", ""),
+            "age": user_data.get("age", 0),
+            "gender": user_data.get("gender", ""),
+            "location": user_data.get("location", ""),
+            "joined_at": datetime.now().isoformat(),
+            "status": "waiting"
+        })
+        
+        # 대기열에 추가
+        await redis_client.lpush("call_wait_queue", user_id)
+        
+        # TTL 설정 (30분)
+        await redis_client.expire(user_key, 1800)
+        
+        # 매칭 이벤트 브로드캐스트
+        await redis_pubsub_service.broadcast_matching_event(
+            "user_joined_queue",
+            {"user_id": user_id, "user_data": user_data}
+        )
+        
+        print(f"User {user_id} added to matching queue")
+    
+    async def remove_user_from_queue(self, user_id: int):
+        """사용자를 매칭 대기열에서 제거"""
+        redis_client = await self.get_redis()
+        
+        # 대기열에서 제거
+        await redis_client.lrem("call_wait_queue", 0, user_id)
+        
+        # 사용자 정보 삭제
+        user_key = f"user:{user_id}"
+        await redis_client.delete(user_key)
+        
+        # 매칭 이벤트 브로드캐스트
+        await redis_pubsub_service.broadcast_matching_event(
+            "user_left_queue",
+            {"user_id": user_id}
+        )
+        
+        print(f"User {user_id} removed from matching queue")
+    
+    async def get_waiting_users(self) -> List[Dict[str, Any]]:
+        """대기 중인 사용자 목록 조회"""
+        redis_client = await self.get_redis()
+        
+        # 대기열에서 모든 사용자 ID 가져오기
+        user_ids = await redis_client.lrange("call_wait_queue", 0, -1)
+        
+        users = []
+        for user_id in user_ids:
+            user_key = f"user:{user_id}"
+            user_data = await redis_client.hgetall(user_key)
+            if user_data:
+                users.append(user_data)
+        
+        return users
+    
+    async def create_call_session(self, user_man: str, user_woman: str, db: Session) -> Dict[str, Any]:
+        """통화 세션 생성 (Failover 지원)"""
+        session_id = str(uuid.uuid4())
+        
+        # Janus Failover 서비스를 통한 세션 생성
+        janus_service = await janus_failover_service.create_session_with_failover()
+        
+        if not janus_service:
+            raise Exception("Failed to create Janus session - no healthy instances available")
+        
+        try:
+            # Janus 룸 생성
+            room_id = hash(session_id) % 1000000  # 룸 ID 생성
+            room_result = await janus_service.create_room(room_id, f"call_{session_id}")
+            
+            # DB에 세션 저장
+            call_session = CallSession(
+                session_id=session_id,
+                user_man=user_man,
+                user_woman=user_woman,
+                janus_session_id=str(janus_service.session_id),
+                janus_handle_id=room_result["handle_id"],
+                status="waiting"
+            )
+            db.add(call_session)
+            db.commit()
+            db.refresh(call_session)
+            
+            # 매칭 이벤트 브로드캐스트
+            await redis_pubsub_service.broadcast_matching_event(
+                "call_session_created",
+                {
+                    "session_id": session_id,
+                    "user_man": user_man,
+                    "user_woman": user_woman,
+                    "room_id": room_id
+                }
+            )
+            
+            return {
+                "session_id": session_id,
+                "room_id": room_id,
+                "user_man": user_man,
+                "user_woman": user_woman,
+                "janus_session_id": str(janus_service.session_id),
+                "janus_handle_id": room_result["handle_id"]
+            }
+            
+        except Exception as e:
+            print(f"Error creating call session: {e}")
+            # 세션 생성 실패 시 정리
+            if janus_service.session_id:
+                try:
+                    await janus_service.destroy_room(room_id)
+                except:
+                    pass
+            raise e
+    
+    async def match_users(self, db: Session) -> List[Dict[str, Any]]:
+        """사용자 매칭 실행"""
+        redis_client = await self.get_redis()
+        
+        # 대기 중인 사용자 가져오기
+        waiting_users = await self.get_waiting_users()
+        
+        if len(waiting_users) < 2:
+            print(f"Not enough users for matching. Waiting: {len(waiting_users)}")
+            return []
+        
+        matched_pairs = []
+        
+        # 간단한 매칭 로직 (나이, 성별 고려)
+        while len(waiting_users) >= 2:
+            user1 = waiting_users.pop(0)
+            user2 = None
+            
+            # 적절한 상대방 찾기
+            for i, candidate in enumerate(waiting_users):
+                # 나이 차이 10세 이내, 성별이 다른 경우 매칭
+                age_diff = abs(int(user1.get("age", 0)) - int(candidate.get("age", 0)))
+                if (age_diff <= 10 and 
+                    user1.get("gender") != candidate.get("gender")):
+                    user2 = waiting_users.pop(i)
+                    break
+            
+            if not user2:
+                # 적절한 상대방이 없으면 첫 번째 사용자와 매칭
+                user2 = waiting_users.pop(0)
+            
+            try:
+                # 통화 세션 생성 (Failover 지원)
+                session_data = await self.create_call_session(
+                    user1["user_code"], 
+                    user2["user_code"], 
+                    db
+                )
+                
+                matched_pairs.append({
+                    "session_data": session_data,
+                    "user1": user1,
+                    "user2": user2
+                })
+                
+                # Redis에서 사용자 제거
+                await self.remove_user_from_queue(int(user1["user_id"]))
+                await self.remove_user_from_queue(int(user2["user_id"]))
+                
+            except Exception as e:
+                print(f"Error creating session for users {user1['user_id']} and {user2['user_id']}: {e}")
+                # 매칭 실패 시 사용자들을 다시 대기열에 추가
+                await self.add_user_to_queue(int(user1["user_id"]), user1)
+                await self.add_user_to_queue(int(user2["user_id"]), user2)
+        
+        return matched_pairs
+    
+    async def schedule_matching(self):
+        """매칭 스케줄링 (APScheduler 사용)"""
+        from apscheduler.schedulers.asyncio import AsyncIOScheduler
+        from apscheduler.triggers.cron import CronTrigger
+        
+        scheduler = AsyncIOScheduler()
+        
+        # 매일 오후 8시에 매칭 실행
+        scheduler.add_job(
+            self.run_daily_matching,
+            CronTrigger(hour=20, minute=0),
+            id="daily_matching",
+            replace_existing=True
+        )
+        
+        scheduler.start()
+        print("Matching scheduler started")
+    
+    async def run_daily_matching(self):
+        """일일 매칭 실행"""
+        from app.database import SessionLocal
+        
+        db = SessionLocal()
+        try:
+            print("Starting daily matching...")
+            
+            # Janus Failover 서비스 초기화
+            await janus_failover_service.initialize_default_instances()
+            
+            # 헬스체크 루프 시작
+            asyncio.create_task(janus_failover_service.start_health_check_loop())
+            
+            matched_pairs = await self.match_users(db)
+            
+            for pair in matched_pairs:
+                # WebSocket을 통해 incoming_call 메시지 전송
+                await self.send_incoming_call(pair)
+                
+            print(f"Daily matching completed. {len(matched_pairs)} pairs matched")
+            
+        except Exception as e:
+            print(f"Error in daily matching: {e}")
+        finally:
+            db.close()
+    
+    async def send_incoming_call(self, pair: Dict[str, Any]):
+        """incoming_call 메시지 전송"""
+        # WebSocket 매니저를 통해 메시지 전송
+        from app.websocket_manager import websocket_manager
+        
+        session_data = pair["session_data"]
+        user1 = pair["user1"]
+        user2 = pair["user2"]
+        
+        # user1에게 user2 정보로 incoming_call 전송
+        await websocket_manager.send_to_user(
+            user1["user_code"],
+            {
+                "type": "incoming_call",
+                "session_id": session_data["session_id"],
+                "partner_user_code": user2["user_code"],
+                "partner_name": user2.get("name", ""),
+                "partner_avatar": user2.get("avatar", "")
+            }
+        )
+        
+        # user2에게 user1 정보로 incoming_call 전송
+        await websocket_manager.send_to_user(
+            user2["user_code"],
+            {
+                "type": "incoming_call",
+                "session_id": session_data["session_id"],
+                "partner_user_code": user1["user_code"],
+                "partner_name": user1.get("name", ""),
+                "partner_avatar": user1.get("avatar", "")
+            }
+        ) 

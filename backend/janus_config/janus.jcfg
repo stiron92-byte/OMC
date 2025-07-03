@@ -1,0 +1,23 @@
+general: {
+  configs_folder = "/etc/janus"
+  log_to_stdout = true
+  log_level = 4
+}
+
+plugins: {
+  "janus.plugin.audiobridge": {
+    enabled = true
+    recording = true
+    record_dir = "/recordings"
+  }
+}
+
+http: {
+  enabled = true
+  port = 8088
+}
+
+admin: {
+  enabled = true
+  port = 7088
+} 

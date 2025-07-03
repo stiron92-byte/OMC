@@ -17,7 +17,7 @@ def login(request: Request, data: LoginRequest, db: Session = Depends(get_db)):
     refresh_token = create_refresh_token()
     expires_at = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
     save_refresh_token(
-        db, user.user_id, refresh_token, expires_at,
+        db, user.user_code, refresh_token, expires_at,
         data.device_info, request.client.host, request.headers.get("user-agent")
     )
     return LoginResponse(access_token=access_token, refresh_token=refresh_token)
@@ -27,7 +27,7 @@ def refresh_token(data: TokenRefreshRequest, db: Session = Depends(get_db)):
     db_token = get_valid_refresh_token(db, data.refresh_token)
     if not db_token:
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
-    user = db.query(Users).filter(Users.user_id == db_token.user_id).first()
+    user = db.query(Users).filter(Users.user_code == db_token.user_code).first()
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     access_token = create_access_token(user.user_id, user.role)
@@ -50,7 +50,7 @@ def verify_refresh_token(data: TokenRefreshRequest, db: Session = Depends(get_db
     db_token = get_valid_refresh_token(db, data.refresh_token)
     if not db_token:
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
-    user = db.query(Users).filter(Users.user_id == db_token.user_id).first()
+    user = db.query(Users).filter(Users.user_code == db_token.user_code).first()
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     # 새 access_token 발급

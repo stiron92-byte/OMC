@@ -14,14 +14,14 @@ def create_user_ideal_preferences(db: Session, user_ideal_preferences: UserIdeal
     return db_user_ideal_preferences
 
 
-def get_user_ideal_preferences(db: Session, preferences_id: int) -> Optional[UserIdealPreferences]:
-    """ID로 사용자 이상형 선호도 조회"""
-    return db.query(UserIdealPreferences).filter(UserIdealPreferences.id == preferences_id).first()
+def get_user_ideal_preferences(db: Session, preference_id: int) -> Optional[UserIdealPreferences]:
+    """ID로 이상형 선호도 조회"""
+    return db.query(UserIdealPreferences).filter(UserIdealPreferences.preference_id == preference_id).first()
 
 
-def get_user_ideal_preferences_by_user(db: Session, user_id: int) -> Optional[UserIdealPreferences]:
-    """사용자 ID로 이상형 선호도 조회"""
-    return db.query(UserIdealPreferences).filter(UserIdealPreferences.user_id == user_id).first()
+def get_user_ideal_preferences_by_user(db: Session, user_code: str) -> List[UserIdealPreferences]:
+    """사용자 코드로 이상형 선호도 조회"""
+    return db.query(UserIdealPreferences).filter(UserIdealPreferences.user_code == user_code).order_by(UserIdealPreferences.priority_order).all()
 
 
 def get_all_user_ideal_preferences(
@@ -35,11 +35,11 @@ def get_all_user_ideal_preferences(
 
 def update_user_ideal_preferences(
     db: Session, 
-    preferences_id: int, 
+    preference_id: int, 
     user_ideal_preferences_update: UserIdealPreferencesUpdate
 ) -> Optional[UserIdealPreferences]:
     """사용자 이상형 선호도 업데이트"""
-    db_user_ideal_preferences = get_user_ideal_preferences(db, preferences_id)
+    db_user_ideal_preferences = get_user_ideal_preferences(db, preference_id)
     if db_user_ideal_preferences:
         update_data = user_ideal_preferences_update.model_dump(exclude_unset=True)
         for field, value in update_data.items():
@@ -49,9 +49,9 @@ def update_user_ideal_preferences(
     return db_user_ideal_preferences
 
 
-def delete_user_ideal_preferences(db: Session, preferences_id: int) -> bool:
+def delete_user_ideal_preferences(db: Session, preference_id: int) -> bool:
     """사용자 이상형 선호도 삭제"""
-    db_user_ideal_preferences = get_user_ideal_preferences(db, preferences_id)
+    db_user_ideal_preferences = get_user_ideal_preferences(db, preference_id)
     if db_user_ideal_preferences:
         db.delete(db_user_ideal_preferences)
         db.commit()
@@ -123,4 +123,29 @@ def get_preferences_by_height_range(
             UserIdealPreferences.height_min >= min_height,
             UserIdealPreferences.height_max <= max_height
         )
-    ).offset(skip).limit(limit).all() 
+    ).offset(skip).limit(limit).all()
+
+
+def get_user_ideal_preferences_by_field(
+    db: Session, 
+    user_code: str,
+    field_code: str
+) -> Optional[UserIdealPreferences]:
+    """사용자 코드와 필드 코드로 이상형 선호도 조회"""
+    return db.query(UserIdealPreferences).filter(
+        and_(
+            UserIdealPreferences.user_code == user_code,
+            UserIdealPreferences.field_code == field_code
+        )
+    ).first()
+
+
+def delete_user_ideal_preferences_by_user(db: Session, user_code: str) -> bool:
+    """사용자의 모든 이상형 선호도 삭제"""
+    preferences = get_user_ideal_preferences_by_user(db, user_code)
+    if preferences:
+        for preference in preferences:
+            db.delete(preference)
+        db.commit()
+        return True
+    return False 

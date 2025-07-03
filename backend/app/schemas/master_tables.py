@@ -106,14 +106,57 @@ class JobCategory(JobCategoryBase):
         from_attributes = True
 
 # ============================================================================
-# 지역 마스터 테이블 스키마
+# 지역 마스터 테이블 스키마 (location_regions → location_types로 변경)
 # ============================================================================
-class LocationRegionBase(BaseModel):
-    region_code: str = Field(..., description="지역 코드")
+class LocationTypeBase(BaseModel):
+    location_code: str = Field(..., description="지역 코드")
     display_name: str = Field(..., description="표시명")
     is_active: bool = Field(True, description="활성 상태")
     sort_order: int = Field(0, description="정렬 순서")
 
-class LocationRegion(LocationRegionBase):
+class LocationType(LocationTypeBase):
+    class Config:
+        from_attributes = True
+
+# ============================================================================
+# 키 범위 마스터 테이블 스키마 (새로 추가)
+# ============================================================================
+class HeightRangeBase(BaseModel):
+    height_code: str = Field(..., description="키 범위 코드")
+    display_name: str = Field(..., description="표시명")
+    min_height: Optional[int] = Field(None, description="최소 키")
+    max_height: Optional[int] = Field(None, description="최대 키")
+    sort_order: int = Field(0, description="정렬 순서")
+    is_active: bool = Field(True, description="활성 상태")
+
+class HeightRange(HeightRangeBase):
+    class Config:
+        from_attributes = True
+
+# ============================================================================
+# 몸무게 범위 마스터 테이블 스키마 (새로 추가)
+# ============================================================================
+class WeightRangeBase(BaseModel):
+    weight_code: str = Field(..., description="몸무게 범위 코드")
+    display_name: str = Field(..., description="표시명")
+    min_weight: Optional[int] = Field(None, description="최소 몸무게")
+    max_weight: Optional[int] = Field(None, description="최대 몸무게")
+    sort_order: int = Field(0, description="정렬 순서")
+    is_active: bool = Field(True, description="활성 상태")
+
+class WeightRange(WeightRangeBase):
+    class Config:
+        from_attributes = True
+
+# ============================================================================
+# 이상형 우선순위 항목 마스터 테이블 스키마 (새로 추가)
+# ============================================================================
+class IdealPriorityTypeBase(BaseModel):
+    priority_code: str = Field(..., description="우선순위 항목 코드")
+    display_name: str = Field(..., description="표시명")
+    is_active: bool = Field(True, description="활성 상태")
+    sort_order: int = Field(0, description="정렬 순서")
+
+class IdealPriorityType(IdealPriorityTypeBase):
     class Config:
         from_attributes = True 

@@ -17,8 +17,8 @@ class MaritalStatusEnum(str, Enum):
     widowed = 'widowed'
 
 class UserProfileBase(BaseModel):
-    height: Optional[int] = Field(None, description="키")
-    weight: Optional[int] = Field(None, description="몸무게")
+    height: Optional[str] = Field(None, description="키 (마스터 테이블 코드값 사용)")
+    weight: Optional[str] = Field(None, description="몸무게 (마스터 테이블 코드값 사용)")
     financial_status: Optional[str] = Field(None, description="경제력")
     religion: Optional[str] = Field(None, description="종교 (마스터 테이블 코드값 사용)")
     drinking: Optional[str] = Field(None, description="음주 (마스터 테이블 코드값 사용)")
@@ -37,21 +37,21 @@ class UserProfileBase(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
-                "height": 175,
-                "weight": 70,
+                "height": "H04",             # 마스터테이블 코드값: H04 (171~180cm)
+                "weight": "W03",             # 마스터테이블 코드값: W03 (61~70kg)
                 "financial_status": "안정적",
-                "religion": "REL01",
-                "drinking": "DRK01",
-                "smoking": "SMK01",
-                "marital_status": "SINGLE",
+                "religion": "BUDDHISM",      # 마스터테이블 코드값: BUDDHISM
+                "drinking": "REGULAR",       # 마스터테이블 코드값: REGULAR
+                "smoking": "NON_SMOKER",     # 마스터테이블 코드값: NON_SMOKER
+                "marital_status": "SINGLE",  # 마스터테이블 코드값: SINGLE
                 "id_photo_url": "https://example.com/id.jpg",
                 "profile_photo_url": "https://example.com/profile.jpg",
                 "photo_match_result": "미확인",
-                "children": "NONE",
-                "education": "EDU03",
-                "income": "INC02",
-                "location": "29200",
-                "job": "JOB01",
+                "children": "NO_CHILDREN",   # 마스터테이블 코드값: NO_CHILDREN
+                "education": "08",           # 마스터테이블 코드값: 08 (대학(4년) 졸업)
+                "income": "05",              # 마스터테이블 코드값: 05 (3천만원 이상 ~ 4천만원 미만)
+                "location": "11680",         # 마스터테이블 코드값: 11680 (강남구)
+                "job": "03",                 # 마스터테이블 코드값: 03 (공무원)
                 "hobby": "등산"
             }
         }

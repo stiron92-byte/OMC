@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from datetime import timedelta
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
@@ -12,7 +13,7 @@ from app.database import get_db, engine, Base
 from app.models.users import Users
 from app.schemas.survey import SurveyResponse, PartnerPreference, MatchRequest, MatchResult
 from app.services.matching_service import MatchingService
-from app.api.v1 import auth, users, survey, matching, user_profiles, heart_transactions
+from app.api.v1 import auth, users, survey, matching, user_profiles, heart_transactions, webrtc, system_monitor
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
@@ -35,12 +36,24 @@ app = FastAPI(
     redoc_url=None
 )
 
-# CORS 설정
+# 보안 미들웨어 추가
+app.add_middleware(
+    TrustedHostMiddleware, 
+    allowed_hosts=["localhost", "127.0.0.1", "*.omc.local"]
+)
+
+##TODO
+# 1. 프로덕션 환경에서는 특정 도메인만 허용
+# 2. 주석 처리된 부분으로 처리해야 보안강화에 특화됨
+
+# CORS 설정 (프로덕션에서는 특정 도메인만 허용)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    # allow_origins=["https://localhost:3000", "https://127.0.0.1:3000"],  # HTTPS만 허용
     allow_credentials=True,
     allow_methods=["*"],
+    # allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -68,6 +81,8 @@ app.include_router(user_decision.router, prefix="/api/v1")
 app.include_router(user_ideal_result.router, prefix="/api/v1")
 app.include_router(user_heart_wallet.router, prefix="/api/v1")
 app.include_router(master_tables.router, prefix="/api/v1")
+app.include_router(webrtc.router, prefix="/api/v1/webrtc", tags=["WebRTC"])
+app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스템 모니터링"])
 
 # 커스텀 Swagger UI 설정
 def custom_openapi():
@@ -86,7 +101,9 @@ def custom_openapi():
         {"name": "인증", "description": "사용자 인증 관련 API"},
         {"name": "사용자", "description": "사용자 관리 API"},
         {"name": "설문", "description": "성격 설문 관련 API"},
-        {"name": "매칭", "description": "사용자 매칭 관련 API"},                
+        {"name": "매칭", "description": "사용자 매칭 관련 API"},
+        {"name": "WebRTC", "description": "WebRTC 통화 관련 API"},
+        {"name": "시스템 모니터링", "description": "시스템 상태 모니터링 API"},
         {"name": "heart-transactions", "description": "하트 거래 관리 API"},
         {"name": "user-ideal-preferences", "description": "사용자 이상형 선호도 API"},
         {"name": "user-notifications", "description": "사용자 알림 관리 API"},
@@ -108,14 +125,14 @@ def custom_openapi():
     ]
     
     # 보안 스키마 추가
-    openapi_schema["components"] = {
-        "securitySchemes": {
-            "bearerAuth": {
-                "type": "http",
-                "scheme": "bearer",
-                "bearerFormat": "JWT"
-            }
-        }
+    if "components" not in openapi_schema:
+        openapi_schema["components"] = {}
+    if "securitySchemes" not in openapi_schema["components"]:
+        openapi_schema["components"]["securitySchemes"] = {}
+    openapi_schema["components"]["securitySchemes"]["bearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
     }
 
     # 사용자 회원가입 예시 강제 삽입
@@ -166,6 +183,23 @@ async def custom_swagger_ui_html():
         swagger_js_url="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.9.0/swagger-ui-bundle.js",
         swagger_css_url="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.9.0/swagger-ui.css",
     )
+
+@app.on_event("startup")
+async def startup_event():
+    """애플리케이션 시작 시 실행"""
+    from app.database import SessionLocal
+    from app.services.matching_service import MatchingService
+    
+    # 매칭 스케줄러 시작
+    db = SessionLocal()
+    try:
+        matching_service = MatchingService(db)
+        await matching_service.schedule_matching()
+        print("Matching scheduler started successfully")
+    except Exception as e:
+        print(f"Error starting matching scheduler: {e}")
+    finally:
+        db.close()
 
 @app.get("/")
 async def root():

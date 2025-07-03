@@ -3,11 +3,13 @@ from typing import List, Optional
 from sqlalchemy import func
 from app.models.master_tables import (
     ChildrenStatusTypes, ReligionTypes, DrinkingTypes, SmokingTypes,
-    MaritalStatusTypes, EducationLevels, IncomeLevels, JobCategories, LocationRegions
+    MaritalStatusTypes, EducationLevels, IncomeLevels, JobCategories, LocationTypes,
+    HeightRanges, WeightRanges, IdealPriorityTypes
 )
 from app.schemas.master_tables import (
     ChildrenStatusType, ReligionType, DrinkingType, SmokingType,
-    MaritalStatusType, EducationLevel, IncomeLevel, JobCategory, LocationRegion
+    MaritalStatusType, EducationLevel, IncomeLevel, JobCategory, LocationType,
+    HeightRange, WeightRange, IdealPriorityType
 )
 
 # ============================================================================
@@ -140,30 +142,72 @@ def get_secondary_job_categories(db: Session, primary_code: str, active_only: bo
     return query.order_by(JobCategories.sort_order).all()
 
 # ============================================================================
-# 지역 마스터 테이블 CRUD
+# 지역 마스터 테이블 CRUD (location_regions → location_types로 변경)
 # ============================================================================
-def get_location_regions(db: Session, skip: int = 0, limit: int = 100, active_only: bool = True) -> List[LocationRegions]:
+def get_location_types(db: Session, skip: int = 0, limit: int = 100, active_only: bool = True) -> List[LocationTypes]:
     """지역 목록 조회"""
-    query = db.query(LocationRegions)
+    query = db.query(LocationTypes)
     if active_only:
-        query = query.filter(LocationRegions.is_active == True)
-    return query.order_by(LocationRegions.sort_order).offset(skip).limit(limit).all()
+        query = query.filter(LocationTypes.is_active == True)
+    return query.order_by(LocationTypes.sort_order).offset(skip).limit(limit).all()
 
-def get_location_region(db: Session, region_code: str) -> Optional[LocationRegions]:
+def get_location_type(db: Session, location_code: str) -> Optional[LocationTypes]:
     """지역 단일 조회"""
-    return db.query(LocationRegions).filter(LocationRegions.region_code == region_code).first()
+    return db.query(LocationTypes).filter(LocationTypes.location_code == location_code).first()
 
-def get_primary_location_regions(db: Session, active_only: bool = True) -> List[LocationRegions]:
-    query = db.query(LocationRegions).filter(func.length(LocationRegions.region_code) == 2)
+def get_primary_location_types(db: Session, active_only: bool = True) -> List[LocationTypes]:
+    query = db.query(LocationTypes).filter(func.length(LocationTypes.location_code) == 2)
     if active_only:
-        query = query.filter(LocationRegions.is_active == True)
-    return query.order_by(LocationRegions.sort_order).all()
+        query = query.filter(LocationTypes.is_active == True)
+    return query.order_by(LocationTypes.sort_order).all()
 
-def get_secondary_location_regions(db: Session, primary_code: str, active_only: bool = True) -> List[LocationRegions]:
-    query = db.query(LocationRegions).filter(
-        func.length(LocationRegions.region_code) == 5,
-        LocationRegions.region_code.like(f"{primary_code}%")
+def get_secondary_location_types(db: Session, primary_code: str, active_only: bool = True) -> List[LocationTypes]:
+    query = db.query(LocationTypes).filter(
+        func.length(LocationTypes.location_code) == 5,
+        LocationTypes.location_code.like(f"{primary_code}%")
     )
     if active_only:
-        query = query.filter(LocationRegions.is_active == True)
-    return query.order_by(LocationRegions.sort_order).all() 
+        query = query.filter(LocationTypes.is_active == True)
+    return query.order_by(LocationTypes.sort_order).all()
+
+# ============================================================================
+# 키 범위 마스터 테이블 CRUD (새로 추가)
+# ============================================================================
+def get_height_ranges(db: Session, skip: int = 0, limit: int = 100, active_only: bool = True) -> List[HeightRanges]:
+    """키 범위 목록 조회"""
+    query = db.query(HeightRanges)
+    if active_only:
+        query = query.filter(HeightRanges.is_active == True)
+    return query.order_by(HeightRanges.sort_order).offset(skip).limit(limit).all()
+
+def get_height_range(db: Session, height_code: str) -> Optional[HeightRanges]:
+    """키 범위 단일 조회"""
+    return db.query(HeightRanges).filter(HeightRanges.height_code == height_code).first()
+
+# ============================================================================
+# 몸무게 범위 마스터 테이블 CRUD (새로 추가)
+# ============================================================================
+def get_weight_ranges(db: Session, skip: int = 0, limit: int = 100, active_only: bool = True) -> List[WeightRanges]:
+    """몸무게 범위 목록 조회"""
+    query = db.query(WeightRanges)
+    if active_only:
+        query = query.filter(WeightRanges.is_active == True)
+    return query.order_by(WeightRanges.sort_order).offset(skip).limit(limit).all()
+
+def get_weight_range(db: Session, weight_code: str) -> Optional[WeightRanges]:
+    """몸무게 범위 단일 조회"""
+    return db.query(WeightRanges).filter(WeightRanges.weight_code == weight_code).first()
+
+# ============================================================================
+# 이상형 우선순위 항목 마스터 테이블 CRUD (새로 추가)
+# ============================================================================
+def get_ideal_priority_types(db: Session, skip: int = 0, limit: int = 100, active_only: bool = True) -> List[IdealPriorityTypes]:
+    """이상형 우선순위 항목 목록 조회"""
+    query = db.query(IdealPriorityTypes)
+    if active_only:
+        query = query.filter(IdealPriorityTypes.is_active == True)
+    return query.order_by(IdealPriorityTypes.sort_order).offset(skip).limit(limit).all()
+
+def get_ideal_priority_type(db: Session, priority_code: str) -> Optional[IdealPriorityTypes]:
+    """이상형 우선순위 항목 단일 조회"""
+    return db.query(IdealPriorityTypes).filter(IdealPriorityTypes.priority_code == priority_code).first() 

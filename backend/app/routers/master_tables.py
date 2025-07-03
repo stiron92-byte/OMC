@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import List
 from app.schemas.master_tables import (
     ChildrenStatusType, ReligionType, DrinkingType, SmokingType,
-    MaritalStatusType, EducationLevel, IncomeLevel, JobCategory, LocationRegion
+    MaritalStatusType, EducationLevel, IncomeLevel, JobCategory, LocationType,
+    HeightRange, WeightRange, IdealPriorityType
 )
 from app.crud.master_tables import (
     get_children_status_types, get_children_status_type,
@@ -15,8 +16,11 @@ from app.crud.master_tables import (
     get_income_levels, get_income_level,
     get_job_categories, get_job_category,
     get_primary_job_categories, get_secondary_job_categories,
-    get_location_regions, get_location_region,
-    get_primary_location_regions, get_secondary_location_regions
+    get_location_types, get_location_type,
+    get_primary_location_types, get_secondary_location_types,
+    get_height_ranges, get_height_range,
+    get_weight_ranges, get_weight_range,
+    get_ideal_priority_types, get_ideal_priority_type
 )
 from app.database import get_db
 
@@ -177,30 +181,81 @@ def read_job_category(job_code: str, db: Session = Depends(get_db)):
 # =========================================================================
 # 1차 지역(2자리) 마스터 테이블 API
 # =========================================================================
-@router.get("/location-regions/primary", response_model=List[LocationRegion])
-def read_primary_location_regions(active_only: bool = True, db: Session = Depends(get_db)):
-    return get_primary_location_regions(db, active_only=active_only)
+@router.get("/location-types/primary", response_model=List[LocationType])
+def read_primary_location_types(active_only: bool = True, db: Session = Depends(get_db)):
+    return get_primary_location_types(db, active_only=active_only)
 
 # =========================================================================
 # 2차 지역(5자리, 특정 1차코드로 시작) 마스터 테이블 API
 # =========================================================================
-@router.get("/location-regions/secondary/{primary_code}", response_model=List[LocationRegion])
-def read_secondary_location_regions(primary_code: str, active_only: bool = True, db: Session = Depends(get_db)):
-    return get_secondary_location_regions(db, primary_code=primary_code, active_only=active_only)
+@router.get("/location-types/secondary/{primary_code}", response_model=List[LocationType])
+def read_secondary_location_types(primary_code: str, active_only: bool = True, db: Session = Depends(get_db)):
+    return get_secondary_location_types(db, primary_code=primary_code, active_only=active_only)
 
 # ============================================================================
 # 지역 마스터 테이블 API
 # ============================================================================
-@router.get("/location-regions", response_model=List[LocationRegion])
-def read_location_regions(skip: int = 0, limit: int = 100, active_only: bool = True, db: Session = Depends(get_db)):
+@router.get("/location-types", response_model=List[LocationType])
+def read_location_types(skip: int = 0, limit: int = 100, active_only: bool = True, db: Session = Depends(get_db)):
     """지역 목록 조회"""
-    location_regions = get_location_regions(db, skip=skip, limit=limit, active_only=active_only)
-    return location_regions
+    location_types = get_location_types(db, skip=skip, limit=limit, active_only=active_only)
+    return location_types
 
-@router.get("/location-regions/{region_code}", response_model=LocationRegion)
-def read_location_region(region_code: str, db: Session = Depends(get_db)):
+@router.get("/location-types/{location_code}", response_model=LocationType)
+def read_location_type(location_code: str, db: Session = Depends(get_db)):
     """지역 단일 조회"""
-    location_region = get_location_region(db, region_code=region_code)
-    if location_region is None:
-        raise HTTPException(status_code=404, detail="Location region not found")
-    return location_region 
+    location_type = get_location_type(db, location_code=location_code)
+    if location_type is None:
+        raise HTTPException(status_code=404, detail="Location type not found")
+    return location_type
+
+# ============================================================================
+# 키 범위 마스터 테이블 API (새로 추가)
+# ============================================================================
+@router.get("/height-ranges", response_model=List[HeightRange])
+def read_height_ranges(skip: int = 0, limit: int = 100, active_only: bool = True, db: Session = Depends(get_db)):
+    """키 범위 목록 조회"""
+    height_ranges = get_height_ranges(db, skip=skip, limit=limit, active_only=active_only)
+    return height_ranges
+
+@router.get("/height-ranges/{height_code}", response_model=HeightRange)
+def read_height_range(height_code: str, db: Session = Depends(get_db)):
+    """키 범위 단일 조회"""
+    height_range = get_height_range(db, height_code=height_code)
+    if height_range is None:
+        raise HTTPException(status_code=404, detail="Height range not found")
+    return height_range
+
+# ============================================================================
+# 몸무게 범위 마스터 테이블 API (새로 추가)
+# ============================================================================
+@router.get("/weight-ranges", response_model=List[WeightRange])
+def read_weight_ranges(skip: int = 0, limit: int = 100, active_only: bool = True, db: Session = Depends(get_db)):
+    """몸무게 범위 목록 조회"""
+    weight_ranges = get_weight_ranges(db, skip=skip, limit=limit, active_only=active_only)
+    return weight_ranges
+
+@router.get("/weight-ranges/{weight_code}", response_model=WeightRange)
+def read_weight_range(weight_code: str, db: Session = Depends(get_db)):
+    """몸무게 범위 단일 조회"""
+    weight_range = get_weight_range(db, weight_code=weight_code)
+    if weight_range is None:
+        raise HTTPException(status_code=404, detail="Weight range not found")
+    return weight_range
+
+# ============================================================================
+# 이상형 우선순위 항목 마스터 테이블 API (새로 추가)
+# ============================================================================
+@router.get("/ideal-priority-types", response_model=List[IdealPriorityType])
+def read_ideal_priority_types(skip: int = 0, limit: int = 100, active_only: bool = True, db: Session = Depends(get_db)):
+    """이상형 우선순위 항목 목록 조회"""
+    ideal_priority_types = get_ideal_priority_types(db, skip=skip, limit=limit, active_only=active_only)
+    return ideal_priority_types
+
+@router.get("/ideal-priority-types/{priority_code}", response_model=IdealPriorityType)
+def read_ideal_priority_type(priority_code: str, db: Session = Depends(get_db)):
+    """이상형 우선순위 항목 단일 조회"""
+    ideal_priority_type = get_ideal_priority_type(db, priority_code=priority_code)
+    if ideal_priority_type is None:
+        raise HTTPException(status_code=404, detail="Ideal priority type not found")
+    return ideal_priority_type 

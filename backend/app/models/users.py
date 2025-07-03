@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Date, TIMESTAMP, Enum
+from sqlalchemy import Column, String, Date, TIMESTAMP, Enum, Boolean
 from sqlalchemy.orm import relationship
 from app.utility.database import Base
 from sqlalchemy.sql import func
@@ -9,11 +9,12 @@ class Users(Base):
     user_code = Column(String(8), primary_key=True, index=True)
     role = Column(Enum('user', 'admin'), default='user')
     user_id = Column(String(20))
-    password = Column(String(128), nullable=False)
+    password = Column(String(225), nullable=False)
     name = Column(String(50), nullable=False)
     phone_number = Column(String(20), nullable=False, unique=True)
     gender = Column(Enum('male', 'female'), nullable=False)
     birthdate = Column(Date, nullable=False)
+    is_dormant = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, server_default=func.now())
 
     profile = relationship("UserProfiles", back_populates="user", uselist=False)
