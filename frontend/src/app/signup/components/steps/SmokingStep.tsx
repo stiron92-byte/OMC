@@ -1,13 +1,19 @@
 'use client'
 import React from 'react';
 
+interface SmokingItem {
+  smoking_code: string;
+  display_name: string;
+  is_active: boolean;
+  sort_order: number;
+}
+
 interface SmokingStepProps {
   formData: {
     smoking?: string;
     [key: string]: unknown;
   };
-  smokingOptions: string[];
-  smokingCodes: Record<string, string>;
+  smokingData: SmokingItem[];
   isLoading: boolean;
   onInputChange: (field: string, value: string) => void;
   onNextStep: () => void;
@@ -15,16 +21,16 @@ interface SmokingStepProps {
 
 export const SmokingStep = ({ 
   formData, 
-  smokingOptions, 
-  smokingCodes,
+  smokingData,
   isLoading,
   onInputChange, 
   onNextStep 
 }: SmokingStepProps) => {
 
   // 흡연 선택 핸들러
-  const handleSmokingSelect = (smoking: string) => {
-    onInputChange('smoking', smoking);
+  const handleSmokingSelect = (smokingItem: SmokingItem) => {
+    console.log(`🚬 흡연 선택: ${smokingItem.display_name} -> ${smokingItem.smoking_code}`);
+    onInputChange('smoking', smokingItem.smoking_code); // 코드로 저장
     setTimeout(() => onNextStep(), 300);
   };
 
@@ -41,26 +47,30 @@ export const SmokingStep = ({
     <div className="space-y-4">
       <div className="space-y-3">
         <p className="text-center text-gray-300 mb-4">흡연 여부를 선택해주세요</p>
-        {smokingOptions.map((smoking) => (
-          <button
-            key={smoking}
-            onClick={() => handleSmokingSelect(smoking)}
-            className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
-              formData.smoking === smoking
-                ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
-                : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span>{smoking}</span>
-              {smokingCodes[smoking] && (
+        {smokingData && smokingData.length > 0 ? (
+          smokingData.map((smokingItem, index) => (
+            <button
+              key={`smoking-${smokingItem.smoking_code}-${index}`}
+              onClick={() => handleSmokingSelect(smokingItem)}
+              className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
+                formData.smoking === smokingItem.smoking_code
+                  ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span>{smokingItem.display_name}</span>
                 <span className="text-xs text-gray-400">
-                  {smokingCodes[smoking]}
+                  {smokingItem.smoking_code}
                 </span>
-              )}
-            </div>
-          </button>
-        ))}
+              </div>
+            </button>
+          ))
+        ) : (
+          <div className="text-center text-gray-300">
+            흡연 옵션을 불러올 수 없습니다.
+          </div>
+        )}
       </div>
     </div>
   );

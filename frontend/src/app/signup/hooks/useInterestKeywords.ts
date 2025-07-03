@@ -49,13 +49,12 @@ export const useInterestKeywords = () => {
         switch (keyword.apiField) {
           case 'AGE':
             // 나이는 범위로 설정 (예: 25-35)
-            const age = formData.age as string;
-            if (age) {
-              // 주민번호 앞 6자리에서 나이 계산 후 범위 설정
+            const birthdate = formData.birthdate as string;
+            if (birthdate) {
+              // YYYY-MM-DD 형식에서 나이 계산 후 범위 설정
+              const birthYear = parseInt(birthdate.split('-')[0]);
               const currentYear = new Date().getFullYear();
-              const birthYear = parseInt(age.substring(0, 2));
-              const fullBirthYear = birthYear >= 50 ? 1900 + birthYear : 2000 + birthYear;
-              const currentAge = currentYear - fullBirthYear;
+              const currentAge = currentYear - birthYear;
               const minAge = Math.max(20, currentAge - 5);
               const maxAge = currentAge + 5;
               value = `${minAge}-${maxAge}`;

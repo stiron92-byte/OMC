@@ -30,7 +30,7 @@ const validationRules = {
     pattern: /^010\d{4}\d{4}$/,
     required: true
   },
-  age: {
+  birthdate: {
     pattern: /^\d{6}$/, // YYMMDD 형식 (주민번호 앞 6자리)
     required: true,
     customValidation: 'birthDate' // 생년월일 커스텀 검증
@@ -78,7 +78,7 @@ const errorMessages = {
     required: '휴대폰 번호를 입력해주세요.',
     pattern: '01000000000 형식으로 입력해주세요.'
   },
-  age: {
+  birthdate: {
     required: '생년월일을 입력해주세요.',
     pattern: '주민번호 앞 6자리를 입력해주세요. (예: 781015)',
     invalidDate: '올바른 생년월일을 입력해주세요.',
@@ -102,7 +102,7 @@ const validateBirthDate = (birthDateString: string): string | null => {
   // 6자리 숫자 형식 검사
   const datePattern = /^\d{6}$/;
   if (!datePattern.test(birthDateString)) {
-    return errorMessages.age.pattern;
+    return errorMessages.birthdate.pattern;
   }
 
   // YYMMDD 파싱
@@ -110,9 +110,15 @@ const validateBirthDate = (birthDateString: string): string | null => {
   const mm = parseInt(birthDateString.substring(2, 4));
   const dd = parseInt(birthDateString.substring(4, 6));
 
-  // 년도 추정 로직 (50 이상이면 19xx년, 49 이하면 20xx년으로 가정)
+  // 년도 추정 로직 (60세 이상은 무조건 19xx년으로 가정)
   let fullYear: number;
-  if (yy >= 50) {
+  const currentYear = new Date().getFullYear();
+  const estimatedAge = currentYear - (1900 + yy); // 19xx년으로 가정했을 때 나이
+  
+  // 60세 이상이면 무조건 19xx년, 그 외는 기존 로직 사용
+  if (estimatedAge >= 60) {
+    fullYear = 1900 + yy;
+  } else if (yy >= 50) {
     fullYear = 1900 + yy;
   } else {
     fullYear = 2000 + yy;
@@ -120,13 +126,13 @@ const validateBirthDate = (birthDateString: string): string | null => {
 
   // 월 유효성 검사 (1-12)
   if (mm < 1 || mm > 12) {
-    return errorMessages.age.invalidDate;
+    return errorMessages.birthdate.invalidDate;
   }
 
   // 일 유효성 검사 (해당 월의 마지막 날짜 체크)
   const daysInMonth = new Date(fullYear, mm, 0).getDate();
   if (dd < 1 || dd > daysInMonth) {
-    return errorMessages.age.invalidDate;
+    return errorMessages.birthdate.invalidDate;
   }
 
   // 실제 Date 객체 생성
@@ -135,7 +141,7 @@ const validateBirthDate = (birthDateString: string): string | null => {
 
   // 미래 날짜 체크
   if (birthDate > today) {
-    return errorMessages.age.futureDate;
+    return errorMessages.birthdate.futureDate;
   }
 
   // 만 나이 계산
@@ -152,10 +158,36 @@ const validateBirthDate = (birthDateString: string): string | null => {
 
   // 만 45세 이상 체크
   if (age < 45) {
-    return errorMessages.age.tooYoung;
+    return errorMessages.birthdate.tooYoung;
   }
 
   return null;
+};
+
+// 생년월일을 YYMMDD에서 YYYY-MM-DD로 변환하는 함수
+const convertBirthDateToISO = (birthDateString: string): string => {
+  if (!birthDateString || birthDateString.length !== 6) {
+    return birthDateString;
+  }
+
+  const yy = parseInt(birthDateString.substring(0, 2));
+  const mm = birthDateString.substring(2, 4);
+  const dd = birthDateString.substring(4, 6);
+  
+  // 년도 추정 로직
+  const currentYear = new Date().getFullYear();
+  const estimatedAge = currentYear - (1900 + yy);
+  
+  let fullYear: number;
+  if (estimatedAge >= 60) {
+    fullYear = 1900 + yy;
+  } else if (yy >= 50) {
+    fullYear = 1900 + yy;
+  } else {
+    fullYear = 2000 + yy;
+  }
+  
+  return `${fullYear}-${mm}-${dd}`;
 };
 
 export const useFormData = () => {
@@ -170,7 +202,7 @@ export const useFormData = () => {
     verificationCode: '',
     
     // 개인 정보
-    age: '',
+    birthdate: '',
     height: '',
     weight: '',
     location: '',
@@ -195,6 +227,9 @@ export const useFormData = () => {
     idealJob: '',
     idealHobby: '',
     idealValues: '',
+    idealEducation: '',
+    idealSmoking: '',
+    idealDrinking: '',
     
     // 약관 동의
     privacyAgree: false,
@@ -226,8 +261,8 @@ export const useFormData = () => {
 
     const stringValue = value.toString().trim();
 
-    // 생년월일 커스텀 검증 (age 필드)
-    if (field === 'age' && 'customValidation' in rules && rules.customValidation === 'birthDate') {
+    // 생년월일 커스텀 검증 (birthdate 필드)
+    if (field === 'birthdate' && 'customValidation' in rules && rules.customValidation === 'birthDate') {
       return validateBirthDate(stringValue);
     }
 
@@ -274,8 +309,14 @@ export const useFormData = () => {
       return;
     }
 
-    // 폼 데이터 업데이트
-    setFormData(prev => ({ ...prev, [field]: value }));
+    console.log(`🔄 handleInputChange 호출: ${field} = ${value}`);
+
+    // 폼 데이터 업데이트 (자동변환 제거)
+    setFormData(prev => {
+      const newData = { ...prev, [field]: value };
+      console.log(`🔄 formData 업데이트: ${field}`, { 이전값: prev[field as keyof typeof prev], 새값: value, 전체: newData });
+      return newData;
+    });
 
     // 실시간 유효성 검사
     const error = validateField(field, value);
@@ -341,8 +382,9 @@ export const useFormData = () => {
     handleInputChange,
     handleKeywordToggle,
     validateField,
-    forceValidateField, // 추가
+    forceValidateField,
     isFieldValid,
-    isFormValid
+    isFormValid,
+    convertBirthDateToISO
   };
 };

@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react';
-import { getEducationLevels } from '../api/location';
+import { getEducationLevels } from '../api/masterData';
 
 // API 응답 타입 정의
 interface EducationItem {

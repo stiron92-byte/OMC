@@ -1,7 +1,7 @@
 // src/app/signup/hooks/useLocationOptions.ts
 'use client'
 import { useState, useEffect } from 'react';
-import { getLocation, getSubLocation } from '../api/location';
+import { getLocation, getSubLocation } from '../api/masterData';
 
 // API 응답 타입 정의
 interface LocationItem {

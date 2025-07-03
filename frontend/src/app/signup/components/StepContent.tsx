@@ -49,6 +49,7 @@ interface StepContentProps {
   forceValidateField: (field: string) => boolean;
   showPassword: boolean;
   showConfirmPassword: boolean;
+  isSubmitting?: boolean;
   onInputChange: (field: string, value: unknown) => void;
   onKeywordToggle: (keywordId: string) => void;
   onNextStep: () => void;
@@ -66,6 +67,7 @@ export const StepContent = ({
   showConfirmPassword,
   errors,
   forceValidateField,
+  isSubmitting = false,
   onInputChange,
   onKeywordToggle,
   onNextStep,
@@ -77,11 +79,11 @@ export const StepContent = ({
   const { jobOptions, jobCodes, fetchSubJobs, isLoading: jobLoading } = useJobOptions();
   const { educationOptions, educationCodes, isLoading: educationLoading } = useEducationOptions();
   const { incomeOptions, incomeCodes, isLoading: incomeLoading } = useIncomeOptions();
-  const { maritalStatusOptions, maritalStatusCodes, isLoading: maritalStatusLoading } = useMaritalStatusOptions();
-  const { childrenStatusOptions, childrenStatusCodes, isLoading: childrenStatusLoading } = useChildrenStatusOptions();
-  const { religionOptions, religionCodes, isLoading: religionLoading } = useReligionOptions();
-  const { smokingOptions, smokingCodes, isLoading: smokingLoading } = useSmokingOptions();
-  const { drinkingOptions, drinkingCodes, isLoading: drinkingLoading } = useDrinkingOptions();
+  const { maritalStatusData, isLoading: maritalStatusLoading } = useMaritalStatusOptions();
+  const { childrenStatusData, isLoading: childrenStatusLoading } = useChildrenStatusOptions();
+  const { religionData, isLoading: religionLoading } = useReligionOptions();
+  const { smokingData, isLoading: smokingLoading } = useSmokingOptions();
+  const { drinkingData, isLoading: drinkingLoading } = useDrinkingOptions();
   const progress = ((currentStep + 1) / totalSteps) * 100;
 
   return (
@@ -180,8 +182,7 @@ export const StepContent = ({
           {currentStepData.type === 'maritalStatus' && (
             <MaritalStatusStep
               formData={formData}
-              maritalStatusOptions={maritalStatusOptions}
-              maritalStatusCodes={maritalStatusCodes}
+              maritalStatusData={maritalStatusData}
               isLoading={maritalStatusLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
@@ -191,8 +192,7 @@ export const StepContent = ({
           {currentStepData.type === 'hasChildren' && (
             <HasChildrenStep
               formData={formData}
-              childrenStatusOptions={childrenStatusOptions}
-              childrenStatusCodes={childrenStatusCodes}
+              childrenStatusData={childrenStatusData}
               isLoading={childrenStatusLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
@@ -202,8 +202,7 @@ export const StepContent = ({
           {currentStepData.type === 'religion' && (
             <ReligionStep
               formData={formData}
-              religionOptions={religionOptions}
-              religionCodes={religionCodes}
+              religionData={religionData}
               isLoading={religionLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
@@ -213,8 +212,7 @@ export const StepContent = ({
           {currentStepData.type === 'smoking' && (
             <SmokingStep
               formData={formData}
-              smokingOptions={smokingOptions}
-              smokingCodes={smokingCodes}
+              smokingData={smokingData}
               isLoading={smokingLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
@@ -224,8 +222,7 @@ export const StepContent = ({
           {currentStepData.type === 'drinking' && (
             <DrinkingStep
               formData={formData}
-              drinkingOptions={drinkingOptions}
-              drinkingCodes={drinkingCodes}
+              drinkingData={drinkingData}
               isLoading={drinkingLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
@@ -246,6 +243,7 @@ export const StepContent = ({
               formData={formData}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isSubmitting={isSubmitting}
             />
           )}
 

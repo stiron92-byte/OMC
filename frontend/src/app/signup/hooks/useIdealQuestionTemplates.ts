@@ -59,6 +59,27 @@ export const useIdealQuestionTemplates = () => {
       options: ['기독교', '천주교', '불교', '이슬람교', '기타 종교', '무종교', '종교 상관없음'] 
     },
     
+    education: { 
+      question: '선호하는 상대방의\n학력은?', 
+      icon: '🎓', 
+      field: 'idealEducation', 
+      options: ['고등학교 졸업', '전문대학 졸업', '대학교 졸업', '대학원 졸업', '박사 학위', '학력 상관없음'] 
+    },
+    
+    smoking: { 
+      question: '선호하는 상대방의\n흡연 여부는?', 
+      icon: '🚭', 
+      field: 'idealSmoking', 
+      options: ['비흡연자', '가끔 흡연', '흡연자', '흡연 상관없음'] 
+    },
+    
+    drinking: { 
+      question: '선호하는 상대방의\n음주 여부는?', 
+      icon: '🍷', 
+      field: 'idealDrinking', 
+      options: ['금주', '가끔 음주', '자주 음주', '음주 상관없음'] 
+    },
+    
     personality: { 
       question: '선호하는 상대방의\n성격은?', 
       icon: '😊', 
@@ -67,6 +88,13 @@ export const useIdealQuestionTemplates = () => {
     },
     
     lifestyle: { 
+      question: '선호하는 상대방의\n직업 분야는?', 
+      icon: '💼', 
+      field: 'idealJob', 
+      options: ['사무직', '전문직 (의사/변호사 등)', '교육직', '공무원', '자영업', 'IT/개발자', '예술/창작직', '서비스업', '학생', '직업 상관없음'] 
+    },
+    
+    job: { 
       question: '선호하는 상대방의\n직업 분야는?', 
       icon: '💼', 
       field: 'idealJob', 

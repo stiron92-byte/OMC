@@ -25,27 +25,23 @@ export const JobStep = ({
   onNextStep 
 }: JobStepProps) => {
   
-  // 메인 직업군 선택 핸들러
-  const handleMainJobSelect = async (jobCategory: string) => {
-    onInputChange('job', jobCategory);
-    onInputChange('jobDetail', ''); // 기존 상세 직업 초기화
+  // 코드에서 display_name을 찾는 함수
+  const getJobDisplayName = (jobCode: string) => {
+    return Object.keys(jobCodes).find(name => jobCodes[name] === jobCode) || jobCode;
+  };
+  
+  // 메인 직업 선택 핸들러
+  const handleMainJobSelect = async (job: string) => {
+    const jobCode = jobCodes[job];
+    onInputChange('job', jobCode); // 코드로 저장
+    onInputChange('jobDetail', ''); // 하위 직업 초기화
     
-    // 하위 직업 데이터가 없으면 API 호출
-    if (jobOptions[jobCategory]?.length === 0) {
-      const jobCode = jobCodes[jobCategory];
-      if (jobCode) {
-        const subJobs = await fetchSubJobs(jobCode, jobCategory);
-        
-        // API 호출 후에도 하위 직업이 없으면 바로 다음 단계로
-        if (subJobs.length === 0) {
-          onInputChange('jobDetail', jobCategory); // 메인 직업을 상세 직업으로 설정
-          setTimeout(() => onNextStep(), 300);
-        }
-      } else {
-        // jobCode가 없는 경우도 바로 다음 단계로
-        onInputChange('jobDetail', jobCategory);
-        setTimeout(() => onNextStep(), 300);
-      }
+    // 하위 직업 데이터 로딩
+    const subJobs = await fetchSubJobs(jobCode, job);
+    
+    // 하위 직업이 없으면 자동으로 다음 단계로
+    if (subJobs.length === 0) {
+      setTimeout(() => onNextStep(), 300);
     }
   };
 
@@ -78,7 +74,7 @@ export const JobStep = ({
       {formData.job && (
         <div className="space-y-3">
           <div className="flex items-center justify-between mb-4">
-            <p className="text-gray-300">{formData.job}의 어떤 직업인가요?</p>
+            <p className="text-gray-300">{getJobDisplayName(formData.job)}의 어떤 직업인가요?</p>
             <button
               onClick={() => {
                 onInputChange('job', '');
@@ -91,14 +87,14 @@ export const JobStep = ({
           </div>
           
           {/* 하위 직업 로딩 중 */}
-          {jobOptions[formData.job]?.length === 0 && (
+          {jobOptions[getJobDisplayName(formData.job)]?.length === 0 && (
             <div className="text-center py-4">
               <div className="text-gray-300">하위 직업을 불러오는 중...</div>
             </div>
           )}
           
           {/* 하위 직업 목록 */}
-          {jobOptions[formData.job]?.length > 0 && jobOptions[formData.job]?.map((jobDetail) => (
+          {jobOptions[getJobDisplayName(formData.job)]?.length > 0 && jobOptions[getJobDisplayName(formData.job)]?.map((jobDetail) => (
             <button
               key={jobDetail}
               onClick={() => {

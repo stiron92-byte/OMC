@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react';
-import { getIncomeLevels } from '../api/location';
+import { getIncomeLevels } from '../api/masterData';
 
 // API 응답 타입 정의
 interface IncomeItem {

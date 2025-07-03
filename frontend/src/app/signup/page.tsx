@@ -15,6 +15,7 @@ const SignupFlow = () => {
     currentStep,
     showPassword,
     showConfirmPassword,
+    isSubmitting,
     setShowPassword,
     setShowConfirmPassword,
     nextStep,
@@ -47,6 +48,7 @@ const SignupFlow = () => {
           forceValidateField={forceValidateField}
           showPassword={showPassword}
           showConfirmPassword={showConfirmPassword}
+          isSubmitting={isSubmitting}
           onInputChange={handleInputChange}
           onKeywordToggle={handleKeywordToggle}
           onNextStep={nextStep}

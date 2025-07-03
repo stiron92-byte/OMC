@@ -2,11 +2,40 @@
 'use client'
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { signup } from '../api/signup';
 
+// 생년월일을 YYMMDD에서 YYYY-MM-DD로 변환하는 함수
+const convertBirthDateToISO = (birthDateString: string): string => {
+  if (!birthDateString || birthDateString.length !== 6) {
+    return birthDateString;
+  }
+
+  const yy = parseInt(birthDateString.substring(0, 2));
+  const mm = birthDateString.substring(2, 4);
+  const dd = birthDateString.substring(4, 6);
+  
+  // 년도 추정 로직
+  const currentYear = new Date().getFullYear();
+  const estimatedAge = currentYear - (1900 + yy);
+  
+  let fullYear: number;
+  if (estimatedAge >= 60) {
+    fullYear = 1900 + yy;
+  } else if (yy >= 50) {
+    fullYear = 1900 + yy;
+  } else {
+    fullYear = 2000 + yy;
+  }
+  
+  return `${fullYear}-${mm}-${dd}`;
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const useSignupFlow = (steps: any[], formData: any) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
 
   // 스타일과 이벤트 설정
@@ -40,6 +69,7 @@ export const useSignupFlow = (steps: any[], formData: any) => {
     };
   }, []);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const isStepComplete = (currentStepData: any) => {
     if (currentStepData.type === 'keywords') {
       return formData.idealKeywords.length > 0;
@@ -58,12 +88,69 @@ export const useSignupFlow = (steps: any[], formData: any) => {
     return value && value.toString().trim() !== '';
   };
 
-  const nextStep = () => {
+  const nextStep = async () => {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      router.push('/signup/matchingtest');
-      console.log('회원가입 완료!', formData);
+      // 회원가입 완료 시 API 구조에 맞게 데이터 변환
+      const signupData = {
+        users: {
+          user_id: formData.user_id,
+          password: formData.password,
+          name: formData.name,
+          phone_number: formData.phone_number,
+          gender: formData.gender,
+          birthdate: convertBirthDateToISO(formData.birthdate)
+        },
+        user_profiles: {
+          height: parseInt(formData.height) || 0,
+          weight: parseInt(formData.weight) || 0,
+          financial_status: "안정적", // 기본값 설정
+          religion: formData.religion,
+          drinking: formData.drinking,
+          smoking: formData.smoking,
+          marital_status: formData.maritalStatus,
+          id_photo_url: "", // 추후 업로드 기능에서 설정
+          profile_photo_url: "", // 추후 업로드 기능에서 설정
+          photo_match_result: "미확인", // 기본값
+          children: formData.has_children,
+          education: formData.education,
+          income: formData.income,
+          location: formData.locationDetail || formData.location, // locationDetail 우선, 없으면 location
+          job: formData.job,
+          hobby: formData.hobby
+        },
+        user_ideal_preferences: formData.user_ideal_preferences || {}
+      };
+      
+      // 디버깅: 변환된 데이터 확인
+      console.log('🔍 API 구조로 변환된 회원가입 데이터:');
+      console.log('🔍 users:', signupData.users);
+      console.log('🔍 user_profiles:', signupData.user_profiles);
+      console.log('🔍 user_ideal_preferences:', signupData.user_ideal_preferences);
+      console.log('🔍 전체 signupData:', signupData);
+      
+      try {
+        setIsSubmitting(true);
+        
+        // 실제 API 호출
+        const result = await signup(signupData);
+        
+        console.log('✅ 회원가입 성공!', result);
+        
+        // 성공 시 매칭테스트로 이동
+        router.push('/signup/matchingtest');
+        
+      } catch (error) {
+        console.error('❌ 회원가입 실패:', error);
+        
+        // 에러 처리 - 사용자에게 알림 표시
+        const errorMessage = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
+        alert(`회원가입 중 오류가 발생했습니다.\n${errorMessage}`);
+        
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -77,6 +164,7 @@ export const useSignupFlow = (steps: any[], formData: any) => {
     currentStep,
     showPassword,
     showConfirmPassword,
+    isSubmitting,
     setShowPassword,
     setShowConfirmPassword,
     nextStep,

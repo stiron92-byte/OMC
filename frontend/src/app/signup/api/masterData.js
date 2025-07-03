@@ -439,4 +439,4 @@ export const getDrinkingTypes = async () => {
     // 기본값 반환 또는 에러 재발생
     throw new Error(`음주여부 정보를 불러오는데 실패했습니다: ${error.message}`);
   }
-};
+}; 

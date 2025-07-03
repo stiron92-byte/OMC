@@ -14,32 +14,35 @@ export const useBaseSteps = () => {
   const { locationOptions } = useLocationOptions();
   const { educationOptions } = useEducationOptions();
   const { incomeOptions } = useIncomeOptions();
-  const { maritalStatusOptions } = useMaritalStatusOptions();
-  const { childrenStatusOptions } = useChildrenStatusOptions();
-  const { religionOptions } = useReligionOptions();
-  const { smokingOptions } = useSmokingOptions();
-  const { drinkingOptions } = useDrinkingOptions();
+  const { maritalStatusData } = useMaritalStatusOptions();
+  const { childrenStatusData } = useChildrenStatusOptions();
+  const { religionData } = useReligionOptions();
+  const { smokingData } = useSmokingOptions();
+  const { drinkingData } = useDrinkingOptions();
   const { keywordOptions } = useInterestKeywords();
 
   const baseSteps = [
     { id: 'name', question: '고객님 성함이\n어떻게 되세요?', type: 'text', placeholder: '실명을 입력해주세요', icon: '👋', field: 'name' },
-    { id: 'gender', question: '고객님 성별을\n선택해주세요', type: 'select', icon: '👩‍❤️‍👨', field: 'gender', options: ['남성', '여성'] },
+    { id: 'gender', question: '고객님 성별을\n선택해주세요', type: 'select', icon: '👩‍❤️‍👨', field: 'gender', options: [
+      { display: '남성', value: 'male' },
+      { display: '여성', value: 'female' }
+    ] },
     { id: 'user_id', question: '사용하실\n아이디를 입력해주세요', type: 'text', placeholder: '영문, 숫자 조합 6자 이상', icon: '🆔', field: 'user_id' },
     { id: 'password', question: '안전한 비밀번호를\n설정해주세요', type: 'password', placeholder: '영문, 숫자, 특수문자 조합 8자 이상', icon: '🔒', field: 'password' },
     { id: 'confirmPassword', question: '비밀번호를\n다시 한번 입력해주세요', type: 'password', placeholder: '위와 동일하게 입력해주세요', icon: '🔒', field: 'confirmPassword' },
     { id: 'phone_number', question: '휴대폰 번호를\n입력해주세요', type: 'tel', placeholder: '010-1234-5678', icon: '📱', field: 'phone_number', hasVerification: true },
-    { id: 'age', question: '생년월일을\n입력해주세요', type: 'text', placeholder: '주민번호 앞 6자리 (예: 781015)', icon: '📅', field: 'age' },
+    { id: 'birthdate', question: '생년월일을\n입력해주세요', type: 'text', placeholder: '주민번호 앞 6자리 (예: 650130)', icon: '📅', field: 'birthdate' },
     { id: 'height', question: '키가\n어떻게 되세요?', type: 'number', placeholder: '숫자만 입력해주세요', unit: 'cm', icon: '📏', field: 'height' },
     { id: 'weight', question: '몸무게가\n어떻게 되세요?', type: 'number', placeholder: '숫자만 입력해주세요', unit: 'kg', icon: '⚖️', field: 'weight' },
     { id: 'location', question: '어디에\n살고 계세요?', type: 'location', icon: '📍', field: 'location', provinces: Object.keys(locationOptions) },
     { id: 'job', question: '어떤 일을\n하고 계세요?', type: 'job', icon: '💼', field: 'job' },
     { id: 'education', question: '최종 학력을\n선택해주세요', type: 'education', icon: '🎓', field: 'education', options: educationOptions },
     { id: 'income', question: '연소득이\n어떻게 되세요?', type: 'income', icon: '💰', field: 'income', options: incomeOptions },
-    { id: 'maritalStatus', question: '결혼 경험이\n있으신가요?', type: 'maritalStatus', icon: '💒', field: 'maritalStatus', options: maritalStatusOptions },
-    { id: 'has_children', question: '자녀가\n있으신가요?', type: 'hasChildren', icon: '👶', field: 'has_children', options: childrenStatusOptions },
-    { id: 'religion', question: '종교가\n있으신가요?', type: 'religion', icon: '🙏', field: 'religion', options: religionOptions },
-    { id: 'smoking', question: '흡연을\n하시나요?', type: 'smoking', icon: '🚭', field: 'smoking', options: smokingOptions },
-    { id: 'drinking', question: '음주는 어느 정도\n하시나요?', type: 'drinking', icon: '🍷', field: 'drinking', options: drinkingOptions },
+    { id: 'maritalStatus', question: '결혼 경험이\n있으신가요?', type: 'maritalStatus', icon: '💒', field: 'maritalStatus', options: maritalStatusData },
+    { id: 'has_children', question: '자녀가\n있으신가요?', type: 'hasChildren', icon: '👶', field: 'has_children', options: childrenStatusData },
+    { id: 'religion', question: '종교가\n있으신가요?', type: 'religion', icon: '🙏', field: 'religion', options: religionData },
+    { id: 'smoking', question: '흡연을\n하시나요?', type: 'smoking', icon: '🚭', field: 'smoking', options: smokingData },
+    { id: 'drinking', question: '음주는 어느 정도\n하시나요?', type: 'drinking', icon: '🍷', field: 'drinking', options: drinkingData },
     { id: 'hobby', question: '취미가\n무엇인가요?', type: 'text', placeholder: '영화감상, 운동, 독서 등', icon: '🎮', field: 'hobby' },
     {
       id: 'idealKeywords',

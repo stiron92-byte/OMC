@@ -29,7 +29,6 @@ export const InputStep = ({
   onToggleConfirmPassword,
   onNextStep,
   forceValidateField, // 수정
-  isStepComplete,
   isLastStep
 }: InputStepProps) => {
   // stepData가 없으면 로딩 상태 표시

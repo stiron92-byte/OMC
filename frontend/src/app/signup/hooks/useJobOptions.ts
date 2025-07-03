@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react';
-import { getJobCategories, getSubJobCategories } from '../api/location';
+import { getJobCategories, getSubJobCategories } from '../api/masterData';
 
 // API 응답 타입 정의
 interface JobItem {

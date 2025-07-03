@@ -26,18 +26,19 @@ export const LocationStep = ({
   onNextStep 
 }: LocationStepProps) => {
   
+  // 코드에서 display_name을 찾는 함수
+  const getLocationDisplayName = (locationCode: string) => {
+    return Object.keys(locationCodes).find(name => locationCodes[name] === locationCode) || locationCode;
+  };
+  
   // 메인 지역 선택 핸들러
-  const handleMainLocationSelect = async (province: string) => {
-    onInputChange('location', province);
-    onInputChange('locationDetail', ''); // 기존 상세 지역 초기화
+  const handleMainLocationSelect = async (location: string) => {
+    const locationCode = locationCodes[location];
+    onInputChange('location', locationCode); // 코드로 저장
+    onInputChange('locationDetail', ''); // 하위 지역 초기화
     
-    // 하위 지역 데이터가 없으면 API 호출
-    if (locationOptions[province]?.length === 0) {
-      const regionCode = locationCodes[province];
-      if (regionCode) {
-        await fetchSubLocations(regionCode, province);
-      }
-    }
+    // 하위 지역 데이터 로딩
+    await fetchSubLocations(locationCode, location);
   };
 
   // 로딩 중일 때 표시할 컴포넌트
@@ -69,7 +70,7 @@ export const LocationStep = ({
       {formData.location && (
         <div className="space-y-3">
           <div className="flex items-center justify-between mb-4">
-            <p className="text-gray-300">{formData.location}의 어느 지역인가요?</p>
+            <p className="text-gray-300">{getLocationDisplayName(formData.location)}의 어느 지역인가요?</p>
             <button
               onClick={() => {
                 onInputChange('location', '');
@@ -82,14 +83,14 @@ export const LocationStep = ({
           </div>
           
           {/* 하위 지역 로딩 중 */}
-          {locationOptions[formData.location]?.length === 0 && (
+          {locationOptions[getLocationDisplayName(formData.location)]?.length === 0 && (
             <div className="text-center py-4">
               <div className="text-gray-300">하위 지역을 불러오는 중...</div>
             </div>
           )}
           
           {/* 하위 지역 목록 */}
-          {locationOptions[formData.location]?.map((district) => (
+          {locationOptions[getLocationDisplayName(formData.location)]?.map((district) => (
             <button
               key={district}
               onClick={() => {
