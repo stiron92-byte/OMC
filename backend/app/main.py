@@ -11,13 +11,11 @@ from fastapi.staticfiles import StaticFiles
 
 from app.database import get_db, engine, Base
 from app.models.users import Users
-from app.schemas.survey import SurveyResponse, PartnerPreference, MatchRequest, MatchResult
 from app.services.matching_service import MatchingService
-from app.api.v1 import auth, users, survey, matching, user_profiles, heart_transactions, webrtc, system_monitor
+from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
-    survey_questions, survey_options, user_survey_answers,
     random_calls, call_reports, call_next_steps, matching_results,
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
     master_tables
@@ -60,7 +58,6 @@ app.add_middleware(
 # API 라우터 등록
 app.include_router(auth.router, prefix="/api/v1", tags=["인증"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["사용자"])
-app.include_router(survey.router, prefix="/api/v1/survey", tags=["설문"])
 app.include_router(matching.router, prefix="/api/v1/matching", tags=["매칭"])
 app.include_router(user_profiles.router, prefix="/api/v1")
 app.include_router(heart_transactions.router, prefix="/api/v1")
@@ -69,9 +66,6 @@ app.include_router(user_notifications.router, prefix="/api/v1")
 app.include_router(user_reviews.router, prefix="/api/v1")
 app.include_router(payments.router, prefix="/api/v1")
 app.include_router(support_tickets.router, prefix="/api/v1")
-app.include_router(survey_questions.router, prefix="/api/v1")
-app.include_router(survey_options.router, prefix="/api/v1")
-app.include_router(user_survey_answers.router, prefix="/api/v1")
 app.include_router(random_calls.router, prefix="/api/v1")
 app.include_router(call_reports.router, prefix="/api/v1")
 app.include_router(call_next_steps.router, prefix="/api/v1")
@@ -83,6 +77,9 @@ app.include_router(user_heart_wallet.router, prefix="/api/v1")
 app.include_router(master_tables.router, prefix="/api/v1")
 app.include_router(webrtc.router, prefix="/api/v1/webrtc", tags=["WebRTC"])
 app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스템 모니터링"])
+
+app.include_router(oneonone_matching.router, prefix="/api/v1", tags=["OneOnOne Matching"])
+app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psychological Matching"])
 
 # 커스텀 Swagger UI 설정
 def custom_openapi():
@@ -100,8 +97,7 @@ def custom_openapi():
     openapi_schema["tags"] = [
         {"name": "인증", "description": "사용자 인증 관련 API"},
         {"name": "사용자", "description": "사용자 관리 API"},
-        {"name": "설문", "description": "성격 설문 관련 API"},
-        {"name": "매칭", "description": "사용자 매칭 관련 API"},
+        {"name": "매칭", "description": "사용자 매칭 관련 API"},                
         {"name": "WebRTC", "description": "WebRTC 통화 관련 API"},
         {"name": "시스템 모니터링", "description": "시스템 상태 모니터링 API"},
         {"name": "heart-transactions", "description": "하트 거래 관리 API"},
@@ -110,9 +106,6 @@ def custom_openapi():
         {"name": "user-reviews", "description": "사용자 리뷰 관리 API"},
         {"name": "payments", "description": "결제 관리 API"},
         {"name": "support-tickets", "description": "고객 지원 티켓 API"},
-        {"name": "survey-questions", "description": "설문 질문 관리 API"},
-        {"name": "survey-options", "description": "설문 옵션 관리 API"},
-        {"name": "user-survey-answers", "description": "사용자 설문 응답 API"},
         {"name": "random-calls", "description": "랜덤 통화 관리 API"},
         {"name": "call-reports", "description": "통화 신고 관리 API"},
         {"name": "call-next-steps", "description": "통화 다음 단계 관리 API"},
@@ -122,6 +115,9 @@ def custom_openapi():
         {"name": "user-ideal-result", "description": "사용자 이상형 결과 API"},
         {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},
         {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
+
+        {"name": "OneOnOne Matching", "description": "1:1 매칭 시스템 API"},
+        {"name": "Psychological Matching", "description": "심리학적 매칭 시스템 API"},
     ]
     
     # 보안 스키마 추가
@@ -130,9 +126,9 @@ def custom_openapi():
     if "securitySchemes" not in openapi_schema["components"]:
         openapi_schema["components"]["securitySchemes"] = {}
     openapi_schema["components"]["securitySchemes"]["bearerAuth"] = {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT"
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
     }
 
     # 사용자 회원가입 예시 강제 삽입

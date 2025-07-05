@@ -18,6 +18,6 @@ api_router.include_router(user_heart_wallet.router, prefix="/user-heart-wallet",
 api_router.include_router(user_notifications.router, prefix="/user-notifications", tags=["유저 알림"])
 api_router.include_router(user_profiles.router, prefix="/user-profiles", tags=["유저 프로필"])
 api_router.include_router(user_ideal_preferences.router, prefix="/user-ideal-preferences", tags=["이상형 선호"])
-api_router.include_router(user_ideal_result.router, prefix="/user-ideal-result", tags=["이상형 결과"])
+api_router.include_router(user_ideal_result.router, prefix="/user-ideal-result", tags=["이상형 결과"]) 
 api_router.include_router(webrtc.router, prefix="/webrtc", tags=["WebRTC"])
 api_router.include_router(system_monitor.router, prefix="/system-monitor", tags=["시스템 모니터링"]) 

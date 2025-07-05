@@ -7,17 +7,26 @@ from .user_notifications import UserNotifications
 from .user_reviews import UserReview
 from .payments import Payment
 from .support_tickets import SupportTicket
-from .survey_questions import SurveyQuestions
-from .survey_options import SurveyOptions
-from .user_survey_answers import UserSurveyAnswers
 from .random_calls import RandomCalls
 from .call_reports import CallReports
 from .call_next_steps import CallNextSteps
 from .matching_results import MatchingResults
 from .match_meetings import MatchMeetings
 from .user_decision import UserDecision
-from .user_ideal_result import UserIdealResult
+from .user_ideal_result import UserIdealResult 
 from .call_sessions import CallSession, CallLog
+
+# Flexible Survey System
+from .flexible_survey import (
+    SurveyCategory,
+    SurveyQuestion,
+    SurveyOption,
+    UserSurveyAnswer,
+    UserPsychologicalVector,
+    MatchingRuleConfig,
+    ComprehensiveMatchingScore,
+    UserRecommendationCache
+)
 
 # Master tables
 from .master_tables import (

@@ -31,7 +31,7 @@ def get_db():
     try:
         yield db
     finally:
-        db.close()
+        db.close() 
 
 # Redis 연결 의존성
 async def get_redis():
