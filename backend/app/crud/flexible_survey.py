@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import and_, or_, func, desc, asc
 from typing import List, Optional, Dict, Any, Tuple
 from datetime import datetime, timedelta
@@ -212,27 +212,24 @@ def get_all_matching_rule_configs(db: Session) -> List[MatchingRuleConfig]:
 # User Survey Answers CRUD
 # ============================================================================
 
-def create_user_survey_answers(db: Session, user_answers: UserSurveyAnswerCreate) -> List[UserSurveyAnswer]:
+def create_user_survey_answers(db: Session, user_code: str, answers: List[UserSurveyAnswerCreate]) -> List[UserSurveyAnswer]:
     """사용자 설문 답변 저장"""
-    db_answers = []
-    
-    # 기존 답변 삭제
-    db.query(UserSurveyAnswer).filter(UserSurveyAnswer.user_code == user_answers.user_code).delete()
-    
-    # 새 답변 저장
-    for answer in user_answers.answers:
-        db_answer = UserSurveyAnswer(
-            user_code=user_answers.user_code,
+    existing = db.query(UserSurveyAnswer).filter(UserSurveyAnswer.user_code == user_code).all()
+    if existing:
+        raise Exception("이미 답변이 존재합니다. PUT을 사용하세요.")
+    objs = []
+    for answer in answers:
+        obj = UserSurveyAnswer(
+            user_code=user_code,
             question_id=answer.question_id,
             option_id=answer.option_id
         )
-        db.add(db_answer)
-        db_answers.append(db_answer)
-    
+        objs.append(obj)
+        db.add(obj)
     db.commit()
-    for answer in db_answers:
+    for answer in objs:
         db.refresh(answer)
-    return db_answers
+    return objs
 
 def get_user_survey_answers(db: Session, user_code: str) -> List[UserSurveyAnswer]:
     """사용자별 설문 답변 조회"""
@@ -254,6 +251,24 @@ def has_completed_survey(db: Session, user_code: str) -> bool:
 def get_users_with_answers(db: Session, skip: int = 0, limit: int = 100) -> List[str]:
     """답변을 완료한 사용자 목록 조회"""
     return [row[0] for row in db.query(UserSurveyAnswer.user_code).distinct().offset(skip).limit(limit).all()]
+
+def get_all_survey_questions(db):
+    """20문 20답 전체 질문 조회 (옵션 포함)"""
+    return db.query(SurveyQuestion).options(
+        joinedload(SurveyQuestion.options)
+    ).filter(SurveyQuestion.is_active == True).all()
+
+def update_user_survey_answers(db, user_code, answers):
+    """20문 20답 답변 일괄 수정 (기존 답변 모두 삭제 후 새로 저장)"""
+    db.query(UserSurveyAnswer).filter(UserSurveyAnswer.user_code == user_code).delete()
+    db.commit()
+    objs = []
+    for ans in answers:
+        obj = UserSurveyAnswer(user_code=user_code, question_id=ans.question_id, option_id=ans.option_id)
+        objs.append(obj)
+        db.add(obj)
+    db.commit()
+    return objs
 
 # ============================================================================
 # User Personality Vectors CRUD

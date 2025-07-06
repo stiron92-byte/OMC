@@ -10,9 +10,9 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
 from app.database import get_db, engine, Base
-from app.models.users import Users
+from app.models import *
 from app.services.matching_service import MatchingService
-from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching
+from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
@@ -80,6 +80,7 @@ app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스
 
 app.include_router(oneonone_matching.router, prefix="/api/v1", tags=["OneOnOne Matching"])
 app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psychological Matching"])
+app.include_router(survey.router, prefix="/api/v1", tags=["survey"])
 
 # 커스텀 Swagger UI 설정
 def custom_openapi():
@@ -97,6 +98,10 @@ def custom_openapi():
     openapi_schema["tags"] = [
         {"name": "인증", "description": "사용자 인증 관련 API"},
         {"name": "사용자", "description": "사용자 관리 API"},
+        {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
+        {"name": "OneOnOne Matching", "description": "1:1 매칭 시스템 API"},
+        {"name": "Psychological Matching", "description": "심리학적 매칭 시스템 API"},        
+        {"name": "survey", "description": "설문조사 API"},
         {"name": "매칭", "description": "사용자 매칭 관련 API"},                
         {"name": "WebRTC", "description": "WebRTC 통화 관련 API"},
         {"name": "시스템 모니터링", "description": "시스템 상태 모니터링 API"},
@@ -113,11 +118,9 @@ def custom_openapi():
         {"name": "match-meetings", "description": "매칭 미팅 관리 API"},
         {"name": "user-decision", "description": "사용자 결정 관리 API"},
         {"name": "user-ideal-result", "description": "사용자 이상형 결과 API"},
-        {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},
-        {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
+        {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},      
 
-        {"name": "OneOnOne Matching", "description": "1:1 매칭 시스템 API"},
-        {"name": "Psychological Matching", "description": "심리학적 매칭 시스템 API"},
+        
     ]
     
     # 보안 스키마 추가

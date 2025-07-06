@@ -1,19 +1,25 @@
-from .users import Users
-from .user_profiles import UserProfiles
-from .heart_transactions import HeartTransaction
-from .user_ideal_preferences import UserIdealPreferences
-from .user_heart_wallet import UserHeartWallet
-from .user_notifications import UserNotifications
-from .user_reviews import UserReview
-from .payments import Payment
-from .support_tickets import SupportTicket
-from .random_calls import RandomCalls
-from .call_reports import CallReports
-from .call_next_steps import CallNextSteps
-from .matching_results import MatchingResults
-from .match_meetings import MatchMeetings
-from .user_decision import UserDecision
-from .user_ideal_result import UserIdealResult 
+from app.models.users import *
+from app.models.flexible_survey import *
+from app.models.call_sessions import *
+from app.models.refresh_tokens import *
+from app.models.user_profiles import *
+from app.models.master_tables import *
+from app.models.user_ideal_preferences import *
+from app.models.random_calls import *
+from app.models.call_reports import *
+from app.models.match_meetings import *
+from app.models.user_ideal_result import *
+from app.models.user_decision import *
+from app.models.matching_results import *
+from app.models.user_notifications import *
+from app.models.call_next_steps import *
+from app.models.support_tickets import *
+from app.models.user_reviews import *
+from app.models.user_heart_wallet import *
+from app.models.payments import *
+from app.models.heart_transactions import *
+
+# Call sessions (Users 모델 이후에 로드)
 from .call_sessions import CallSession, CallLog
 
 # Flexible Survey System
@@ -42,4 +48,15 @@ from .master_tables import (
     HeightRanges,
     WeightRanges,
     IdealPriorityTypes
-) 
+)
+
+# Set up relationships after all models are loaded
+from sqlalchemy.orm import relationship
+
+# CallSession relationships
+# CallSession.user_man_rel = relationship("Users", foreign_keys=[CallSession.user_man])
+# CallSession.user_woman_rel = relationship("Users", foreign_keys=[CallSession.user_woman])
+
+# CallLog relationships
+# CallLog.call_session = relationship("CallSession")
+# CallLog.user = relationship("Users") 

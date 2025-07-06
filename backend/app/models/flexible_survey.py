@@ -117,7 +117,6 @@ class UserSurveyAnswer(Base):
     )
     
     # Relationships
-    user = relationship("User", back_populates="survey_answers")
     question = relationship("SurveyQuestion", back_populates="user_answers")
     option = relationship("SurveyOption", back_populates="user_answers")
     
@@ -153,7 +152,6 @@ class UserPsychologicalVector(Base):
     )
     
     # Relationships
-    user = relationship("User", back_populates="psychological_vector")
     
     def __repr__(self):
         return f"<UserPsychologicalVector(vector_id={self.vector_id}, user_code='{self.user_code}')>"
@@ -241,14 +239,12 @@ class ComprehensiveMatchingScore(Base):
         CheckConstraint('total_score >= 0 AND total_score <= 1', name='valid_total_score'),
         Index('idx_user_code', 'user_code'),
         Index('idx_candidate_code', 'candidate_code'),
-        Index('idx_total_score', 'total_score DESC'),
+        Index('idx_total_score', 'total_score'),
         Index('idx_was_matched', 'was_matched'),
         Index('idx_created_at', 'created_at'),
     )
     
     # Relationships
-    user = relationship("User", foreign_keys=[user_code])
-    candidate = relationship("User", foreign_keys=[candidate_code])
     
     def __repr__(self):
         return f"<ComprehensiveMatchingScore(score_id={self.score_id}, user_code='{self.user_code}', candidate_code='{self.candidate_code}', total_score={self.total_score})>"
@@ -277,17 +273,8 @@ class UserRecommendationCache(Base):
     )
     
     # Relationships
-    user = relationship("User")
     
     def __repr__(self):
         return f"<UserRecommendationCache(cache_id={self.cache_id}, user_code='{self.user_code}')>"
 
-# ============================================================================
-# Import User model to establish relationships
-# ============================================================================
-
-from app.models.users import Users
-
-# Add relationships to Users model
-Users.survey_answers = relationship("UserSurveyAnswer", back_populates="user")
-Users.psychological_vector = relationship("UserPsychologicalVector", back_populates="user", uselist=False) 
+ 

@@ -19,4 +19,6 @@ class Users(Base):
 
     profile = relationship("UserProfiles", back_populates="user", uselist=False)
     ideal_preferences = relationship("UserIdealPreferences", back_populates="user", uselist=False)
+    survey_answers = relationship("UserSurveyAnswer", back_populates="user")
+    psychological_vector = relationship("UserPsychologicalVector", back_populates="user", uselist=False)
     # 다른 관계는 추후 추가 

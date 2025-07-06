@@ -149,7 +149,8 @@ class SurveyCategoryResponse(SurveyCategoryBase):
     class Config:
         from_attributes = True
 
-class SurveyQuestionResponse(SurveyQuestionBase):
+class SurveyOptionResponse(SurveyOptionBase):
+    option_id: int
     question_id: int
     created_at: datetime
     updated_at: datetime
@@ -157,9 +158,9 @@ class SurveyQuestionResponse(SurveyQuestionBase):
     class Config:
         from_attributes = True
 
-class SurveyOptionResponse(SurveyOptionBase):
-    option_id: int
+class SurveyQuestionResponse(SurveyQuestionBase):
     question_id: int
+    options: List[SurveyOptionResponse] = Field(default_factory=list, description="질문의 선택지 목록")
     created_at: datetime
     updated_at: datetime
 
