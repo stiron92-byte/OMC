@@ -119,6 +119,7 @@ class UserSurveyAnswer(Base):
     # Relationships
     question = relationship("SurveyQuestion", back_populates="user_answers")
     option = relationship("SurveyOption", back_populates="user_answers")
+    user = relationship("Users", back_populates="survey_answers")
     
     def __repr__(self):
         return f"<UserSurveyAnswer(answer_id={self.answer_id}, user_code='{self.user_code}', question_id={self.question_id})>"
@@ -152,6 +153,7 @@ class UserPsychologicalVector(Base):
     )
     
     # Relationships
+    user = relationship("Users", back_populates="psychological_vector")
     
     def __repr__(self):
         return f"<UserPsychologicalVector(vector_id={self.vector_id}, user_code='{self.user_code}')>"
