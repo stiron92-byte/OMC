@@ -7,6 +7,20 @@ const $axios = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || process.env.API_URL,
 });
 
+// 토큰 가져오기 함수
+const getToken = () => {
+  if (typeof window !== 'undefined') {
+    // 새로운 TokenManager 사용 (AuthContext에서 관리)
+    // 메모리 우선, 없으면 sessionStorage에서 가져오기
+    const memoryToken = window.__tokenManager?.getAccessToken?.();
+    if (memoryToken) return memoryToken;
+    
+    // fallback: sessionStorage에서 직접 가져오기
+    return sessionStorage.getItem('accessToken');
+  }
+  return null;
+};
+
 function execute(method, url, data, options = {}) {
   data = removeEmptyParams(data);
   return new Promise(function (resolve, reject) {
@@ -39,32 +53,54 @@ function execute(method, url, data, options = {}) {
 const httpAuth = {
   get: (url, params = null, options = {}) => {
     console.log('get', typeof $axios, url, params, options);
+    const token = getToken();
+    if (token) {
+      $axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    }
     setInterceptors($axios);
     return execute('get', url, params, options);
   },
   post: (url, data, options = {}) => {
     console.log('post', url, data, options);
+    const token = getToken();
+    if (token) {
+      $axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    }
     setInterceptors($axios);
     return execute('post', url, data, options);
   },
   put: (url, data, options = {}) => {
+    const token = getToken();
+    if (token) {
+      $axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    }
     setInterceptors($axios);
     return execute('put', url, data, options);
   },
   patch: (url, data, options = {}) => {
+    const token = getToken();
+    if (token) {
+      $axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    }
     setInterceptors($axios);
     return execute('patch', url, data, options);
   },
   delete: (url, data, options = {}) => {
+    const token = getToken();
+    if (token) {
+      $axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    }
     setInterceptors($axios);
     return execute('delete', url, data, options);
   },
   
   // 파일 업로드용 메서드 (필요시 주석 해제)
   postFile: (url, data, options = {}) => {
+    const token = getToken();
     const config = {
       headers: {
         'Content-Type': 'multipart/form-data',
+        ...(token && { 'Authorization': `Bearer ${token}` }),
       },
       ...options
     };
@@ -73,9 +109,11 @@ const httpAuth = {
   },
 
   putFile: (url, data, options = {}) => {
+    const token = getToken();
     const config = {
       headers: {
         'Content-Type': 'multipart/form-data',
+        ...(token && { 'Authorization': `Bearer ${token}` }),
       },
       ...options
     };
@@ -83,9 +121,9 @@ const httpAuth = {
     return execute('put', url, data, config);
   },
 
-  // 인증 토큰 설정
+  // 인증 토큰 설정 (TokenManager와 동기화)
   setAuth: (token) => {
-    $axios.defaults.headers.common['Authorization'] = token;
+    $axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
   },
   
   // 인증 토큰 제거

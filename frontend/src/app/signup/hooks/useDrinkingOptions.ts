@@ -10,25 +10,17 @@ interface ApiDrinkingItem {
   sort_order: number;
 }
 
-// 내부 사용 타입 정의
-interface DrinkingItem {
-  drinking_code: string;
-  display_name: string;
-  is_active: boolean;
-  sort_order: number;
-}
-
 export const useDrinkingOptions = () => {
-  const [drinkingData, setDrinkingData] = useState<DrinkingItem[]>([]);
+  const [drinkingData, setDrinkingData] = useState<Array<{ display: string; value: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // 백업용 하드코딩 데이터 (API 실패 시 사용)
-  const fallbackDrinkingData: DrinkingItem[] = [
-    { drinking_code: 'NEVER', display_name: '금주', is_active: true, sort_order: 1 },
-    { drinking_code: 'OCCASIONAL', display_name: '가끔', is_active: true, sort_order: 2 },
-    { drinking_code: 'SOCIAL', display_name: '사교적', is_active: true, sort_order: 3 },
-    { drinking_code: 'REGULAR', display_name: '자주', is_active: true, sort_order: 4 }
+  const fallbackDrinkingData: Array<{ display: string; value: string }> = [
+    { display: '금주', value: 'NEVER' },
+    { display: '가끔', value: 'OCCASIONAL' },
+    { display: '자주', value: 'FREQUENT' },
+    { display: '매일', value: 'DAILY' }
   ];
 
   useEffect(() => {
@@ -37,25 +29,25 @@ export const useDrinkingOptions = () => {
         setIsLoading(true);
         setError(null);
         
-        console.log('🍺 음주 정보 API 호출 시작...');
+        console.log('🍷 음주 정보 API 호출 시작...');
         
         // API에서 음주 데이터 가져오기
         const drinkingData = await getDrinkingTypes();
         console.log('drinkingData', drinkingData);
         
         if (Array.isArray(drinkingData)) {
-          // 활성화된 음주만 필터링하고 정렬
+          // 활성화된 음주 정보만 필터링하고 정렬
           const activeDrinking = drinkingData
             .filter((drinking: ApiDrinkingItem) => drinking.is_active)
-            .map((drinking: ApiDrinkingItem): DrinkingItem => {
-              return {
-                drinking_code: drinking.drinking_code,
-                display_name: drinking.display_name,
-                is_active: drinking.is_active,
-                sort_order: drinking.sort_order
-              };
-            })
-            .sort((a: DrinkingItem, b: DrinkingItem) => a.sort_order - b.sort_order);
+            .map((drinking: ApiDrinkingItem) => ({
+              display: drinking.display_name,
+              value: drinking.drinking_code
+            }))
+            .sort((a, b) => {
+              // 기본 정렬 순서 적용
+              const order = ['NEVER', 'OCCASIONAL', 'FREQUENT', 'DAILY'];
+              return order.indexOf(a.value) - order.indexOf(b.value);
+            });
           
           console.log('✅ 활성화된 음주 데이터:', activeDrinking);
           

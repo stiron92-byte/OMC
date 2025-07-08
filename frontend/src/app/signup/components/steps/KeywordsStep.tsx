@@ -6,13 +6,6 @@ import { useInterestKeywords } from '../../hooks/useInterestKeywords';
 
 interface KeywordsStepProps {
   stepData: {
-    keywords?: Array<{
-      id: string;
-      label: string;
-      icon: string;
-      color: string;
-      apiField: string;
-    }>;
     subtitle?: string;
     [key: string]: unknown;
   };
@@ -26,32 +19,64 @@ interface KeywordsStepProps {
 }
 
 export const KeywordsStep = ({ stepData, formData, onKeywordToggle, onInputChange, onNextStep }: KeywordsStepProps) => {
-  const { convertToUserIdealPreferences } = useInterestKeywords();
+  const { keywordOptions, loading, error, convertToUserIdealPreferences } = useInterestKeywords();
 
   // 선택 완료 핸들러
   const handleComplete = () => {
     const idealKeywords = formData.idealKeywords || [];
     
+    console.log('🎯 키워드 선택 완료:', idealKeywords);
+    
+    // 키워드 선택 완료 상태 설정 (이때 API 호출이 시작됨)
+    onInputChange('idealKeywordsCompleted', true);
+    
     // 선택된 키워드들을 user_ideal_preferences 형태로 변환
     const userIdealPreferences = convertToUserIdealPreferences(idealKeywords, formData);
     
-    console.log('🎯 선택된 키워드들:', idealKeywords);
     console.log('🎯 변환된 user_ideal_preferences:', userIdealPreferences);
     
     // formData에 user_ideal_preferences 저장
     onInputChange('user_ideal_preferences', userIdealPreferences);
     
-    setTimeout(() => onNextStep(), 300);
+    // 다음 단계로 이동하기 전에 잠시 대기 (API 호출 시작을 위해)
+    setTimeout(() => onNextStep(), 500);
   };
 
-  const keywords = stepData.keywords || [];
   const idealKeywords = formData.idealKeywords || [];
+
+  // 로딩 중일 때 표시할 컴포넌트
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="text-white text-lg">💝 이상형 키워드 정보를 불러오는 중...</div>
+      </div>
+    );
+  }
+
+  // 에러 발생 시 표시할 컴포넌트
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-8 space-y-4">
+        <div className="text-red-400 text-lg">키워드 정보를 불러오는데 실패했습니다</div>
+        <div className="text-gray-400 text-sm">기본 키워드로 진행됩니다</div>
+      </div>
+    );
+  }
+
+  // 키워드 옵션이 없는 경우
+  if (!keywordOptions || keywordOptions.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="text-gray-400 text-lg">사용 가능한 키워드가 없습니다</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <p className="text-center text-gray-300 mb-6">{stepData.subtitle}</p>
+      <p className="text-center text-gray-300 mb-6">{stepData.subtitle || '최대 3개 선택'}</p>
       <div className="grid grid-cols-2 gap-4">
-        {keywords.map((keyword) => (
+        {keywordOptions.map((keyword) => (
           <button
             key={keyword.id}
             onClick={() => onKeywordToggle(keyword.id)}

@@ -1,6 +1,85 @@
 // store/AuthContext.tsx
 "use client";
-import React, { createContext, useContext, useReducer, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useReducer, useCallback } from 'react';
+import { login as loginAPI, requestPasswordReset as resetPasswordAPI, logout as logoutAPI, socialLogin as socialLoginAPI } from '../api/login';
+
+// Window 객체 타입 확장
+declare global {
+  interface Window {
+    __tokenManager?: typeof TokenManager;
+  }
+}
+
+// 안전한 토큰 매니저
+class TokenManager {
+  private static accessToken: string | null = null;
+  private static refreshToken: string | null = null;
+
+  static setTokens(accessToken: string, refreshToken?: string) {
+    this.accessToken = accessToken;
+    if (refreshToken) {
+      this.refreshToken = refreshToken;
+    }
+    
+    // sessionStorage 사용 (탭 닫으면 자동 삭제)
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('accessToken', accessToken);
+      if (refreshToken) {
+        sessionStorage.setItem('refreshToken', refreshToken);
+      }
+    }
+  }
+
+  static getAccessToken(): string | null {
+    // 메모리 우선, 없으면 sessionStorage에서 복원
+    if (this.accessToken) {
+      return this.accessToken;
+    }
+    
+    if (typeof window !== 'undefined') {
+      const token = sessionStorage.getItem('accessToken');
+      if (token) {
+        this.accessToken = token;
+        return token;
+      }
+    }
+    
+    return null;
+  }
+
+  static getRefreshToken(): string | null {
+    if (this.refreshToken) {
+      return this.refreshToken;
+    }
+    
+    if (typeof window !== 'undefined') {
+      const token = sessionStorage.getItem('refreshToken');
+      if (token) {
+        this.refreshToken = token;
+        return token;
+      }
+    }
+    
+    return null;
+  }
+
+  static clearTokens() {
+    this.accessToken = null;
+    this.refreshToken = null;
+    
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('accessToken');
+      sessionStorage.removeItem('refreshToken');
+      // 기존 localStorage도 정리
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+    }
+  }
+
+  static hasValidToken(): boolean {
+    return this.getAccessToken() !== null;
+  }
+}
 
 // 타입 정의
 interface User {
@@ -9,10 +88,23 @@ interface User {
   nickname: string;
 }
 
+// API 응답 타입 정의
+interface LoginResponse {
+  user?: User;
+  id?: string;
+  name?: string;
+  nickname?: string;
+  accessToken?: string;
+  access_token?: string;
+  refreshToken?: string;
+  refresh_token?: string;
+  message?: string;
+}
+
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
-  loading: false;
+  loading: boolean;
   loginAttempts: number;
   maxLoginAttempts: number;
   lockedUntil: number | null;
@@ -126,11 +218,28 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
 // Context 생성
 interface AuthContextType {
   state: AuthState;
-  login: (credentials: { id: string; password: string }) => Promise<any>;
+  login: (credentials: { id: string; password: string; device_info?: string }) => Promise<{
+    success: boolean;
+    user?: User;
+    message?: string;
+    error?: string;
+    attempts?: number;
+    maxAttempts?: number;
+    locked?: boolean;
+  }>;
   logout: () => Promise<void>;
-  socialLogin: (provider: string) => Promise<any>;
+  socialLogin: (provider: string) => Promise<{
+    success: boolean;
+    user?: User;
+    message?: string;
+    error?: string;
+  }>;
   checkAuth: () => Promise<boolean>;
-  requestPasswordReset: (id: string) => Promise<any>;
+  requestPasswordReset: (id: string) => Promise<{
+    success: boolean;
+    message?: string;
+    error?: string;
+  }>;
   startSessionTimer: () => void;
   extendSession: () => void;
   resetLoginAttempts: () => void;
@@ -146,8 +255,15 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
+  // TokenManager를 전역으로 접근 가능하도록 설정
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.__tokenManager = TokenManager;
+    }
+  }, []);
+
   // 로그인
-  const login = useCallback(async (credentials: { id: string; password: string }) => {
+  const login = useCallback(async (credentials: { id: string; password: string; device_info?: string }) => {
     // 계정 잠금 확인
     if (isAccountLocked()) {
       const remainingTime = Math.ceil((state.lockedUntil! - Date.now()) / 1000 / 60);
@@ -161,69 +277,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_LOADING', payload: true });
 
     try {
-      // 모의 로그인
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // 실제 API 호출 (device_info가 있으면 전달, 없으면 API에서 자동 생성)
+      const response = await loginAPI(credentials) as LoginResponse;
       
-      if (credentials.id === 'test' && credentials.password === 'test') {
-        const user = { id: 'test', name: '김재현테스터', nickname: 'tester' };
-        
-        dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', 'mock-token');
-        }
-
-        startSessionTimer();
-
-        return {
-          success: true,
-          user,
-          message: `환영합니다, ${user.nickname}님!`,
-        };
-      } else {
-        const newAttempts = state.loginAttempts + 1;
-        dispatch({ type: 'LOGIN_FAILURE', payload: { attempts: newAttempts } });
-
-        return {
-          success: false,
-          error: '아이디 또는 비밀번호가 올바르지 않습니다.',
-          attempts: newAttempts,
-          maxAttempts: state.maxLoginAttempts,
-        };
-      }
-    } catch (error) {
-      dispatch({ type: 'LOGIN_FAILURE', payload: { attempts: state.loginAttempts + 1 } });
-      return {
-        success: false,
-        error: '네트워크 오류가 발생했습니다.',
+      // API 응답에서 사용자 정보 추출
+      const user = {
+        id: response.user?.id || response.id || credentials.id,
+        name: response.user?.name || response.name || '사용자',
+        nickname: response.user?.nickname || response.nickname || credentials.id,
       };
-    }
-  }, [state.loginAttempts, state.lockedUntil, state.maxLoginAttempts]);
-
-  // 로그아웃
-  const logout = useCallback(async () => {
-    dispatch({ type: 'LOGOUT' });
-    
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-    }
-  }, []);
-
-  // 소셜 로그인
-  const socialLogin = useCallback(async (provider: string) => {
-    dispatch({ type: 'SET_SOCIAL_LOADING', payload: { provider, loading: true } });
-
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      const user = { id: `${provider}_user`, name: `${provider} 사용자`, nickname: `${provider}_user` };
       
       dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-      dispatch({ type: 'SET_SOCIAL_LOADING', payload: { provider, loading: false } });
 
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('accessToken', `${provider}-token`);
+      // 안전한 토큰 저장
+      const accessToken = response.accessToken || response.access_token;
+      const refreshToken = response.refreshToken || response.refresh_token;
+      
+      if (accessToken) {
+        TokenManager.setTokens(accessToken, refreshToken);
       }
 
       startSessionTimer();
@@ -231,13 +302,83 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return {
         success: true,
         user,
-        message: `${provider} 로그인 성공!`,
+        message: response.message || `환영합니다, ${user.nickname}님!`,
+      };
+    } catch (error) {
+      const newAttempts = state.loginAttempts + 1;
+      dispatch({ type: 'LOGIN_FAILURE', payload: { attempts: newAttempts } });
+
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : '로그인에 실패했습니다.',
+        attempts: newAttempts,
+        maxAttempts: state.maxLoginAttempts,
+      };
+    }
+  }, [state.loginAttempts, state.lockedUntil, state.maxLoginAttempts]);
+
+  // 로그아웃
+  const logout = useCallback(async () => {
+    try {
+      // refresh_token 가져오기
+      const refreshToken = TokenManager.getRefreshToken();
+      
+      if (refreshToken) {
+        // 실제 로그아웃 API 호출 (refresh_token 전달)
+        await logoutAPI(refreshToken);
+      } else {
+        console.warn('⚠️ Refresh token을 찾을 수 없습니다. 로컬 로그아웃만 진행합니다.');
+      }
+    } catch (error) {
+      console.warn('로그아웃 API 호출 실패:', error instanceof Error ? error.message : '알 수 없는 오류');
+      // API 실패해도 로컬 로그아웃은 진행
+    }
+    
+    dispatch({ type: 'LOGOUT' });
+    
+    // 안전한 토큰 삭제
+    TokenManager.clearTokens();
+  }, []);
+
+  // 소셜 로그인
+  const socialLogin = useCallback(async (provider: string) => {
+    dispatch({ type: 'SET_SOCIAL_LOADING', payload: { provider, loading: true } });
+
+    try {
+      // 실제 소셜 로그인 API 호출 (토큰은 소셜 로그인 SDK에서 받아와야 함)
+      // 현재는 기본 구조만 제공하고, 실제 소셜 로그인 토큰 획득은 별도 구현 필요
+      const mockToken = 'social-login-token'; // 실제로는 소셜 로그인 SDK에서 받아온 토큰
+      const response = await socialLoginAPI(provider, mockToken) as LoginResponse;
+      
+      const user = {
+        id: response.user?.id || response.id || `${provider}_user`,
+        name: response.user?.name || response.name || `${provider} 사용자`,
+        nickname: response.user?.nickname || response.nickname || `${provider}_user`,
+      };
+      
+      dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
+      dispatch({ type: 'SET_SOCIAL_LOADING', payload: { provider, loading: false } });
+
+      // 안전한 토큰 저장
+      const accessToken = response.accessToken || response.access_token;
+      const refreshToken = response.refreshToken || response.refresh_token;
+      
+      if (accessToken) {
+        TokenManager.setTokens(accessToken, refreshToken);
+      }
+
+      startSessionTimer();
+
+      return {
+        success: true,
+        user,
+        message: response.message || `${provider} 로그인 성공!`,
       };
     } catch (error) {
       dispatch({ type: 'SET_SOCIAL_LOADING', payload: { provider, loading: false } });
       return {
         success: false,
-        error: '소셜 로그인에 실패했습니다.',
+        error: error instanceof Error ? error.message : '소셜 로그인에 실패했습니다.',
       };
     }
   }, []);
@@ -246,7 +387,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const checkAuth = useCallback(async () => {
     if (typeof window === 'undefined') return false;
     
-    const token = localStorage.getItem('accessToken');
+    const token = TokenManager.getAccessToken();
     
     if (!token) {
       dispatch({ type: 'LOGOUT' });
@@ -262,8 +403,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
       startSessionTimer();
       return true;
-    } catch (error) {
+    } catch {
       dispatch({ type: 'LOGOUT' });
+      TokenManager.clearTokens();
       return false;
     }
   }, []);
@@ -273,18 +415,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_LOADING', payload: true });
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // 실제 API 호출
+      const response = await resetPasswordAPI(id);
       dispatch({ type: 'SET_LOADING', payload: false });
 
       return {
         success: true,
-        message: '비밀번호 재설정 링크가 이메일로 전송되었습니다.',
+        message: (response as { message?: string }).message || '비밀번호 재설정 링크가 이메일로 전송되었습니다.',
       };
     } catch (error) {
       dispatch({ type: 'SET_LOADING', payload: false });
       return {
         success: false,
-        error: '비밀번호 재설정 요청에 실패했습니다.',
+        error: error instanceof Error ? error.message : '비밀번호 재설정 요청에 실패했습니다.',
       };
     }
   }, []);
@@ -400,3 +543,8 @@ export const useAuthActions = () => {
     updateUser,
   };
 };
+
+// 토큰 관리 유틸리티 함수들 export
+export const getAccessToken = () => TokenManager.getAccessToken();
+export const getRefreshToken = () => TokenManager.getRefreshToken();
+export const hasValidToken = () => TokenManager.hasValidToken();
