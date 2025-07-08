@@ -6,28 +6,26 @@ interface EducationStepProps {
     education?: string;
     [key: string]: unknown;
   };
-  educationOptions: string[];
-  educationCodes: Record<string, string>;
+  educationOptions: Array<{ display: string; value: string }>;
   isLoading: boolean;
   onInputChange: (field: string, value: string) => void;
   onNextStep: () => void;
+  isIdealMode?: boolean;
 }
 
 export const EducationStep = ({ 
   formData, 
   educationOptions, 
-  educationCodes,
   isLoading,
   onInputChange, 
-  onNextStep 
+  onNextStep,
+  isIdealMode = false
 }: EducationStepProps) => {
-
-  // 학력 선택 핸들러
-  const handleEducationSelect = (education: string) => {
-    const educationCode = educationCodes[education];
-    onInputChange('education', educationCode);
-    setTimeout(() => onNextStep(), 300);
-  };
+  // 이상형 모드일 때 사용할 필드명 결정
+  const educationField = isIdealMode ? 'ideal_education_value' : 'education';
+  
+  // 현재 선택된 값 가져오기
+  const currentEducation = formData[educationField] as string || '';
 
   // 로딩 중일 때 표시할 컴포넌트
   if (isLoading) {
@@ -39,30 +37,23 @@ export const EducationStep = ({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-3">
-        <p className="text-center text-gray-300 mb-4">최종 학력을 선택해주세요</p>
-        {educationOptions.map((education) => (
-          <button
-            key={education}
-            onClick={() => handleEducationSelect(education)}
-            className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
-              formData.education === educationCodes[education]
-                ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
-                : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span>{education}</span>
-              {educationCodes[education] && (
-                <span className="text-xs text-gray-400">
-                  {educationCodes[education]}
-                </span>
-              )}
-            </div>
-          </button>
-        ))}
-      </div>
+    <div className="space-y-3">
+      {educationOptions.map((education, index) => (
+        <button
+          key={`${education.value}-${index}`}
+          onClick={() => {
+            onInputChange(educationField, education.value);
+            setTimeout(() => onNextStep(), 300);
+          }}
+          className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
+            currentEducation === education.value
+              ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
+              : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+          }`}
+        >
+          {education.display}
+        </button>
+      ))}
     </div>
   );
 }; 

@@ -7,7 +7,7 @@ import { getLocation, getSubLocation } from '../api/masterData';
 interface LocationItem {
   display_name: string;
   is_active: boolean;
-  region_code: string;
+  location_code: string;
   sort_order: number;
 }
 
@@ -86,7 +86,7 @@ export const useLocationOptions = () => {
           
           activeLocations.forEach((location: LocationItem) => {
             const displayName = location.display_name;
-            const regionCode = location.region_code;
+            const regionCode = location.location_code;
             
             // 일단 메인 지역만 처리 (하위 지역은 빈 배열로 시작)
             locationMap[displayName] = [];

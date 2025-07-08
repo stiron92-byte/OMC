@@ -10,26 +10,18 @@ interface ApiChildrenStatusItem {
   sort_order: number;
 }
 
-// 내부 사용 타입 정의
-interface ChildrenStatusItem {
-  children_status_code: string;
-  display_name: string;
-  is_active: boolean;
-  sort_order: number;
-}
-
 export const useChildrenStatusOptions = () => {
-  const [childrenStatusData, setChildrenStatusData] = useState<ChildrenStatusItem[]>([]);
+  const [childrenStatusData, setChildrenStatusData] = useState<Array<{ display: string; value: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // 백업용 하드코딩 데이터 (API 실패 시 사용)
-  const fallbackChildrenStatusData: ChildrenStatusItem[] = [
-    { children_status_code: 'NONE', display_name: '없음', is_active: true, sort_order: 1 },
-    { children_status_code: 'ONE', display_name: '1명', is_active: true, sort_order: 2 },
-    { children_status_code: 'TWO', display_name: '2명', is_active: true, sort_order: 3 },
-    { children_status_code: 'THREE', display_name: '3명', is_active: true, sort_order: 4 },
-    { children_status_code: 'FOUR_OR_MORE', display_name: '4명 이상', is_active: true, sort_order: 5 }
+  const fallbackChildrenStatusData: Array<{ display: string; value: string }> = [
+    { display: '없음', value: 'NONE' },
+    { display: '1명', value: 'ONE' },
+    { display: '2명', value: 'TWO' },
+    { display: '3명', value: 'THREE' },
+    { display: '4명 이상', value: 'FOUR_OR_MORE' }
   ];
 
   useEffect(() => {
@@ -48,15 +40,15 @@ export const useChildrenStatusOptions = () => {
           // 활성화된 자녀여부만 필터링하고 정렬
           const activeChildrenStatus = childrenStatusData
             .filter((childrenStatus: ApiChildrenStatusItem) => childrenStatus.is_active)
-            .map((childrenStatus: ApiChildrenStatusItem): ChildrenStatusItem => {
-              return {
-                children_status_code: childrenStatus.children_code,
-                display_name: childrenStatus.display_name,
-                is_active: childrenStatus.is_active,
-                sort_order: childrenStatus.sort_order
-              };
-            })
-            .sort((a: ChildrenStatusItem, b: ChildrenStatusItem) => a.sort_order - b.sort_order);
+            .map((childrenStatus: ApiChildrenStatusItem) => ({
+              display: childrenStatus.display_name,
+              value: childrenStatus.children_code
+            }))
+            .sort((a, b) => {
+              // 기본 정렬 순서 적용
+              const order = ['NONE', 'ONE', 'TWO', 'THREE', 'FOUR_OR_MORE'];
+              return order.indexOf(a.value) - order.indexOf(b.value);
+            });
           
           console.log('✅ 활성화된 자녀여부 데이터:', activeChildrenStatus);
           

@@ -10,25 +10,17 @@ interface ApiMaritalStatusItem {
   sort_order: number;
 }
 
-// 내부 사용 타입 정의
-interface MaritalStatusItem {
-  marital_status_code: string;
-  display_name: string;
-  is_active: boolean;
-  sort_order: number;
-}
-
 export const useMaritalStatusOptions = () => {
-  const [maritalStatusData, setMaritalStatusData] = useState<MaritalStatusItem[]>([]);
+  const [maritalStatusData, setMaritalStatusData] = useState<Array<{ display: string; value: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // 백업용 하드코딩 데이터 (API 실패 시 사용)
-  const fallbackMaritalStatusData: MaritalStatusItem[] = [
-    { marital_status_code: 'SINGLE', display_name: '미혼', is_active: true, sort_order: 1 },
-    { marital_status_code: 'DIVORCED', display_name: '이혼', is_active: true, sort_order: 2 },
-    { marital_status_code: 'WIDOWED', display_name: '사별', is_active: true, sort_order: 3 },
-    { marital_status_code: 'OTHER', display_name: '기타', is_active: true, sort_order: 4 }
+  const fallbackMaritalStatusData: Array<{ display: string; value: string }> = [
+    { display: '미혼', value: 'SINGLE' },
+    { display: '이혼', value: 'DIVORCED' },
+    { display: '사별', value: 'WIDOWED' },
+    { display: '기타', value: 'OTHER' }
   ];
 
   useEffect(() => {
@@ -56,16 +48,15 @@ export const useMaritalStatusOptions = () => {
               const isActive = maritalStatus.is_active || true;
               return isActive;
             })
-            .map((maritalStatus: ApiMaritalStatusItem): MaritalStatusItem => {
-              // 필드명 정규화
-              return {
-                marital_status_code: maritalStatus.status_code,
-                display_name: maritalStatus.display_name,
-                is_active: maritalStatus.is_active,
-                sort_order: maritalStatus.sort_order
-              };
-            })
-            .sort((a: MaritalStatusItem, b: MaritalStatusItem) => a.sort_order - b.sort_order);
+            .map((maritalStatus: ApiMaritalStatusItem) => ({
+              display: maritalStatus.display_name,
+              value: maritalStatus.status_code
+            }))
+            .sort((a, b) => {
+              // 기본 정렬 순서 적용
+              const order = ['SINGLE', 'DIVORCED', 'WIDOWED', 'OTHER'];
+              return order.indexOf(a.value) - order.indexOf(b.value);
+            });
           
           console.log('✅ 정규화된 결혼경험 데이터:', activeMaritalStatus);
           
