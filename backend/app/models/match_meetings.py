@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, TIMESTAMP
-from app.utility.database import Base
+from app.database import Base
 
 class MatchMeetings(Base):
     __tablename__ = "match_meetings"

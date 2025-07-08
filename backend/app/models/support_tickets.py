@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text, ForeignKey, TIMESTAMP
 from sqlalchemy.orm import relationship
-from app.utility.database import Base
+from app.database import Base
 
 class SupportTicket(Base):
     __tablename__ = "support_tickets"

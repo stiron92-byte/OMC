@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, DateTime, ForeignKey, TIMESTAMP, String
-from app.utility.database import Base
+from app.database import Base
 
 class RandomCalls(Base):
     __tablename__ = "random_calls"

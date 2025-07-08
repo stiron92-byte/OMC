@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, ForeignKey, TIMESTAMP, String
-from app.utility.database import Base
+from app.database import Base
 
 class CallReports(Base):
     __tablename__ = "call_reports"

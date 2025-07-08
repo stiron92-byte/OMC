@@ -1,5 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer
-from app.utility.database import Base
+from app.database import Base
 
 # ============================================================================
 # 자녀 상태 타입 마스터 테이블

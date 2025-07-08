@@ -1,6 +1,6 @@
 from sqlalchemy import Column, BigInteger, String, DateTime, TIMESTAMP, ForeignKey, Text
 from sqlalchemy.sql import func
-from app.utility.database import Base
+from app.database import Base
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"

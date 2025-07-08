@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Float, ForeignKey, TIMESTAMP
 from sqlalchemy.orm import relationship
-from app.utility.database import Base
+from app.database import Base
 
 class HeartTransaction(Base):
     __tablename__ = "heart_transactions"

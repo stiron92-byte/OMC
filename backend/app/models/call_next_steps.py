@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, TIMESTAMP
-from app.utility.database import Base
+from app.database import Base
 
 class CallNextSteps(Base):
     __tablename__ = "call_next_steps"

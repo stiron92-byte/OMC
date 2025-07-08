@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, TIMESTAMP
 from sqlalchemy.orm import relationship
-from app.utility.database import Base
+from app.database import Base
 
 class UserReview(Base):
     __tablename__ = "user_reviews"

@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, Float, String, ForeignKey, TIMESTAMP
 from sqlalchemy.orm import relationship
-from app.utility.database import Base
+from app.database import Base
 
 class Payment(Base):
     __tablename__ = "payments"
