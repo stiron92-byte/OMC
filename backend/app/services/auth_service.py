@@ -73,12 +73,15 @@ def get_valid_refresh_token(db: Session, token: str):
     return db_token
 
 def get_current_user(token: str = Depends(oauth2_scheme)):
+    print("TOKEN:", token)
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        # 만료되었으면 ExpiredSignatureError 발생 → except로 감
+        print("PAYLOAD:", payload)
         user_id = payload.get("sub")
+        print("USER_ID:", user_id)
         if user_id is None:
             raise HTTPException(status_code=401, detail="Invalid token")
         return user_id
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid or expired token") 
+    except JWTError as e:
+        print("JWT ERROR:", e)
+        raise HTTPException(status_code=401, detail="Invalid or expired token")

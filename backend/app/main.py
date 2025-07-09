@@ -12,13 +12,14 @@ from fastapi.staticfiles import StaticFiles
 from app.database import get_db, engine, Base
 from app.models import *
 from app.services.matching_service import MatchingService
-from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey
+
+from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey,mypage
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
     random_calls, call_reports, call_next_steps, matching_results,
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
-    master_tables
+    master_tables, mypage
 )
 from app.openapi_examples import signup_example, login_example, refresh_example, verify_access_example
 
@@ -77,6 +78,7 @@ app.include_router(user_heart_wallet.router, prefix="/api/v1")
 app.include_router(master_tables.router, prefix="/api/v1")
 app.include_router(webrtc.router, prefix="/api/v1/webrtc", tags=["WebRTC"])
 app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스템 모니터링"])
+app.include_router(mypage.router, prefix="/api/v1", tags=["mypage"])
 
 app.include_router(oneonone_matching.router, prefix="/api/v1", tags=["OneOnOne Matching"])
 app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psychological Matching"])
@@ -118,7 +120,9 @@ def custom_openapi():
         {"name": "match-meetings", "description": "매칭 미팅 관리 API"},
         {"name": "user-decision", "description": "사용자 결정 관리 API"},
         {"name": "user-ideal-result", "description": "사용자 이상형 결과 API"},
-        {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},      
+        {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},
+        {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
+        {"name": "mypage", "description": "마이페이지 API"},
     ]
     
     # 보안 스키마 추가

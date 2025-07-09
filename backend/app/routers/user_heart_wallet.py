@@ -41,10 +41,10 @@ def read_user_heart_wallets(
     return user_heart_wallets
 
 
-@router.get("/user/{user_id}", response_model=UserHeartWallet, summary="사용자의 하트 지갑 조회")
-def read_user_heart_wallet_by_user(user_id: int, db: Session = Depends(get_db)):
+@router.get("/user/{user_code}", response_model=UserHeartWallet, summary="사용자의 하트 지갑 조회")
+def read_user_heart_wallet_by_user(user_code: str, db: Session = Depends(get_db)):
     """특정 사용자의 하트 지갑을 조회합니다."""
-    db_user_heart_wallet = crud.get_user_heart_wallet_by_user(db, user_id=user_id)
+    db_user_heart_wallet = crud.get_user_heart_wallet_by_user(db, user_code=user_code)
     if db_user_heart_wallet is None:
         raise HTTPException(status_code=404, detail="사용자 하트 지갑을 찾을 수 없습니다")
     return db_user_heart_wallet
@@ -101,29 +101,29 @@ def update_user_heart_wallet(
     return db_user_heart_wallet
 
 
-@router.put("/user/{user_id}/add-hearts", response_model=UserHeartWallet, summary="하트 추가")
+@router.put("/user/{user_code}/add-hearts", response_model=UserHeartWallet, summary="하트 추가")
 def add_hearts_to_wallet(
-    user_id: int,
+    user_code: str,
     amount: int = Query(..., gt=0, description="추가할 하트 수"),
     db: Session = Depends(get_db)
 ):
     """사용자 하트 지갑에 하트를 추가합니다."""
     db_user_heart_wallet = crud.update_heart_balance(
-        db, user_id=user_id, amount=amount, is_earned=True
+        db, user_code=user_code, amount=amount, is_earned=True
     )
     if db_user_heart_wallet is None:
         raise HTTPException(status_code=404, detail="사용자 하트 지갑을 찾을 수 없습니다")
     return db_user_heart_wallet
 
 
-@router.put("/user/{user_id}/spend-hearts", response_model=UserHeartWallet, summary="하트 사용")
+@router.put("/user/{user_code}/spend-hearts", response_model=UserHeartWallet, summary="하트 사용")
 def spend_hearts_from_wallet(
-    user_id: int,
+    user_code: str,
     amount: int = Query(..., gt=0, description="사용할 하트 수"),
     db: Session = Depends(get_db)
 ):
     """사용자 하트 지갑에서 하트를 사용합니다."""
-    db_user_heart_wallet = crud.get_user_heart_wallet_by_user(db, user_id=user_id)
+    db_user_heart_wallet = crud.get_user_heart_wallet_by_user(db, user_code=user_code)
     if db_user_heart_wallet is None:
         raise HTTPException(status_code=404, detail="사용자 하트 지갑을 찾을 수 없습니다")
     
@@ -131,7 +131,7 @@ def spend_hearts_from_wallet(
         raise HTTPException(status_code=400, detail="잔액이 부족합니다")
     
     db_user_heart_wallet = crud.update_heart_balance(
-        db, user_id=user_id, amount=amount, is_earned=False
+        db, user_code=user_code, amount=amount, is_earned=False
     )
     return db_user_heart_wallet
 
