@@ -36,9 +36,9 @@ def delete_wallet(wallet_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Wallet not found")
     return {"message": "Wallet deleted successfully"}
 
-@router.get("/user/{user_id}", response_model=UserHeartWallet)
-def read_wallet_by_user(user_id: int, db: Session = Depends(get_db)):
-    wallet = get_user_heart_wallet_by_user(db, user_id)
+@router.get("/user/{user_code}", response_model=UserHeartWallet)
+def read_wallet_by_user(user_code: str, db: Session = Depends(get_db)):
+    wallet = get_user_heart_wallet_by_user(db, user_code)
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
     return wallet

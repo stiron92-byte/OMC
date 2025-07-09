@@ -13,14 +13,14 @@ from app.database import get_db, engine, Base
 from app.models.users import Users
 from app.schemas.survey import SurveyResponse, PartnerPreference, MatchRequest, MatchResult
 from app.services.matching_service import MatchingService
-from app.api.v1 import auth, users, survey, matching, user_profiles, heart_transactions, webrtc, system_monitor
+from app.api.v1 import auth, users, survey, matching, user_profiles, heart_transactions, webrtc, system_monitor, mypage
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
     survey_questions, survey_options, user_survey_answers,
     random_calls, call_reports, call_next_steps, matching_results,
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
-    master_tables
+    master_tables, mypage
 )
 from app.openapi_examples import signup_example, login_example, refresh_example, verify_access_example
 
@@ -83,6 +83,7 @@ app.include_router(user_heart_wallet.router, prefix="/api/v1")
 app.include_router(master_tables.router, prefix="/api/v1")
 app.include_router(webrtc.router, prefix="/api/v1/webrtc", tags=["WebRTC"])
 app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스템 모니터링"])
+app.include_router(mypage.router, prefix="/api/v1", tags=["mypage"])
 
 # 커스텀 Swagger UI 설정
 def custom_openapi():
@@ -122,6 +123,7 @@ def custom_openapi():
         {"name": "user-ideal-result", "description": "사용자 이상형 결과 API"},
         {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},
         {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
+        {"name": "mypage", "description": "마이페이지 API"},
     ]
     
     # 보안 스키마 추가

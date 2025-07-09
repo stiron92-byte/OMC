@@ -16,12 +16,12 @@ def create_user_heart_wallet(db: Session, user_heart_wallet: UserHeartWalletCrea
 
 def get_user_heart_wallet(db: Session, wallet_id: int) -> Optional[UserHeartWallet]:
     """ID로 사용자 하트 지갑 조회"""
-    return db.query(UserHeartWallet).filter(UserHeartWallet.id == wallet_id).first()
+    return db.query(UserHeartWallet).filter(UserHeartWallet.wallet_id == wallet_id).first()
 
 
-def get_user_heart_wallet_by_user(db: Session, user_id: int) -> Optional[UserHeartWallet]:
+def get_user_heart_wallet_by_user(db: Session, user_code: str) -> Optional[UserHeartWallet]:
     """사용자 ID로 하트 지갑 조회"""
-    return db.query(UserHeartWallet).filter(UserHeartWallet.user_id == user_id).first()
+    return db.query(UserHeartWallet).filter(UserHeartWallet.user_code == user_code).first()
 
 
 def get_all_user_heart_wallets(
@@ -72,7 +72,7 @@ def get_active_user_heart_wallets(
 
 def update_heart_balance(
     db: Session, 
-    user_id: int, 
+    user_code: str, 
     amount: int, 
     is_earned: bool = True
 ) -> Optional[UserHeartWallet]:
@@ -81,10 +81,10 @@ def update_heart_balance(
     if db_user_heart_wallet:
         if is_earned:
             db_user_heart_wallet.heart_balance += amount
-            db_user_heart_wallet.total_earned += amount
+        
         else:
             db_user_heart_wallet.heart_balance -= amount
-            db_user_heart_wallet.total_spent += amount
+            
         db.commit()
         db.refresh(db_user_heart_wallet)
     return db_user_heart_wallet
