@@ -121,6 +121,13 @@ def create_user_signup(db: Session, signup_data) -> dict:
 def get_user(db: Session, user_id: int) -> Optional[Users]:
     return db.query(Users).filter(Users.user_id == user_id).first()
 
+def get_user_by_code(db: Session, user_code: str) -> Optional[Users]:
+    return db.query(Users).filter(Users.user_code == user_code).first()
+
+def get_user_with_profile_and_preferences(db: Session, user_code: str) -> Optional[Users]:
+    """사용자 정보와 함께 프로필, 이상형 선호도 정보를 조회"""
+    return db.query(Users).filter(Users.user_code == user_code).first()
+
 def get_users(db: Session, skip: int = 0, limit: int = 100) -> List[Users]:
     return db.query(Users).offset(skip).limit(limit).all()
 

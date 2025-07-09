@@ -55,7 +55,7 @@ class OneOnOneMatchingService:
             return []
     
     def _stage1_priority_matching(self, user_code: str) -> List[str]:
-        """1단계: 우선순위 항목 매칭"""
+        """1단계: 우선순위 항목 매칭 (사용자는 1,2순위가 없어도 되지만, 있으면 후보는 반드시 모두 일치)"""
         try:
             # 사용자의 우선순위 항목 조회
             user_preferences = self.db.query(UserIdealPreferences).filter(
@@ -66,29 +66,40 @@ class OneOnOneMatchingService:
                 logger.warning(f"사용자 우선순위 항목 없음: {user_code}")
                 return []
             
-            # 우선순위 항목별로 매칭되는 후보자 찾기
-            matching_candidates = set()
+            # 1,2순위만 추출
+            priority_1 = next((p for p in user_preferences if p.priority_order == 1), None)
+            priority_2 = next((p for p in user_preferences if p.priority_order == 2), None)
             
-            for preference in user_preferences:
-                # 해당 항목이 일치하는 후보자 찾기
-                candidates = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, preference.field_code) == preference.desired_code
+            # 1,2순위 모두 있을 때만 두 조건 모두 만족하는 후보만 반환
+            if priority_1 and priority_2:
+                candidates_1 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code
                 ).all()
+                codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
                 
-                candidate_codes = [c.user_code for c in candidates if c.user_code != user_code]
-                
-                if preference.priority_order == 1:  # 1순위
-                    # 1순위는 반드시 일치해야 함
-                    if matching_candidates:
-                        matching_candidates = matching_candidates.intersection(set(candidate_codes))
-                    else:
-                        matching_candidates = set(candidate_codes)
-                else:  # 2순위
-                    # 2순위는 추가 점수로 활용
-                    matching_candidates.update(candidate_codes)
-            
-            return list(matching_candidates)
-            
+                candidates_2 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code
+                ).all()
+                codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
+                matching_candidates = codes_1 & codes_2
+                return list(matching_candidates)
+            # 1순위만 있을 때
+            elif priority_1:
+                candidates_1 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code
+                ).all()
+                codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
+                return list(codes_1)
+            # 2순위만 있을 때
+            elif priority_2:
+                candidates_2 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code
+                ).all()
+                codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
+                return list(codes_2)
+            # 둘 다 없으면 빈 리스트
+            else:
+                return []
         except Exception as e:
             logger.error(f"1단계 매칭 실패: {e}")
             return []

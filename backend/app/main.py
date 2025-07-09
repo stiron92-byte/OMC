@@ -119,8 +119,6 @@ def custom_openapi():
         {"name": "user-decision", "description": "사용자 결정 관리 API"},
         {"name": "user-ideal-result", "description": "사용자 이상형 결과 API"},
         {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},      
-
-        
     ]
     
     # 보안 스키마 추가
@@ -128,11 +126,34 @@ def custom_openapi():
         openapi_schema["components"] = {}
     if "securitySchemes" not in openapi_schema["components"]:
         openapi_schema["components"]["securitySchemes"] = {}
-    openapi_schema["components"]["securitySchemes"]["bearerAuth"] = {
-                "type": "http",
-                "scheme": "bearer",
-                "bearerFormat": "JWT"
+    
+    # OAuth2PasswordBearer 스키마 추가
+    openapi_schema["components"]["securitySchemes"]["OAuth2PasswordBearer"] = {
+        "type": "oauth2",
+        "flows": {
+            "password": {
+                "tokenUrl": "/api/v1/auth/login",
+                "scopes": {}
+            }
+        }
     }
+    
+    # HTTP Bearer 스키마도 추가
+    openapi_schema["components"]["securitySchemes"]["HTTPBearer"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+    }
+
+    # === 자동화: security가 있는 모든 API에 HTTPBearer 추가 ===
+    for path, methods in openapi_schema["paths"].items():
+        for method in methods:
+            method_obj = methods[method]
+            # security가 이미 있는 API만 대상으로 함
+            if "security" in method_obj:
+                # 이미 HTTPBearer가 없을 때만 추가
+                if not any("HTTPBearer" in sec for sec in method_obj["security"]):
+                    method_obj["security"].append({"HTTPBearer": []})
 
     # 사용자 회원가입 예시 강제 삽입
     try:

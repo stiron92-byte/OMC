@@ -18,7 +18,7 @@ class Users(Base):
     created_at = Column(TIMESTAMP, server_default=func.now())
 
     profile = relationship("UserProfiles", back_populates="user", uselist=False)
-    ideal_preferences = relationship("UserIdealPreferences", back_populates="user", uselist=False)
+    ideal_preferences = relationship("UserIdealPreferences", back_populates="user")
     survey_answers = relationship("UserSurveyAnswer", back_populates="user")
     psychological_vector = relationship("UserPsychologicalVector", back_populates="user", uselist=False)
     # 다른 관계는 추후 추가 
