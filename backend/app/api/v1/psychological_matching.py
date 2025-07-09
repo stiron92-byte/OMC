@@ -13,13 +13,14 @@ from app.schemas.psychological_matching import (
     RecommendationRequest, RecommendationResponse, CandidateRecommendation,
     MatchingStatisticsResponse, SuccessResponse, ErrorResponse
 )
+from app.services.auth_service import get_current_user
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/psychological-matching", tags=["Psychological Matching"])
 
 @router.post("/recommendations", response_model=RecommendationResponse)
-def get_top_recommendations(request: RecommendationRequest, db: Session = Depends(get_db)):
+def get_top_recommendations(request: RecommendationRequest, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """사용자별 상위 5명 추천"""
     try:
         # 심리학적 매칭 서비스 초기화
@@ -61,7 +62,7 @@ def get_top_recommendations(request: RecommendationRequest, db: Session = Depend
         )
 
 @router.get("/statistics", response_model=MatchingStatisticsResponse)
-def get_psychological_matching_statistics(db: Session = Depends(get_db)):
+def get_psychological_matching_statistics(db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """심리학적 매칭 통계 조회"""
     try:
         matching_service = PsychologicalMatchingService(db)
@@ -83,12 +84,12 @@ def get_psychological_matching_statistics(db: Session = Depends(get_db)):
         )
 
 @router.get("/health", response_model=SuccessResponse)
-def health_check():
+def health_check(current_user: str = Depends(get_current_user)):
     """심리학적 매칭 API 헬스 체크"""
     return SuccessResponse(message="Psychological Matching API is running")
 
 @router.get("/weights", response_model=Dict[str, float])
-def get_matching_weights(db: Session = Depends(get_db)):
+def get_matching_weights(db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """현재 매칭 가중치 조회"""
     try:
         matching_service = PsychologicalMatchingService(db)

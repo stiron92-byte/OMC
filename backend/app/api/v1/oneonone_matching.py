@@ -13,13 +13,14 @@ from app.schemas.flexible_survey import (
     MatchingRequest, MatchingCandidatesResponse, MatchingResultResponse,
     SuccessResponse, ErrorResponse
 )
+from app.services.auth_service import get_current_user
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/oneonone-matching", tags=["OneOnOne Matching"])
 
 @router.post("/find-matches", response_model=MatchingCandidatesResponse)
-def find_oneonone_matches(matching_request: MatchingRequest, db: Session = Depends(get_db)):
+def find_oneonone_matches(matching_request: MatchingRequest, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """1:1 매칭 후보자 찾기"""
     try:
         # 1:1 매칭 서비스 초기화
@@ -57,7 +58,7 @@ def find_oneonone_matches(matching_request: MatchingRequest, db: Session = Depen
         )
 
 @router.get("/statistics", response_model=dict)
-def get_oneonone_matching_statistics(db: Session = Depends(get_db)):
+def get_oneonone_matching_statistics(db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """1:1 매칭 통계 조회"""
     try:
         matching_service = OneOnOneMatchingService(db)
@@ -71,6 +72,6 @@ def get_oneonone_matching_statistics(db: Session = Depends(get_db)):
         )
 
 @router.get("/health", response_model=SuccessResponse)
-def health_check():
+def health_check(current_user: str = Depends(get_current_user)):
     """1:1 매칭 API 헬스 체크"""
     return SuccessResponse(message="OneOnOne Matching API is running") 

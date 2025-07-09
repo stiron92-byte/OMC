@@ -8,6 +8,8 @@ import string
 from datetime import datetime
 from passlib.context import CryptContext
 import re
+from app.crud.user_heart_wallet import create_user_heart_wallet
+from app.models.user_heart_wallet import UserHeartWallet
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -101,6 +103,14 @@ def create_user_signup(db: Session, signup_data) -> dict:
                 desired_value=preference_item.desired_value
             )
             db.add(preference)
+        
+        # user_heart_wallet 테이블 자동 생성
+        wallet = UserHeartWallet(
+            user_code=user_code,
+            heart_balance=1,
+            updated_at=datetime.now()
+        )
+        db.add(wallet)
         
         db.commit()
         
