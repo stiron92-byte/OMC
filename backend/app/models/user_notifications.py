@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, Boolean, String, ForeignKey
 from sqlalchemy.orm import relationship
-from app.utility.database import Base
+from app.database import Base
 
 class UserNotifications(Base):
     __tablename__ = "user_notifications"

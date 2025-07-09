@@ -26,4 +26,23 @@ class UserSignUpResponse(BaseModel):
     created_at: datetime
 
     class Config:
+        from_attributes = True
+
+from .user_profiles import UserProfileInDB
+from .user_ideal_preferences import UserIdealPreferencesInDB
+
+class UserInfoResponse(BaseModel):
+    user_code: str
+    user_id: str
+    name: str
+    phone_number: str
+    gender: str
+    birthdate: date
+    role: str
+    is_dormant: bool
+    created_at: datetime
+    profile: UserProfileInDB | None = None
+    ideal_preferences: list[UserIdealPreferencesInDB] | None = None
+
+    class Config:
         from_attributes = True 

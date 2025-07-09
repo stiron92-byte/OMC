@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Enum
 from sqlalchemy.orm import relationship
-from app.utility.database import Base
+from app.database import Base
 
 class UserProfiles(Base):
     __tablename__ = "user_profiles"

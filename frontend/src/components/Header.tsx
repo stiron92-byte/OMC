@@ -1,13 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, X, User, Settings, MessageCircle, Shield, LogOut, Bell } from 'lucide-react';
+import { Menu, X, User, Settings, Shield, LogOut, Bell } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useIsAuthenticated } from '@/app/login/store/AuthContext';
+import { useIsAuthenticated, useAuthActions } from '@/app/login/store/AuthContext';
+
+// 메뉴 아이템 타입 정의
+interface MenuItem {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  href: string;
+  isLogout?: boolean;
+}
 
 const Header = () => {
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
   const [isLoadingNotifications, setIsLoadingNotifications] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // Auth 관련 함수들
+  const isAuthenticated = useIsAuthenticated();
+  const { logout } = useAuthActions();
 
   // 가짜 API 호출 함수
   const fetchNotificationCount = async (): Promise<number> => {
@@ -35,6 +48,46 @@ const Header = () => {
     }
   };
 
+  // 로그아웃 처리
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      console.log('🚀 로그아웃 시작...');
+      
+      await logout();
+      
+      console.log('✅ 로그아웃 완료');
+      closeMenu();
+      
+      // 로그인 페이지로 이동
+      router.push('/login');
+    } catch (error) {
+      console.error('❌ 로그아웃 실패:', error);
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
+  // 메뉴 아이템 클릭 처리
+  const handleMenuItemClick = async (item: MenuItem) => {
+    if (item.isLogout) {
+      if (isAuthenticated) {
+        // 로그아웃 처리
+        await handleLogout();
+      } else {
+        // 로그인 페이지로 이동
+        console.log('Navigate to login');
+        router.push('/login');
+        closeMenu();
+      }
+    } else {
+      // 다른 메뉴 아이템 처리
+      console.log(`Navigate to ${item.href}`);
+      router.push(item.href);
+      closeMenu();
+    }
+  };
+
   // 컴포넌트 마운트 시 알림 개수 로딩
   useEffect(() => {
     loadNotificationCount();
@@ -58,8 +111,6 @@ const Header = () => {
       document.body.style.overflow = 'unset';
     };
   }, [isMenuOpen]);
-
-  const isAuthenticated = useIsAuthenticated();
 
   const menuItems = isAuthenticated ? [
     { icon: User, label: '마이 프로필', href: '/profile' },
@@ -165,16 +216,19 @@ const Header = () => {
             {menuItems.map((item, index) => {
               const Icon = item.icon;
               const isLogout = item.isLogout;
+              const isLogoutDisabled = isLogout && isAuthenticated && isLoggingOut;
+              
               return (
                 <li key={index}>
                   <button
-                    onClick={() => {
-                      // 여기에 실제 네비게이션 로직 추가
-                      console.log(`Navigate to ${item.href}`);
-                      closeMenu();
-                    }}
+                    onClick={() => handleMenuItemClick(item)}
+                    disabled={isLogoutDisabled}
                     className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl shadow-sm border transition-all duration-200 text-left
                       active:scale-95 focus:outline-none
+                      ${isLogoutDisabled
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'hover:scale-[1.02]'
+                      }
                       ${isLogout
                         ? 'bg-gray-800/60 border-red-900/30 text-red-400 hover:bg-gradient-to-r hover:from-red-900/30 hover:to-red-800/30 hover:text-red-300 backdrop-blur-sm'
                         : 'bg-gradient-to-r from-slate-700/60 to-gray-700/60 border-indigo-800/30 text-indigo-300 hover:from-indigo-800/40 hover:to-purple-800/40 hover:text-indigo-200 backdrop-blur-sm'}
@@ -185,10 +239,14 @@ const Header = () => {
                         ? 'bg-gradient-to-r from-red-600/80 to-red-700/80 text-red-200'
                         : 'bg-gradient-to-r from-indigo-600/80 to-purple-600/80 text-white'}
                     `}>
-                      <Icon className="w-6 h-6" />
+                      {isLogoutDisabled ? (
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-red-200"></div>
+                      ) : (
+                        <Icon className="w-6 h-6" />
+                      )}
                     </span>
                     <span className="font-semibold text-base tracking-tight flex-1">
-                      {item.label}
+                      {isLogoutDisabled ? '로그아웃 중...' : item.label}
                     </span>
                   </button>
                 </li>

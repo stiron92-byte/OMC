@@ -1,66 +1,40 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-
 from app.database import get_db
-from app.models.users import Users
-from app.schemas.survey import SurveyResponse, PartnerPreference
-from app.services.matching import MatchingService
+from app.models.flexible_survey import SurveyQuestion, SurveyOption, UserSurveyAnswer
+from app.schemas.flexible_survey import SurveyQuestionResponse, UserSurveyAnswerBase, UserSurveyAnswerResponse
+from app.crud.flexible_survey import get_all_survey_questions, create_user_survey_answers, update_user_survey_answers, get_user_survey_answers
+from app.services.auth_service import get_current_user
 
-router = APIRouter(
-    prefix="/survey",
-    tags=["survey"],
-    responses={404: {"description": "Not found"}},
-)
+router = APIRouter(prefix="/survey", tags=["survey"])
 
-@router.post("/{user_id}/responses", response_model=SurveyResponse)
-def submit_survey(
-    user_id: int,
-    response: SurveyResponse,
-    db: Session = Depends(get_db)
-):
-    """
-    사용자의 심리 검사 응답 저장
-    """
-    user = db.query(Users).filter(Users.id == user_id).first()
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-    
-    # MongoDB에 응답 저장
-    from app.database import mongodb
-    mongodb.survey_responses.update_one(
-        {"user_id": user_id},
-        {"$set": response.dict()},
-        upsert=True
-    )
-    
-    return response
+@router.get("/questions", response_model=List[SurveyQuestionResponse])
+def get_survey_questions(db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+    """20문 20답 질문 전체 조회"""
+    questions = get_all_survey_questions(db)
+    return questions
 
-@router.post("/{user_id}/preferences", response_model=PartnerPreference)
-def set_preferences(
-    user_id: int,
-    preferences: PartnerPreference,
-    db: Session = Depends(get_db)
-):
-    """
-    사용자의 파트너 선호도 설정
-    """
-    user = db.query(Users).filter(Users.id == user_id).first()
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-    
-    # MongoDB에 선호도 저장
-    from app.database import mongodb
-    mongodb.partner_preferences.update_one(
-        {"user_id": user_id},
-        {"$set": preferences.dict()},
-        upsert=True
-    )
-    
-    return preferences 
+@router.get("/answers/{user_code}", response_model=List[UserSurveyAnswerResponse])
+def get_user_answers(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+    """특정 사용자의 20문 20답 답변 조회"""
+    answers = get_user_survey_answers(db, user_code)
+    return answers
+
+@router.post("/answers", response_model=List[UserSurveyAnswerResponse])
+def submit_user_answers(user_code: str, answers: List[UserSurveyAnswerBase], db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+    """20문 20답 답변 일괄 저장"""
+    try:
+        result = create_user_survey_answers(db, user_code, answers)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.put("/answers", response_model=List[UserSurveyAnswerResponse])
+def update_user_answers(user_code: str, answers: List[UserSurveyAnswerBase], db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+    """20문 20답 답변 일괄 수정"""
+    try:
+        result = update_user_survey_answers(db, user_code, answers)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e)) 

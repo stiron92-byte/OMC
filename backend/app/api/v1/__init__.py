@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1 import auth, users, survey, matching, user_reviews, payments, support_tickets, heart_transactions, user_heart_wallet, user_notifications, user_profiles, user_ideal_preferences, user_ideal_result
+from app.api.v1 import auth, users, matching, user_reviews, payments, support_tickets, heart_transactions, user_heart_wallet, user_notifications, user_profiles, user_ideal_preferences, user_ideal_result, survey
 from . import webrtc
 from . import system_monitor
 

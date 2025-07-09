@@ -11,23 +11,23 @@ interface EducationItem {
 }
 
 export const useEducationOptions = () => {
-  const [educationOptions, setEducationOptions] = useState<string[]>([]);
+  const [educationOptions, setEducationOptions] = useState<Array<{ display: string; value: string }>>([]);
   const [educationCodes, setEducationCodes] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // 백업용 하드코딩 데이터 (API 실패 시 사용)
   const fallbackEducationOptions = [
-    '없음',
-    '초졸',
-    '중졸',
-    '고졸',
-    '대학(2,3년) 재학',
-    '대학(2,3년) 졸업',
-    '대학(4년) 재학',
-    '대학(4년) 졸업',
-    '대학원 재학',
-    '대학원 졸업'
+    { display: '없음', value: 'NONE' },
+    { display: '초졸', value: 'ELEMENTARY' },
+    { display: '중졸', value: 'MIDDLE' },
+    { display: '고졸', value: 'HIGH' },
+    { display: '대학(2,3년) 재학', value: 'COLLEGE_ATTENDING' },
+    { display: '대학(2,3년) 졸업', value: 'COLLEGE_GRADUATE' },
+    { display: '대학(4년) 재학', value: 'UNIVERSITY_ATTENDING' },
+    { display: '대학(4년) 졸업', value: 'UNIVERSITY_GRADUATE' },
+    { display: '대학원 재학', value: 'GRADUATE_ATTENDING' },
+    { display: '대학원 졸업', value: 'GRADUATE_GRADUATE' }
   ];
 
   useEffect(() => {
@@ -51,14 +51,14 @@ export const useEducationOptions = () => {
           console.log('✅ 활성화된 학력 데이터:', activeEducations);
           
           // educationOptions와 educationCodes 매핑 생성
-          const optionsList: string[] = [];
+          const optionsList: Array<{ display: string; value: string }> = [];
           const codeMap: Record<string, string> = {};
           
           activeEducations.forEach((education: EducationItem) => {
             const displayName = education.display_name;
             const educationCode = education.education_code;
             
-            optionsList.push(displayName);
+            optionsList.push({ display: displayName, value: educationCode });
             codeMap[displayName] = educationCode;
           });
           

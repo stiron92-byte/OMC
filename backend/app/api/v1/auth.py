@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from app.schemas.auth import LoginRequest, LoginResponse, TokenRefreshRequest, TokenRefreshResponse, TokenVerifyRequest, TokenVerifyResponse
 from app.services.auth_service import *
-from app.utility.database import get_db
+from app.database import get_db
 from app.models.users import Users
 
 router = APIRouter(prefix="/auth", tags=["인증"])

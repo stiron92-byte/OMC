@@ -14,6 +14,9 @@ import { DrinkingStep } from './steps/DrinkingStep';
 import { SelectStep } from './steps/SelectStep';
 import { TermsStep } from './steps/TermsStep';
 import { InputStep } from './steps/InputStep';
+import { LoadingStep } from './steps/LoadingStep';
+import { HeightStep } from './steps/HeightStep';
+import { WeightStep } from './steps/WeightStep';
 import { useLocationOptions } from '../hooks/useLocationOptions';
 import { useJobOptions } from '../hooks/useJobOptions';
 import { useEducationOptions } from '../hooks/useEducationOptions';
@@ -23,6 +26,7 @@ import { useChildrenStatusOptions } from '../hooks/useChildrenStatusOptions';
 import { useReligionOptions } from '../hooks/useReligionOptions';
 import { useSmokingOptions } from '../hooks/useSmokingOptions';
 import { useDrinkingOptions } from '../hooks/useDrinkingOptions';
+import { useHeightWeightData } from '../hooks/useHeightWeightData';
 
 interface StepContentProps {
   currentStepData: {
@@ -38,6 +42,9 @@ interface StepContentProps {
       apiField: string;
     }>;
     subtitle?: string;
+    isIdealMode?: boolean;
+    field?: string;
+    options?: unknown;
     [key: string]: unknown;
   };
   currentStep: number;
@@ -77,13 +84,15 @@ export const StepContent = ({
 }: StepContentProps) => {
   const { locationOptions, locationCodes, fetchSubLocations, isLoading: locationLoading } = useLocationOptions();
   const { jobOptions, jobCodes, fetchSubJobs, isLoading: jobLoading } = useJobOptions();
-  const { educationOptions, educationCodes, isLoading: educationLoading } = useEducationOptions();
-  const { incomeOptions, incomeCodes, isLoading: incomeLoading } = useIncomeOptions();
+  const { educationOptions, isLoading: educationLoading } = useEducationOptions();
+  const { incomeOptions, isLoading: incomeLoading } = useIncomeOptions();
   const { maritalStatusData, isLoading: maritalStatusLoading } = useMaritalStatusOptions();
   const { childrenStatusData, isLoading: childrenStatusLoading } = useChildrenStatusOptions();
   const { religionData, isLoading: religionLoading } = useReligionOptions();
   const { smokingData, isLoading: smokingLoading } = useSmokingOptions();
   const { drinkingData, isLoading: drinkingLoading } = useDrinkingOptions();
+  const { heightOptions, weightOptions, isLoading: heightWeightLoading } = useHeightWeightData();
+  
   const progress = ((currentStep + 1) / totalSteps) * 100;
 
   return (
@@ -116,13 +125,20 @@ export const StepContent = ({
            currentStepData.type !== 'religion' && 
            currentStepData.type !== 'smoking' && 
            currentStepData.type !== 'drinking' && 
+           currentStepData.type !== 'height' && 
+           currentStepData.type !== 'weight' && 
            currentStepData.type !== 'terms' && 
-           currentStepData.type !== 'keywords' && (
+           currentStepData.type !== 'keywords' && 
+           currentStepData.type !== 'loading' && (
             <p className="text-gray-300 text-lg">{currentStepData.placeholder}</p>
           )}
         </div>
 
         <div className="space-y-4 animate-slide-up">
+          {currentStepData.type === 'loading' && (
+            <LoadingStep stepData={currentStepData} />
+          )}
+
           {currentStepData.type === 'keywords' && (
             <KeywordsStep
               stepData={currentStepData}
@@ -142,6 +158,7 @@ export const StepContent = ({
               isLoading={locationLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
@@ -154,84 +171,112 @@ export const StepContent = ({
               isLoading={jobLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'education' && (
             <EducationStep
               formData={formData}
-              educationOptions={educationOptions}
-              educationCodes={educationCodes}
+              educationOptions={educationOptions as any}
               isLoading={educationLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'income' && (
             <IncomeStep
               formData={formData}
-              incomeOptions={incomeOptions}
-              incomeCodes={incomeCodes}
+              incomeOptions={incomeOptions as any}
               isLoading={incomeLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'maritalStatus' && (
             <MaritalStatusStep
               formData={formData}
-              maritalStatusData={maritalStatusData}
+              maritalStatusData={maritalStatusData as any}
               isLoading={maritalStatusLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'hasChildren' && (
             <HasChildrenStep
               formData={formData}
-              childrenStatusData={childrenStatusData}
+              childrenStatusData={childrenStatusData as any}
               isLoading={childrenStatusLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'religion' && (
             <ReligionStep
               formData={formData}
-              religionData={religionData}
+              religionData={religionData as any}
               isLoading={religionLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'smoking' && (
             <SmokingStep
               formData={formData}
-              smokingData={smokingData}
+              smokingData={smokingData as any}
               isLoading={smokingLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'drinking' && (
             <DrinkingStep
               formData={formData}
-              drinkingData={drinkingData}
+              drinkingData={drinkingData as any}
               isLoading={drinkingLoading}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
+            />
+          )}
+
+          {currentStepData.type === 'height' && (
+            <HeightStep
+              formData={formData}
+              heightOptions={heightOptions}
+              isLoading={heightWeightLoading}
+              onInputChange={onInputChange}
+              onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
+            />
+          )}
+
+          {currentStepData.type === 'weight' && (
+            <WeightStep
+              formData={formData}
+              weightOptions={weightOptions}
+              isLoading={heightWeightLoading}
+              onInputChange={onInputChange}
+              onNextStep={onNextStep}
+              isIdealMode={currentStepData.isIdealMode}
             />
           )}
 
           {currentStepData.type === 'select' && (
             <SelectStep
-              stepData={currentStepData}
+              stepData={currentStepData as { field: string; options: (string | { display: string; value: string })[]; [key: string]: unknown }}
               formData={formData}
               onInputChange={onInputChange}
               onNextStep={onNextStep}
@@ -248,7 +293,7 @@ export const StepContent = ({
           )}
 
           {/* Input types */}
-          {!['keywords', 'location', 'job', 'education', 'income', 'maritalStatus', 'hasChildren', 'religion', 'smoking', 'drinking', 'select', 'terms'].includes(currentStepData.type) && (
+          {!['keywords', 'location', 'job', 'education', 'income', 'maritalStatus', 'hasChildren', 'religion', 'smoking', 'drinking', 'height', 'weight', 'select', 'terms', 'loading'].includes(currentStepData.type) && (
             <InputStep
               stepData={currentStepData}
               formData={formData}

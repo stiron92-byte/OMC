@@ -8,7 +8,7 @@ import { useChildrenStatusOptions } from './useChildrenStatusOptions';
 import { useReligionOptions } from './useReligionOptions';
 import { useSmokingOptions } from './useSmokingOptions';
 import { useDrinkingOptions } from './useDrinkingOptions';
-import { useInterestKeywords } from './useInterestKeywords';
+import { useHeightWeightData } from './useHeightWeightData';
 
 export const useBaseSteps = () => {
   const { locationOptions } = useLocationOptions();
@@ -19,7 +19,7 @@ export const useBaseSteps = () => {
   const { religionData } = useReligionOptions();
   const { smokingData } = useSmokingOptions();
   const { drinkingData } = useDrinkingOptions();
-  const { keywordOptions } = useInterestKeywords();
+  const { heightOptions, weightOptions } = useHeightWeightData();
 
   const baseSteps = [
     { id: 'name', question: '고객님 성함이\n어떻게 되세요?', type: 'text', placeholder: '실명을 입력해주세요', icon: '👋', field: 'name' },
@@ -32,8 +32,8 @@ export const useBaseSteps = () => {
     { id: 'confirmPassword', question: '비밀번호를\n다시 한번 입력해주세요', type: 'password', placeholder: '위와 동일하게 입력해주세요', icon: '🔒', field: 'confirmPassword' },
     { id: 'phone_number', question: '휴대폰 번호를\n입력해주세요', type: 'tel', placeholder: '010-1234-5678', icon: '📱', field: 'phone_number', hasVerification: true },
     { id: 'birthdate', question: '생년월일을\n입력해주세요', type: 'text', placeholder: '주민번호 앞 6자리 (예: 650130)', icon: '📅', field: 'birthdate' },
-    { id: 'height', question: '키가\n어떻게 되세요?', type: 'number', placeholder: '숫자만 입력해주세요', unit: 'cm', icon: '📏', field: 'height' },
-    { id: 'weight', question: '몸무게가\n어떻게 되세요?', type: 'number', placeholder: '숫자만 입력해주세요', unit: 'kg', icon: '⚖️', field: 'weight' },
+    { id: 'height', question: '키가\n어떻게 되세요?', type: 'height', icon: '📏', field: 'height', options: heightOptions },
+    { id: 'weight', question: '몸무게가\n어떻게 되세요?', type: 'weight', icon: '⚖️', field: 'weight', options: weightOptions },
     { id: 'location', question: '어디에\n살고 계세요?', type: 'location', icon: '📍', field: 'location', provinces: Object.keys(locationOptions) },
     { id: 'job', question: '어떤 일을\n하고 계세요?', type: 'job', icon: '💼', field: 'job' },
     { id: 'education', question: '최종 학력을\n선택해주세요', type: 'education', icon: '🎓', field: 'education', options: educationOptions },
@@ -50,8 +50,7 @@ export const useBaseSteps = () => {
       type: 'keywords',
       icon: '💕',
       field: 'idealKeywords',
-      subtitle: '최대 3개 선택',
-      keywords: keywordOptions
+      subtitle: '최대 3개 선택'
     }
   ];
 

@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, Float, ForeignKey, TIMESTAMP
-from app.utility.database import Base
+from app.database import Base
 
 class UserIdealResult(Base):
     __tablename__ = "user_ideal_result"

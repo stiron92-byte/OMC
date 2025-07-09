@@ -11,22 +11,22 @@ interface IncomeItem {
 }
 
 export const useIncomeOptions = () => {
-  const [incomeOptions, setIncomeOptions] = useState<string[]>([]);
+  const [incomeOptions, setIncomeOptions] = useState<Array<{ display: string; value: string }>>([]);
   const [incomeCodes, setIncomeCodes] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // 백업용 하드코딩 데이터 (API 실패 시 사용)
   const fallbackIncomeOptions = [
-    '2천만원 미만',
-    '2천만원~3천만원',
-    '3천만원~4천만원',
-    '4천만원~5천만원',
-    '5천만원~6천만원',
-    '6천만원~7천만원',
-    '7천만원~8천만원',
-    '8천만원 이상',
-    '비공개'
+    { display: '2천만원 미만', value: 'UNDER_20M' },
+    { display: '2천만원~3천만원', value: 'BETWEEN_20M_30M' },
+    { display: '3천만원~4천만원', value: 'BETWEEN_30M_40M' },
+    { display: '4천만원~5천만원', value: 'BETWEEN_40M_50M' },
+    { display: '5천만원~6천만원', value: 'BETWEEN_50M_60M' },
+    { display: '6천만원~7천만원', value: 'BETWEEN_60M_70M' },
+    { display: '7천만원~8천만원', value: 'BETWEEN_70M_80M' },
+    { display: '8천만원 이상', value: 'OVER_80M' },
+    { display: '비공개', value: 'PRIVATE' }
   ];
 
   useEffect(() => {
@@ -50,14 +50,14 @@ export const useIncomeOptions = () => {
           console.log('✅ 활성화된 연소득 데이터:', activeIncomes);
           
           // incomeOptions와 incomeCodes 매핑 생성
-          const optionsList: string[] = [];
+          const optionsList: Array<{ display: string; value: string }> = [];
           const codeMap: Record<string, string> = {};
           
           activeIncomes.forEach((income: IncomeItem) => {
             const displayName = income.display_name;
             const incomeCode = income.income_code;
             
-            optionsList.push(displayName);
+            optionsList.push({ display: displayName, value: incomeCode });
             codeMap[displayName] = incomeCode;
           });
           

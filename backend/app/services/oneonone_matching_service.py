@@ -1,0 +1,487 @@
+"""
+1:1 매칭 서비스 - 우선순위 → 기본정보 → 성격 매칭
+"""
+from typing import List, Dict, Optional, Tuple, Any
+from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_, func, desc, asc
+import json
+import logging
+from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
+
+from app.models.users import Users
+from app.models.user_profiles import UserProfiles
+from app.models.user_ideal_preferences import UserIdealPreferences
+from app.models.flexible_survey import (
+    UserSurveyAnswer, UserPsychologicalVector, ComprehensiveMatchingScore
+)
+
+logger = logging.getLogger(__name__)
+
+class OneOnOneMatchingService:
+    """
+    1:1 매칭 서비스
+    1단계: 우선순위 항목 매칭 (user_ideal_preferences)
+    2단계: 기본 정보 매칭 (나이, 지역 등)
+    3단계: 성격 매칭 (20문 20답)
+    """
+    
+    def __init__(self, db: Session):
+        self.db = db
+        self._cache_ttl = 3600  # 1시간 캐시
+        
+    def find_matches(self, user_code: str, limit: int = 10, min_score: float = 0.3) -> List[Dict]:
+        """1:1 매칭 실행"""
+        try:
+            # 1단계: 우선순위 항목 매칭
+            stage1_candidates = self._stage1_priority_matching(user_code)
+            if not stage1_candidates:
+                logger.info(f"1단계 매칭 결과 없음: {user_code}")
+                return []
+            
+            # 2단계: 기본 정보 매칭
+            stage2_candidates = self._stage2_basic_info_matching(user_code, stage1_candidates)
+            if not stage2_candidates:
+                logger.info(f"2단계 매칭 결과 없음: {user_code}")
+                return []
+            
+            # 3단계: 성격 매칭
+            stage3_candidates = self._stage3_personality_matching(user_code, stage2_candidates, limit, min_score)
+            
+            return stage3_candidates
+            
+        except Exception as e:
+            logger.error(f"1:1 매칭 실패: {e}")
+            return []
+    
+    def _stage1_priority_matching(self, user_code: str) -> List[str]:
+        """1단계: 우선순위 항목 매칭 (사용자는 1,2순위가 없어도 되지만, 있으면 후보는 반드시 모두 일치)"""
+        try:
+            # 사용자의 우선순위 항목 조회
+            user_preferences = self.db.query(UserIdealPreferences).filter(
+                UserIdealPreferences.user_code == user_code
+            ).order_by(UserIdealPreferences.priority_order).all()
+            
+            if not user_preferences:
+                logger.warning(f"사용자 우선순위 항목 없음: {user_code}")
+                return []
+            
+            # 1,2순위만 추출
+            priority_1 = next((p for p in user_preferences if p.priority_order == 1), None)
+            priority_2 = next((p for p in user_preferences if p.priority_order == 2), None)
+            
+            # 1,2순위 모두 있을 때만 두 조건 모두 만족하는 후보만 반환
+            if priority_1 and priority_2:
+                candidates_1 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code
+                ).all()
+                codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
+                
+                candidates_2 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code
+                ).all()
+                codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
+                matching_candidates = codes_1 & codes_2
+                return list(matching_candidates)
+            # 1순위만 있을 때
+            elif priority_1:
+                candidates_1 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code
+                ).all()
+                codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
+                return list(codes_1)
+            # 2순위만 있을 때
+            elif priority_2:
+                candidates_2 = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code
+                ).all()
+                codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
+                return list(codes_2)
+            # 둘 다 없으면 빈 리스트
+            else:
+                return []
+        except Exception as e:
+            logger.error(f"1단계 매칭 실패: {e}")
+            return []
+    
+    def _stage2_basic_info_matching(self, user_code: str, candidates: List[str]) -> List[str]:
+        """2단계: 기본 정보 매칭 (나이, 지역 등)"""
+        try:
+            # 사용자 기본 정보 조회
+            user = self.db.query(Users).filter(Users.user_code == user_code).first()
+            if not user:
+                return []
+            
+            user_profile = self.db.query(UserProfiles).filter(UserProfiles.user_code == user_code).first()
+            
+            # 나이 계산
+            user_age = self._calculate_age(user.birthdate)
+            
+            # 필터링된 후보자들
+            filtered_candidates = []
+            
+            for candidate_code in candidates:
+                candidate = self.db.query(Users).filter(Users.user_code == candidate_code).first()
+                if not candidate:
+                    continue
+                
+                candidate_profile = self.db.query(UserProfiles).filter(UserProfiles.user_code == candidate_code).first()
+                
+                # 성별 필터링 (상대 성별)
+                if user.gender == candidate.gender:
+                    continue
+                
+                # 나이 필터링 (±7살)
+                candidate_age = self._calculate_age(candidate.birthdate)
+                if abs(user_age - candidate_age) > 7:
+                    continue
+                
+                # 지역 필터링
+                if user_profile and candidate_profile:
+                    if not self._is_location_compatible(user_profile.location, candidate_profile.location):
+                        continue
+                
+                filtered_candidates.append(candidate_code)
+            
+            return filtered_candidates
+            
+        except Exception as e:
+            logger.error(f"2단계 매칭 실패: {e}")
+            return []
+    
+    def _stage3_personality_matching(self, user_code: str, candidates: List[str], limit: int, min_score: float) -> List[Dict]:
+        """3단계: 심리학적 매칭 (유사성, 상보성, 중간선호, 라이프스타일)"""
+        try:
+            # 사용자 심리 벡터 조회
+            user_vector = self.db.query(UserPsychologicalVector).filter(
+                UserPsychologicalVector.user_code == user_code
+            ).first()
+            
+            if not user_vector:
+                logger.warning(f"사용자 심리 벡터 없음: {user_code}")
+                return []
+            
+            # 후보자들의 심리 벡터 조회
+            candidate_vectors = self.db.query(UserPsychologicalVector).filter(
+                UserPsychologicalVector.user_code.in_(candidates)
+            ).all()
+            
+            # 매칭 점수 계산
+            matching_scores = []
+            
+            for candidate_vector in candidate_vectors:
+                # 심리학적 매칭 점수 계산
+                psychological_score = self._calculate_psychological_compatibility(
+                    user_vector, candidate_vector
+                )
+                
+                # 우선순위 항목 추가 점수
+                priority_bonus = self._calculate_priority_bonus(user_code, candidate_vector.user_code)
+                
+                # 최종 점수 (심리학적 점수 70%, 우선순위 보너스 30%)
+                total_score = (psychological_score * 0.7) + (priority_bonus * 0.3)
+                
+                if total_score >= min_score:
+                    matching_scores.append({
+                        'candidate_code': candidate_vector.user_code,
+                        'total_score': total_score,
+                        'psychological_score': psychological_score,
+                        'priority_bonus': priority_bonus,
+                        'psychological_breakdown': self._get_psychological_breakdown(user_vector, candidate_vector)
+                    })
+            
+            # 점수순 정렬 및 상위 결과 반환
+            matching_scores.sort(key=lambda x: x['total_score'], reverse=True)
+            
+            # 종합 매칭 점수 DB에 저장
+            self._save_comprehensive_scores(user_code, matching_scores[:limit])
+            
+            return matching_scores[:limit]
+            
+        except Exception as e:
+            logger.error(f"심리학적 매칭 실패: {e}")
+            return []
+    
+    def _calculate_age(self, birthdate) -> int:
+        """나이 계산"""
+        if not birthdate:
+            return 0
+        return relativedelta(datetime.now(), birthdate).years
+    
+    def _is_location_compatible(self, user_location: str, candidate_location: str) -> bool:
+        """지역 호환성 확인"""
+        if not user_location or not candidate_location:
+            return True  # 지역 정보가 없으면 통과
+        
+        # 서울인 경우 같은 도시
+        if user_location.startswith('서울'):
+            return candidate_location.startswith('서울')
+        
+        # 다른 지역은 근처 도시 허용 (간단한 로직)
+        # 실제로는 더 정교한 지역 매핑이 필요
+        return True
+    
+    def _calculate_psychological_compatibility(self, user_vector: UserPsychologicalVector, candidate_vector: UserPsychologicalVector) -> float:
+        """심리학적 호환성 점수 계산 (유사성, 상보성, 중간선호, 라이프스타일)"""
+        try:
+            import numpy as np
+            
+            # 사용자 벡터 파싱
+            user_similarity = json.loads(user_vector.similarity_vector)
+            user_complementarity = json.loads(user_vector.complementarity_vector)
+            user_balance = json.loads(user_vector.balance_vector)
+            user_lifestyle = json.loads(user_vector.lifestyle_vector)
+            
+            # 후보자 벡터 파싱
+            candidate_similarity = json.loads(candidate_vector.similarity_vector)
+            candidate_complementarity = json.loads(candidate_vector.complementarity_vector)
+            candidate_balance = json.loads(candidate_vector.balance_vector)
+            candidate_lifestyle = json.loads(candidate_vector.lifestyle_vector)
+            
+            # 1. 유사성 점수 (코사인 유사도)
+            similarity_score = self._calculate_cosine_similarity(user_similarity, candidate_similarity)
+            
+            # 2. 상보성 점수 (절대값 차이 기반)
+            complementarity_score = self._calculate_complementarity_score(user_complementarity, candidate_complementarity)
+            
+            # 3. 중간선호 점수 (가우시안 함수 기반)
+            balance_score = self._calculate_balance_score(user_balance, candidate_balance)
+            
+            # 4. 라이프스타일 점수 (역함수 기반)
+            lifestyle_score = self._calculate_lifestyle_score(user_lifestyle, candidate_lifestyle)
+            
+            # 가중치 적용 (기본값)
+            weights = {
+                'similarity': 0.4,      # 유사성 40%
+                'complementarity': 0.3, # 상보성 30%
+                'balance': 0.2,         # 중간선호 20%
+                'lifestyle': 0.1        # 라이프스타일 10%
+            }
+            
+            total_score = (
+                similarity_score * weights['similarity'] +
+                complementarity_score * weights['complementarity'] +
+                balance_score * weights['balance'] +
+                lifestyle_score * weights['lifestyle']
+            )
+            
+            return total_score
+            
+        except Exception as e:
+            logger.error(f"심리학적 호환성 계산 실패: {e}")
+            return 0.0
+    
+    def _calculate_priority_bonus(self, user_code: str, candidate_code: str) -> float:
+        """우선순위 항목 추가 점수 계산"""
+        try:
+            # 사용자의 우선순위 항목
+            user_preferences = self.db.query(UserIdealPreferences).filter(
+                UserIdealPreferences.user_code == user_code
+            ).all()
+            
+            # 후보자의 프로필 정보
+            candidate_profile = self.db.query(UserProfiles).filter(
+                UserProfiles.user_code == candidate_code
+            ).first()
+            
+            if not candidate_profile:
+                return 0.0
+            
+            bonus_score = 0.0
+            
+            for preference in user_preferences:
+                candidate_value = getattr(candidate_profile, preference.field_code, None)
+                
+                if candidate_value == preference.desired_code:
+                    # 1순위는 더 높은 보너스
+                    if preference.priority_order == 1:
+                        bonus_score += 0.2
+                    else:  # 2순위
+                        bonus_score += 0.1
+            
+            return min(bonus_score, 0.3)  # 최대 0.3점
+            
+        except Exception as e:
+            logger.error(f"우선순위 보너스 계산 실패: {e}")
+            return 0.0
+    
+    def _get_psychological_breakdown(self, user_vector: UserPsychologicalVector, candidate_vector: UserPsychologicalVector) -> Dict[str, float]:
+        """심리학적 매칭 세부 분석"""
+        try:
+            import numpy as np
+            
+            # 사용자 벡터 파싱
+            user_similarity = json.loads(user_vector.similarity_vector)
+            user_complementarity = json.loads(user_vector.complementarity_vector)
+            user_balance = json.loads(user_vector.balance_vector)
+            user_lifestyle = json.loads(user_vector.lifestyle_vector)
+            
+            # 후보자 벡터 파싱
+            candidate_similarity = json.loads(candidate_vector.similarity_vector)
+            candidate_complementarity = json.loads(candidate_vector.complementarity_vector)
+            candidate_balance = json.loads(candidate_vector.balance_vector)
+            candidate_lifestyle = json.loads(candidate_vector.lifestyle_vector)
+            
+            breakdown = {
+                'similarity_score': round(self._calculate_cosine_similarity(user_similarity, candidate_similarity), 3),
+                'complementarity_score': round(self._calculate_complementarity_score(user_complementarity, candidate_complementarity), 3),
+                'balance_score': round(self._calculate_balance_score(user_balance, candidate_balance), 3),
+                'lifestyle_score': round(self._calculate_lifestyle_score(user_lifestyle, candidate_lifestyle), 3)
+            }
+            
+            return breakdown
+            
+        except Exception as e:
+            logger.error(f"심리학적 분석 실패: {e}")
+            return {}
+    
+    def _calculate_cosine_similarity(self, vector_a: List[float], vector_b: List[float]) -> float:
+        """코사인 유사도 계산"""
+        try:
+            import numpy as np
+            a = np.array(vector_a)
+            b = np.array(vector_b)
+            
+            dot_product = np.dot(a, b)
+            norm_a = np.linalg.norm(a)
+            norm_b = np.linalg.norm(b)
+            
+            if norm_a == 0 or norm_b == 0:
+                return 0.0
+            
+            return dot_product / (norm_a * norm_b)
+            
+        except Exception as e:
+            logger.error(f"코사인 유사도 계산 실패: {e}")
+            return 0.0
+    
+    def _calculate_complementarity_score(self, vector_a: List[float], vector_b: List[float]) -> float:
+        """상보성 점수 계산 (절대값 차이 기반)"""
+        try:
+            import numpy as np
+            a = np.array(vector_a)
+            b = np.array(vector_b)
+            
+            # 절대값 차이 계산
+            diff = np.abs(a - b)
+            
+            # 차이가 클수록 높은 상보성 (0-1 스케일로 정규화)
+            max_possible_diff = 2.0  # 1-3점 스케일에서 최대 차이
+            complementarity = np.mean(diff) / max_possible_diff
+            
+            return min(complementarity, 1.0)
+            
+        except Exception as e:
+            logger.error(f"상보성 점수 계산 실패: {e}")
+            return 0.0
+    
+    def _calculate_balance_score(self, vector_a: List[float], vector_b: List[float]) -> float:
+        """중간선호 점수 계산 (가우시안 함수 기반)"""
+        try:
+            import numpy as np
+            
+            # 두 벡터의 합계 계산
+            sum_a = sum(vector_a)
+            sum_b = sum(vector_b)
+            
+            # 목표 합계 (예: 10.0)
+            target_sum = 10.0
+            
+            # 허용 오차
+            tolerance = 2.0
+            
+            # 가우시안 함수로 점수 계산
+            sigma = tolerance / 3  # 표준편차
+            score_a = np.exp(-((sum_a - target_sum) ** 2) / (2 * sigma ** 2))
+            score_b = np.exp(-((sum_b - target_sum) ** 2) / (2 * sigma ** 2))
+            
+            # 평균 점수
+            return (score_a + score_b) / 2
+            
+        except Exception as e:
+            logger.error(f"중간선호 점수 계산 실패: {e}")
+            return 0.0
+    
+    def _calculate_lifestyle_score(self, vector_a: List[float], vector_b: List[float]) -> float:
+        """라이프스타일 점수 계산 (역함수 기반)"""
+        try:
+            import numpy as np
+            a = np.array(vector_a)
+            b = np.array(vector_b)
+            
+            # 유클리드 거리 계산
+            distance = np.linalg.norm(a - b)
+            
+            # 역함수로 변환 (거리가 작을수록 높은 점수)
+            max_distance = np.sqrt(len(a) * 4)  # 최대 가능한 거리
+            score = 1.0 / (1.0 + distance / max_distance)
+            
+            return score
+            
+        except Exception as e:
+            logger.error(f"라이프스타일 점수 계산 실패: {e}")
+            return 0.0
+    
+    def _save_comprehensive_scores(self, user_code: str, matching_results: List[Dict]):
+        """종합 매칭 점수 DB에 저장"""
+        try:
+            for result in matching_results:
+                # 기존 점수 확인
+                existing_score = self.db.query(ComprehensiveMatchingScore).filter(
+                    and_(
+                        ComprehensiveMatchingScore.user_code == user_code,
+                        ComprehensiveMatchingScore.candidate_code == result['candidate_code']
+                    )
+                ).first()
+                
+                if existing_score:
+                    # 기존 점수 업데이트
+                    existing_score.similarity_score = result['psychological_breakdown'].get('similarity_score', 0.0)
+                    existing_score.complementarity_score = result['psychological_breakdown'].get('complementarity_score', 0.0)
+                    existing_score.balance_score = result['psychological_breakdown'].get('balance_score', 0.0)
+                    existing_score.lifestyle_score = result['psychological_breakdown'].get('lifestyle_score', 0.0)
+                    existing_score.total_score = result['total_score']
+                    existing_score.updated_at = datetime.utcnow()
+                else:
+                    # 새로운 점수 생성
+                    new_score = ComprehensiveMatchingScore(
+                        user_code=user_code,
+                        candidate_code=result['candidate_code'],
+                        similarity_score=result['psychological_breakdown'].get('similarity_score', 0.0),
+                        complementarity_score=result['psychological_breakdown'].get('complementarity_score', 0.0),
+                        balance_score=result['psychological_breakdown'].get('balance_score', 0.0),
+                        lifestyle_score=result['psychological_breakdown'].get('lifestyle_score', 0.0),
+                        total_score=result['total_score']
+                    )
+                    self.db.add(new_score)
+            
+            self.db.commit()
+            
+        except Exception as e:
+            logger.error(f"종합 매칭 점수 저장 실패: {e}")
+            self.db.rollback()
+    
+    def get_matching_statistics(self) -> Dict[str, Any]:
+        """매칭 통계 조회"""
+        try:
+            # 최근 30일 매칭 통계 (간단한 통계)
+            start_date = datetime.now() - timedelta(days=30)
+            
+            # 설문 답변 통계
+            total_answers = self.db.query(UserSurveyAnswer).filter(
+                UserSurveyAnswer.created_at >= start_date
+            ).count()
+            
+            unique_users = self.db.query(UserSurveyAnswer.user_code).filter(
+                UserSurveyAnswer.created_at >= start_date
+            ).distinct().count()
+            
+            return {
+                "total_answers": total_answers,
+                "unique_users": unique_users,
+                "average_answers_per_user": round(total_answers / unique_users, 2) if unique_users > 0 else 0
+            }
+            
+        except Exception as e:
+            logger.error(f"매칭 통계 조회 실패: {e}")
+            return {} 

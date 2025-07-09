@@ -20,10 +20,6 @@ class CallSession(Base):
     stt_text = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-    
-    # Relationships
-    user_man_rel = relationship("Users", foreign_keys=[user_man])
-    user_woman_rel = relationship("Users", foreign_keys=[user_woman])
 
 class CallLog(Base):
     __tablename__ = "call_logs"
@@ -33,8 +29,4 @@ class CallLog(Base):
     user_code = Column(String(8), ForeignKey("users.user_code"), nullable=False)
     event_type = Column(String(100), nullable=False)  # offer, answer, ice_candidate, etc.
     event_data = Column(Text, nullable=True)
-    timestamp = Column(DateTime(timezone=True), server_default=func.now())
-    
-    # Relationships
-    call_session = relationship("CallSession")
-    user = relationship("Users") 
+    timestamp = Column(DateTime(timezone=True), server_default=func.now()) 

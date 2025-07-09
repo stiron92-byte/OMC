@@ -10,25 +10,17 @@ interface ApiSmokingItem {
   sort_order: number;
 }
 
-// 내부 사용 타입 정의
-interface SmokingItem {
-  smoking_code: string;
-  display_name: string;
-  is_active: boolean;
-  sort_order: number;
-}
-
 export const useSmokingOptions = () => {
-  const [smokingData, setSmokingData] = useState<SmokingItem[]>([]);
+  const [smokingData, setSmokingData] = useState<Array<{ display: string; value: string }>>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // 백업용 하드코딩 데이터 (API 실패 시 사용)
-  const fallbackSmokingData: SmokingItem[] = [
-    { smoking_code: 'NEVER', display_name: '비흡연', is_active: true, sort_order: 1 },
-    { smoking_code: 'QUIT', display_name: '금연', is_active: true, sort_order: 2 },
-    { smoking_code: 'OCCASIONAL', display_name: '가끔', is_active: true, sort_order: 3 },
-    { smoking_code: 'REGULAR', display_name: '흡연', is_active: true, sort_order: 4 }
+  const fallbackSmokingData: Array<{ display: string; value: string }> = [
+    { display: '비흡연', value: 'NEVER' },
+    { display: '금연', value: 'QUIT' },
+    { display: '가끔', value: 'OCCASIONAL' },
+    { display: '흡연', value: 'REGULAR' }
   ];
 
   useEffect(() => {
@@ -44,18 +36,18 @@ export const useSmokingOptions = () => {
         console.log('smokingData', smokingData);
         
         if (Array.isArray(smokingData)) {
-          // 활성화된 흡연만 필터링하고 정렬
+          // 활성화된 흡연 정보만 필터링하고 정렬
           const activeSmoking = smokingData
             .filter((smoking: ApiSmokingItem) => smoking.is_active)
-            .map((smoking: ApiSmokingItem): SmokingItem => {
-              return {
-                smoking_code: smoking.smoking_code,
-                display_name: smoking.display_name,
-                is_active: smoking.is_active,
-                sort_order: smoking.sort_order
-              };
-            })
-            .sort((a: SmokingItem, b: SmokingItem) => a.sort_order - b.sort_order);
+            .map((smoking: ApiSmokingItem) => ({
+              display: smoking.display_name,
+              value: smoking.smoking_code
+            }))
+            .sort((a, b) => {
+              // 기본 정렬 순서 적용
+              const order = ['NEVER', 'QUIT', 'OCCASIONAL', 'REGULAR'];
+              return order.indexOf(a.value) - order.indexOf(b.value);
+            });
           
           console.log('✅ 활성화된 흡연 데이터:', activeSmoking);
           

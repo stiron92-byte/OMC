@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, TIMESTAMP
-from app.utility.database import Base
+from app.database import Base
 
 class UserDecision(Base):
     __tablename__ = "user_decision"

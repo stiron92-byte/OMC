@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, Float, String, ForeignKey, TIMESTAMP
-from app.utility.database import Base
+from app.database import Base
 
 class MatchingResults(Base):
     __tablename__ = "matching_results"
