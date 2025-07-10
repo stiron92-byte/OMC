@@ -2,8 +2,17 @@
 'use client'
 import React from 'react';
 import { Heart, Play, Sparkles } from 'lucide-react';
+import { useUser, useIsAuthenticated } from '@/app/login/store/AuthContext';
 
-export const MainHero = ({ isAuthenticated, user, selectedImage }) => {
+interface MainHeroProps {
+  selectedImage?: string;
+}
+
+export const MainHero = ({ selectedImage }: MainHeroProps) => {
+  // AuthContext에서 실제 로그인된 유저정보 가져오기
+  const user = useUser();
+  const isAuthenticated = useIsAuthenticated();
+
   return (
     <div className="text-center mb-12">
       {/* Curved Arrow */}
@@ -18,7 +27,7 @@ export const MainHero = ({ isAuthenticated, user, selectedImage }) => {
         <div className="flex items-center justify-between">
           <div className="text-left">
             <h2 className="text-lg font-medium mb-1">
-              {isAuthenticated ? `${user?.nickname || user?.name}님을 위한 추천` : '오늘의 추천'}
+              {isAuthenticated ? `${user?.name}님을 위한 추천` : '오늘의 추천'}
             </h2>
             <p className="text-white/80">호흡 이완 명상</p>
           </div>
@@ -69,7 +78,7 @@ export const MainHero = ({ isAuthenticated, user, selectedImage }) => {
 
       <p className="text-white/80 text-lg mb-8">
         {isAuthenticated 
-          ? `안녕하세요 ${user?.nickname || user?.name}님! ${selectedImage ? '멋진 프로필 사진이네요!' : '오늘도 멋진 하루 되세요!'}`
+          ? `안녕하세요 ${user?.name}님! ${selectedImage ? '멋진 프로필 사진이네요!' : '오늘도 멋진 하루 되세요!'}`
           : selectedImage 
             ? '멋진 프로필 사진이네요!' 
             : '바로 지금, 꿈의 사랑을 만나보세요'

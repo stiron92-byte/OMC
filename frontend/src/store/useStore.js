@@ -5,6 +5,8 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { devtools } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
+import { setAuthData, clearAuthData, getAuthData, isTokenValid } from '../utils/authUtils';
+import { httpAuth } from '../lib/httpClient';
 
 const useStore = create(
   devtools(
@@ -16,6 +18,7 @@ const useStore = create(
           // ==========================================
           user: null,
           isAuthenticated: false,
+          userCode: null,
           
           // ==========================================
           // UI 관련 상태
@@ -53,42 +56,72 @@ const useStore = create(
             });
 
             try {
-              const response = await fetch('/api/auth/login', {
+              // 로그인 API 호출 (인증 불필요한 http 사용)
+              const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(credentials),
               });
 
-              const data = await response.json();
-
-              if (response.ok) {
-                set((state) => {
-                  state.user = data.user;
-                  state.isAuthenticated = true;
-                  state.loading = false;
-                });
-
-                // 토큰 저장
-                localStorage.setItem('token', data.token);
-                
-                // 성공 알림
-                get().addNotification({
-                  type: 'success',
-                  message: '로그인 성공!',
-                });
-
-                return { success: true, user: data.user };
-              } else {
-                throw new Error(data.message || '로그인에 실패했습니다.');
+              if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.message || '로그인에 실패했습니다.');
               }
-            } catch (error) {
+
+              const authData = await response.json();
+              
+              // 로그인 응답 데이터 구조: access_token, refresh_token, user_code, token_type
+              const { access_token, user_code } = authData;
+              
+              if (!access_token) {
+                throw new Error('액세스 토큰이 없습니다.');
+              }
+
+              // 토큰 저장
+              setAuthData(authData);
+
+              // 토큰이 유효한지 확인
+              if (!isTokenValid(access_token)) {
+                throw new Error('유효하지 않은 토큰입니다.');
+              }
+
+              // 사용자 정보 가져오기
+              const userResponse = await httpAuth.get('/auth/me');
+              const userData = userResponse.data;
+
               set((state) => {
+                state.user = userData;
+                state.isAuthenticated = true;
+                state.userCode = user_code;
                 state.loading = false;
               });
 
+              // 성공 알림
+              get().addNotification({
+                type: 'success',
+                message: '로그인 성공!',
+              });
+
+              return { 
+                success: true, 
+                user: userData, 
+                userCode: user_code,
+                authData 
+              };
+            } catch (error) {
+              set((state) => {
+                state.loading = false;
+                state.user = null;
+                state.isAuthenticated = false;
+                state.userCode = null;
+              });
+
+              // 토큰 제거
+              clearAuthData();
+
               get().addNotification({
                 type: 'error',
-                message: error.message,
+                message: error.message || '로그인에 실패했습니다.',
               });
 
               return { success: false, error: error.message };
@@ -98,7 +131,10 @@ const useStore = create(
           logout: () => set((state) => {
             state.user = null;
             state.isAuthenticated = false;
-            localStorage.removeItem('token');
+            state.userCode = null;
+            
+            // 모든 인증 데이터 제거
+            clearAuthData();
             
             get().addNotification({
               type: 'info',
@@ -188,12 +224,24 @@ const useStore = create(
           }),
 
           checkAuth: async () => {
-            const token = localStorage.getItem('token');
-            if (!token) {
+            const authData = getAuthData();
+            if (!authData || !authData.access_token) {
               set((state) => {
                 state.isAuthenticated = false;
                 state.user = null;
+                state.userCode = null;
               });
+              return;
+            }
+
+            // 토큰 유효성 검사
+            if (!isTokenValid(authData.access_token)) {
+              set((state) => {
+                state.isAuthenticated = false;
+                state.user = null;
+                state.userCode = null;
+              });
+              clearAuthData();
               return;
             }
 
@@ -202,29 +250,24 @@ const useStore = create(
                 state.loading = true;
               });
 
-              const response = await fetch('/api/auth/me', {
-                headers: {
-                  'Authorization': `Bearer ${token}`,
-                },
-              });
+              // 사용자 정보 가져오기 (httpAuth를 사용하여 자동으로 토큰 추가)
+              const response = await httpAuth.get('/auth/me');
+              const userData = response.data;
 
-              if (response.ok) {
-                const userData = await response.json();
-                set((state) => {
-                  state.user = userData;
-                  state.isAuthenticated = true;
-                  state.loading = false;
-                });
-              } else {
-                throw new Error('인증 실패');
-              }
-            } catch (error) {
+              set((state) => {
+                state.user = userData;
+                state.isAuthenticated = true;
+                state.userCode = authData.user_code;
+                state.loading = false;
+              });
+            } catch {
               set((state) => {
                 state.user = null;
                 state.isAuthenticated = false;
+                state.userCode = null;
                 state.loading = false;
               });
-              localStorage.removeItem('token');
+              clearAuthData();
             }
           },
         }))
@@ -239,6 +282,7 @@ const useStore = create(
           settings: state.settings,
           user: state.user,
           isAuthenticated: state.isAuthenticated,
+          userCode: state.userCode,
         }),
         // 저장하지 않을 상태들
         skipHydration: false,
@@ -263,12 +307,12 @@ import { immer } from 'zustand/middleware/immer';
 
 export const useAuthStore = create(
   devtools(
-    immer((set, get) => ({
+    immer(() => ({
       user: null,
       isAuthenticated: false,
       loading: false,
 
-      login: async (credentials) => {
+      login: async () => {
         // 로그인 로직
       },
 
@@ -319,7 +363,7 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 
 export const useNotificationStore = create(
-  subscribeWithSelector((set, get) => ({
+  subscribeWithSelector((set) => ({
     notifications: [],
 
     addNotification: (notification) => set((state) => ({
