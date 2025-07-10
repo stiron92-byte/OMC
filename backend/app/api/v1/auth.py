@@ -20,7 +20,7 @@ def login(request: Request, data: LoginRequest, db: Session = Depends(get_db)):
         db, user.user_code, refresh_token, expires_at,
         data.device_info, request.client.host, request.headers.get("user-agent")
     )
-    return LoginResponse(access_token=access_token, refresh_token=refresh_token)
+    return LoginResponse(user_code=user.user_code, access_token=access_token, refresh_token=refresh_token)
 
 @router.post("/refresh", response_model=TokenRefreshResponse)
 def refresh_token(data: TokenRefreshRequest, db: Session = Depends(get_db)):
