@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import { Heart, ArrowLeft, Eye, EyeOff, Mail, Lock, MessageCircle, User, Home, Users, Phone, Bell } from 'lucide-react';
+import { Heart, Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import TabBarNavigation from '@/components/TabBarNavigation';
 import Header from '@/components/Header';
 import { useRouter } from 'next/navigation';
@@ -14,8 +14,6 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
-  // const [activeTab, setActiveTab] = useState('profile');
   const [loginError, setLoginError] = useState('');
 
   // 스토어 상태 및 액션
@@ -25,15 +23,15 @@ const LoginPage = () => {
   const { attempts, maxAttempts, remainingAttempts, isLocked, remainingLockTime } = useLoginAttempts();
 
   const socialLogins = [
-    { name: 'Google', color: 'from-red-500 to-orange-500', icon: '🔍', key: 'google' },
-    { name: 'KakaoTalk', color: 'from-yellow-400 to-yellow-500', icon: '💬', key: 'kakao' },
-    { name: 'Apple', color: 'from-gray-800 to-black', icon: '🍎', key: 'apple' },
-    { name: 'Naver', color: 'from-green-500 to-green-600', icon: 'N', key: 'naver' }
+    { name: 'Google', color: 'from-red-500 to-orange-500', icon: '🔍', key: 'google' as keyof typeof socialLoading },
+    { name: 'KakaoTalk', color: 'from-yellow-400 to-yellow-500', icon: '💬', key: 'kakao' as keyof typeof socialLoading },
+    { name: 'Apple', color: 'from-gray-800 to-black', icon: '🍎', key: 'apple' as keyof typeof socialLoading },
+    { name: 'Naver', color: 'from-green-500 to-green-600', icon: 'N', key: 'naver' as keyof typeof socialLoading }
   ];
 
   // 로그인 처리
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setLoginError('');
 
     // 입력 검증
@@ -60,17 +58,18 @@ const LoginPage = () => {
         // 로그인 성공 - 메인 페이지로 이동
         router.push('/');
       } else {
-        setLoginError(result.error);
+        setLoginError(result.error || '로그인에 실패했습니다.');
         
         // 로그인 시도 실패 경고
         if (result.attempts) {
           const remaining = maxAttempts - result.attempts;
           if (remaining > 0) {
-            setLoginError(`${result.error} (남은 시도: ${remaining}회)`);
+            setLoginError(`${result.error || '로그인 실패'} (남은 시도: ${remaining}회)`);
           }
         }
       }
     } catch (error) {
+      console.error('로그인 에러:', error);
       setLoginError('로그인 중 오류가 발생했습니다.');
     }
   };
@@ -83,9 +82,10 @@ const LoginPage = () => {
       if (result.success) {
         router.push('/');
       } else {
-        setLoginError(result.error);
+        setLoginError(result.error || '소셜 로그인에 실패했습니다.');
       }
     } catch (error) {
+      console.error('소셜 로그인 에러:', error);
       setLoginError(`${provider} 로그인 중 오류가 발생했습니다.`);
     }
   };
@@ -103,9 +103,10 @@ const LoginPage = () => {
       if (result.success) {
         alert(result.message);
       } else {
-        setLoginError(result.error);
+        setLoginError(result.error || '비밀번호 재설정 요청에 실패했습니다.');
       }
     } catch (error) {
+      console.error('비밀번호 재설정 에러:', error);
       setLoginError('비밀번호 재설정 요청 중 오류가 발생했습니다.');
     }
   };
@@ -116,9 +117,8 @@ const LoginPage = () => {
 
   // 입력값 변경시 에러 메시지 초기화
   useEffect(() => {
-    if (loginError) {
-      setLoginError('');
-    }
+    // 입력값이 변경될 때만 에러 메시지 초기화 (loginError가 있을 때만)
+    setLoginError('');
   }, [id, password]);
 
   // 계정 잠금 상태 표시
@@ -187,7 +187,7 @@ const LoginPage = () => {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleLogin} className="space-y-4 mb-6">
+        <div className="space-y-4 mb-6">
           <div className="relative">
             <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
               <Mail className="w-5 h-5 text-gray-400" />
@@ -199,6 +199,12 @@ const LoginPage = () => {
               onChange={(e) => setId(e.target.value)}
               disabled={loading}
               className="w-full pl-12 pr-4 py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all duration-200 text-white placeholder-gray-400 disabled:opacity-50"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleLogin();
+                }
+              }}
             />
           </div>
           <div className="relative">
@@ -212,6 +218,12 @@ const LoginPage = () => {
               onChange={(e) => setPassword(e.target.value)}
               disabled={loading}
               className="w-full pl-12 pr-12 py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all duration-200 text-white placeholder-gray-400 disabled:opacity-50"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleLogin();
+                }
+              }}
             />
             <button
               type="button"
@@ -226,7 +238,8 @@ const LoginPage = () => {
             </button>
           </div>
           <button 
-            type="submit"
+            type="button"
+            onClick={handleLogin}
             disabled={loading || !id.trim() || !password.trim()}
             className="w-full bg-gradient-to-r from-pink-600 to-purple-600 text-white py-4 rounded-2xl font-semibold text-lg shadow-xl hover:shadow-2xl transform hover:scale-[1.02] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
           >
@@ -239,10 +252,10 @@ const LoginPage = () => {
               '로그인'
             )}
           </button>
-        </form>
+        </div>
 
         {/* Forgot Password */}
-        {!isSignUp && (
+        {!isLocked && (
           <div className="text-center mb-6">
             <button 
               type="button"
@@ -287,14 +300,14 @@ const LoginPage = () => {
         {/* Toggle Sign Up */}
         <div className="text-center mb-8">
           <span className="text-gray-300">
-            {isSignUp ? '이미 계정이 있으신가요?' : '아직 계정이 없으신가요?'}
+            아직 계정이 없으신가요?
           </span>
           <button
             type="button"
             className="ml-2 text-pink-400 hover:text-pink-300 font-semibold transition-colors duration-200"
             onClick={handleSignupClick}
           >
-            {isSignUp ? '로그인' : '회원가입'}
+            회원가입
           </button>
         </div>
       </main>
