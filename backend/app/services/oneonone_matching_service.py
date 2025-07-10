@@ -30,7 +30,7 @@ class OneOnOneMatchingService:
         self.db = db
         self._cache_ttl = 3600  # 1시간 캐시
         
-    def find_matches(self, user_code: str, limit: int = 5, min_score: float = 0.3) -> List[Dict]:
+    def find_matches(self, user_code: str, limit: int = 5, min_score: float = 0.3, excluded_users: set = None) -> List[Dict]:
         """1:1 매칭 실행"""
         try:
             # 대기열 필터: 최근 14일 이내 로그인 & 20문 20답 설문 완료자만
@@ -38,6 +38,10 @@ class OneOnOneMatchingService:
             if user_code not in matching_queue:
                 logger.info(f"대기열 미포함: {user_code}")
                 return []
+
+            # 제외할 사용자들을 대기열에서 제거
+            if excluded_users:
+                matching_queue = [code for code in matching_queue if code not in excluded_users]
 
             # 1단계: 우선순위 항목 매칭 (대기열 내에서만)
             stage1_candidates = self._stage1_priority_matching(user_code, matching_queue)

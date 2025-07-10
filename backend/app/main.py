@@ -92,6 +92,10 @@ app.include_router(user_devices.router, prefix="/api/v1", tags=["User Devices"])
 from app.api.v1 import matching_responses
 app.include_router(matching_responses.router, prefix="/api/v1", tags=["Matching Responses"])
 
+# Enhanced Matching API (개선된 1:1 매칭)
+from app.api.v1 import enhanced_matching
+app.include_router(enhanced_matching.router, prefix="/api/v1/enhanced-matching", tags=["Enhanced Matching"])
+
 # 커스텀 Swagger UI 설정
 def custom_openapi():
     if app.openapi_schema:

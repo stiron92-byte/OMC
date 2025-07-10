@@ -237,4 +237,234 @@ class PushNotificationService:
         return results
 
 # 싱글톤 인스턴스
-push_notification_service = PushNotificationService() 
+push_notification_service = PushNotificationService()
+
+# 추가된 개선된 매칭 관련 알림 메서드들
+class EnhancedPushNotificationMethods:
+    """향상된 매칭 시스템을 위한 추가 푸시 알림 메서드들"""
+    
+    @staticmethod
+    async def send_matching_request_notification(
+        db: Session,
+        candidate_code: str,
+        requester_code: str,
+        matching_id: str
+    ) -> Dict[str, Any]:
+        """매칭 요청 알림 발송"""
+        try:
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, candidate_code)
+            
+            if not fcm_tokens:
+                logger.warning(f"User {candidate_code} has no active FCM tokens")
+                return {"success": False, "error": "No FCM tokens"}
+
+            title = "💕 새로운 매칭 요청이 있습니다!"
+            body = "1:1 매칭 요청을 받으시겠습니까? 3일 이내에 응답해주세요."
+            
+            data_message = {
+                "type": "matching_request",
+                "matching_id": matching_id,
+                "requester_code": requester_code,
+                "candidate_code": candidate_code,
+                "expires_hours": "72"
+            }
+
+            fcm_result = push_notification_service.fcm_service.send_push(
+                registration_ids=fcm_tokens,
+                title=title,
+                body=body,
+                data_message=data_message
+            )
+
+            # DB에 알림 기록 저장
+            await push_notification_service._save_notification_to_db(db, candidate_code, title, body, data_message)
+
+            logger.info(f"Matching request notification sent to {candidate_code}: {fcm_result}")
+            return {"success": True, "fcm_result": fcm_result}
+
+        except Exception as e:
+            logger.error(f"Error sending matching request notification: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+    @staticmethod
+    async def send_profile_notification(
+        db: Session,
+        requester_code: str,
+        candidate_code: str,
+        matching_id: str
+    ) -> Dict[str, Any]:
+        """프로필 전송 알림 발송"""
+        try:
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, requester_code)
+            
+            if not fcm_tokens:
+                logger.warning(f"User {requester_code} has no active FCM tokens")
+                return {"success": False, "error": "No FCM tokens"}
+
+            # 후보자 프로필 정보 조회
+            from app.crud import user_profiles as profile_crud
+            candidate_profile = profile_crud.get_user_profile_by_code(db, candidate_code)
+            
+            title = "✨ 매칭 수락자가 있습니다!"
+            body = f"{candidate_profile.name if candidate_profile else '누군가'}님이 매칭을 수락했습니다. 프로필을 확인해보세요!"
+            
+            data_message = {
+                "type": "profile_notification",
+                "matching_id": matching_id,
+                "candidate_code": candidate_code,
+                "candidate_profile": {
+                    "name": candidate_profile.name if candidate_profile else "",
+                    "age": candidate_profile.age if candidate_profile else 0,
+                    "gender": candidate_profile.gender if candidate_profile else "",
+                    "location": candidate_profile.location if candidate_profile else ""
+                }
+            }
+
+            fcm_result = push_notification_service.fcm_service.send_push(
+                registration_ids=fcm_tokens,
+                title=title,
+                body=body,
+                data_message=data_message
+            )
+
+            # DB에 알림 기록 저장
+            await push_notification_service._save_notification_to_db(db, requester_code, title, body, data_message)
+
+            logger.info(f"Profile notification sent to {requester_code}: {fcm_result}")
+            return {"success": True, "fcm_result": fcm_result}
+
+        except Exception as e:
+            logger.error(f"Error sending profile notification: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+    @staticmethod
+    async def send_matching_success_notification(
+        db: Session,
+        requester_code: str,
+        matched_candidate_code: str
+    ) -> Dict[str, Any]:
+        """매칭 성공 알림 발송"""
+        try:
+            # 양쪽 모두에게 알림 발송
+            results = []
+            
+            for user_code in [requester_code, matched_candidate_code]:
+                fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, user_code)
+                
+                if not fcm_tokens:
+                    logger.warning(f"User {user_code} has no active FCM tokens")
+                    continue
+
+                title = "🎉 매칭이 성사되었습니다!"
+                body = "축하합니다! 서로 매칭을 수락하여 연결되었습니다."
+                
+                data_message = {
+                    "type": "matching_success",
+                    "requester_code": requester_code,
+                    "matched_candidate_code": matched_candidate_code,
+                    "partner_code": matched_candidate_code if user_code == requester_code else requester_code
+                }
+
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
+                )
+
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, user_code, title, body, data_message)
+                
+                results.append({"user_code": user_code, "fcm_result": fcm_result})
+
+            logger.info(f"Matching success notifications sent to both users")
+            return {"success": True, "results": results}
+
+        except Exception as e:
+            logger.error(f"Error sending matching success notifications: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+    @staticmethod
+    async def send_matching_cancelled_notification(
+        db: Session,
+        user_code: str,
+        reason: str
+    ) -> Dict[str, Any]:
+        """매칭 취소 알림 발송"""
+        try:
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, user_code)
+            
+            if not fcm_tokens:
+                logger.warning(f"User {user_code} has no active FCM tokens")
+                return {"success": False, "error": "No FCM tokens"}
+
+            title = "💔 매칭이 취소되었습니다"
+            body = reason
+            
+            data_message = {
+                "type": "matching_cancelled",
+                "user_code": user_code,
+                "reason": reason
+            }
+
+            fcm_result = push_notification_service.fcm_service.send_push(
+                registration_ids=fcm_tokens,
+                title=title,
+                body=body,
+                data_message=data_message
+            )
+
+            # DB에 알림 기록 저장
+            await push_notification_service._save_notification_to_db(db, user_code, title, body, data_message)
+
+            logger.info(f"Matching cancelled notification sent to {user_code}: {fcm_result}")
+            return {"success": True, "fcm_result": fcm_result}
+
+        except Exception as e:
+            logger.error(f"Error sending matching cancelled notification: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+    @staticmethod
+    async def send_no_match_notification(
+        db: Session,
+        user_code: str
+    ) -> Dict[str, Any]:
+        """매칭 대상 없음 알림 발송"""
+        try:
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, user_code)
+            
+            if not fcm_tokens:
+                logger.warning(f"User {user_code} has no active FCM tokens")
+                return {"success": False, "error": "No FCM tokens"}
+
+            title = "😔 현재 매칭 가능한 상대가 없습니다"
+            body = "현재 회원님과 매칭 가능한 상대가 없습니다. 나중에 다시 시도해보세요."
+            
+            data_message = {
+                "type": "no_match_available",
+                "user_code": user_code
+            }
+
+            fcm_result = push_notification_service.fcm_service.send_push(
+                registration_ids=fcm_tokens,
+                title=title,
+                body=body,
+                data_message=data_message
+            )
+
+            # DB에 알림 기록 저장
+            await push_notification_service._save_notification_to_db(db, user_code, title, body, data_message)
+
+            logger.info(f"No match notification sent to {user_code}: {fcm_result}")
+            return {"success": True, "fcm_result": fcm_result}
+
+        except Exception as e:
+            logger.error(f"Error sending no match notification: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+# 기존 push_notification_service에 새로운 메서드들 추가
+push_notification_service.send_matching_request_notification = EnhancedPushNotificationMethods.send_matching_request_notification
+push_notification_service.send_profile_notification = EnhancedPushNotificationMethods.send_profile_notification  
+push_notification_service.send_matching_success_notification = EnhancedPushNotificationMethods.send_matching_success_notification
+push_notification_service.send_matching_cancelled_notification = EnhancedPushNotificationMethods.send_matching_cancelled_notification
+push_notification_service.send_no_match_notification = EnhancedPushNotificationMethods.send_no_match_notification 
