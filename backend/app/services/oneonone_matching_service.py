@@ -30,11 +30,17 @@ class OneOnOneMatchingService:
         self.db = db
         self._cache_ttl = 3600  # 1시간 캐시
         
-    def find_matches(self, user_code: str, limit: int = 10, min_score: float = 0.3) -> List[Dict]:
+    def find_matches(self, user_code: str, limit: int = 5, min_score: float = 0.3) -> List[Dict]:
         """1:1 매칭 실행"""
         try:
-            # 1단계: 우선순위 항목 매칭
-            stage1_candidates = self._stage1_priority_matching(user_code)
+            # 대기열 필터: 최근 14일 이내 로그인 & 20문 20답 설문 완료자만
+            matching_queue = self._get_matching_queue()
+            if user_code not in matching_queue:
+                logger.info(f"대기열 미포함: {user_code}")
+                return []
+
+            # 1단계: 우선순위 항목 매칭 (대기열 내에서만)
+            stage1_candidates = self._stage1_priority_matching(user_code, matching_queue)
             if not stage1_candidates:
                 logger.info(f"1단계 매칭 결과 없음: {user_code}")
                 return []
@@ -54,31 +60,57 @@ class OneOnOneMatchingService:
             logger.error(f"1:1 매칭 실패: {e}")
             return []
     
-    def _stage1_priority_matching(self, user_code: str) -> List[str]:
-        """1단계: 우선순위 항목 매칭 (사용자는 1,2순위가 없어도 되지만, 있으면 후보는 반드시 모두 일치)"""
+    def _get_matching_queue(self) -> List[str]:
+        """매칭 대기열: 최근 14일 이내 로그인 & 20문 20답 설문 완료자만"""
+        from datetime import datetime, timedelta
+        from app.models.refresh_tokens import RefreshToken
+        from app.models.flexible_survey import UserSurveyAnswer
+
+        now = datetime.utcnow()
+        two_weeks_ago = now - timedelta(days=14)
+
+        # 최근 14일 이내 refresh_token이 있는 user_code
+        active_tokens = self.db.query(RefreshToken.user_code).filter(
+            RefreshToken.revoked_at == None,
+            RefreshToken.expires_at > now,
+            RefreshToken.created_at >= two_weeks_ago
+        ).distinct().all()
+        active_user_codes = set([row.user_code for row in active_tokens])
+
+        # 20문 20답 설문 완료자만 필터링
+        completed_users = set()
+        for user_code in active_user_codes:
+            answer_count = self.db.query(UserSurveyAnswer).filter(
+                UserSurveyAnswer.user_code == user_code
+            ).count()
+            if answer_count >= 20:
+                completed_users.add(user_code)
+
+        return list(completed_users)
+
+    def _stage1_priority_matching(self, user_code: str, matching_queue: List[str]) -> List[str]:
+        """1단계: 우선순위 항목 매칭 (대기열 내에서만)"""
         try:
             # 사용자의 우선순위 항목 조회
             user_preferences = self.db.query(UserIdealPreferences).filter(
                 UserIdealPreferences.user_code == user_code
             ).order_by(UserIdealPreferences.priority_order).all()
-            
             if not user_preferences:
                 logger.warning(f"사용자 우선순위 항목 없음: {user_code}")
                 return []
-            
             # 1,2순위만 추출
             priority_1 = next((p for p in user_preferences if p.priority_order == 1), None)
             priority_2 = next((p for p in user_preferences if p.priority_order == 2), None)
-            
             # 1,2순위 모두 있을 때만 두 조건 모두 만족하는 후보만 반환
             if priority_1 and priority_2:
                 candidates_1 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code
+                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code,
+                    UserProfiles.user_code.in_(matching_queue)
                 ).all()
                 codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
-                
                 candidates_2 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code
+                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code,
+                    UserProfiles.user_code.in_(matching_queue)
                 ).all()
                 codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
                 matching_candidates = codes_1 & codes_2
@@ -86,14 +118,16 @@ class OneOnOneMatchingService:
             # 1순위만 있을 때
             elif priority_1:
                 candidates_1 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code
+                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code,
+                    UserProfiles.user_code.in_(matching_queue)
                 ).all()
                 codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
                 return list(codes_1)
             # 2순위만 있을 때
             elif priority_2:
                 candidates_2 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code
+                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code,
+                    UserProfiles.user_code.in_(matching_queue)
                 ).all()
                 codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
                 return list(codes_2)
