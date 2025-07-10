@@ -84,6 +84,14 @@ app.include_router(oneonone_matching.router, prefix="/api/v1", tags=["OneOnOne M
 app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psychological Matching"])
 app.include_router(survey.router, prefix="/api/v1", tags=["survey"])
 
+# User Devices API (정상 등록)
+from app.api.v1 import user_devices
+app.include_router(user_devices.router, prefix="/api/v1", tags=["User Devices"])
+
+# Matching Responses API
+from app.api.v1 import matching_responses
+app.include_router(matching_responses.router, prefix="/api/v1", tags=["Matching Responses"])
+
 # 커스텀 Swagger UI 설정
 def custom_openapi():
     if app.openapi_schema:
