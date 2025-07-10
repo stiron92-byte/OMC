@@ -20,7 +20,7 @@ class NotificationStatus(str, Enum):
 
 
 class UserNotificationBase(BaseModel):
-    user_id: int = Field(..., description="사용자 ID")
+    user_code: str = Field(..., description="사용자 코드")
     notification_type: NotificationType = Field(..., description="알림 타입")
     title: str = Field(..., description="알림 제목")
     message: str = Field(..., description="알림 메시지")
@@ -34,9 +34,11 @@ class UserNotificationCreate(UserNotificationBase):
 
 
 class UserNotificationUpdate(BaseModel):
+    notification_type: Optional[NotificationType] = Field(None, description="알림 타입")
     title: Optional[str] = Field(None, description="알림 제목")
     message: Optional[str] = Field(None, description="알림 메시지")
     status: Optional[NotificationStatus] = Field(None, description="알림 상태")
+    related_id: Optional[int] = Field(None, description="관련 ID")
     is_active: Optional[bool] = Field(None, description="활성 상태")
 
 

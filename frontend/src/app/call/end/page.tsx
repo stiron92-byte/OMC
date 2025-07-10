@@ -11,8 +11,12 @@ import { BackgroundElements } from './components/BackgroundElements';
 import { useCallEnd } from './hooks/useCallEnd';
 import { useReviewForm } from './hooks/useReviewForm';
 import { usePartnerInfo } from './hooks/usePartnerInfo';
+import { useProtectedRoute } from '@/app/login/hooks/useProtectedRoute';
 
 const CallEndPage = () => {
+  // 🔒 보호된 라우트 적용 - 인증되지 않은 사용자는 로그인 페이지로 리다이렉트
+  const { shouldShowContent, loading: authLoading } = useProtectedRoute();
+
   const {
     mounted,
     callDuration,
@@ -33,10 +37,13 @@ const CallEndPage = () => {
 
   const partnerInfo = usePartnerInfo();
 
-  if (!mounted) {
+  // 🔄 로딩 상태 처리 (마운트 + 인증 확인)
+  if (!mounted || authLoading || !shouldShowContent) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center max-w-md mx-auto">
-        <div className="text-white text-lg">로딩 중...</div>
+        <div className="text-white text-lg">
+          {authLoading ? '인증 확인 중...' : '로딩 중...'}
+        </div>
       </div>
     );
   }

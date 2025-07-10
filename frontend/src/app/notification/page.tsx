@@ -1,17 +1,15 @@
 'use client'
 import React, { useState, useEffect } from 'react';
-import { Heart, Bell, Users, MessageCircle, Phone, Home, User, Check, Dot, Settings, Clock, Star, Gift } from 'lucide-react';
+import { Heart, Bell, Phone, Dot, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import TabBarNavigation from '@/components/TabBarNavigation';
 
 const NotificationPage = () => {
-  const [notifications, setNotifications] = useState([]);
+  const [notifications, setNotifications] = useState<any[]>([]);
   const [filter, setFilter] = useState('all'); // all, unread, matching, chat, system
   const [mounted, setMounted] = useState(false);
   const router = useRouter();
-
-
 
   // 알림 데이터 (실제로는 API에서 가져올 데이터)
   const notificationData = [
@@ -146,6 +144,7 @@ const NotificationPage = () => {
   // 읽지 않은 알림 개수
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
+  // 🔄 로딩 상태 처리 (마운트만 확인)
   if (!mounted) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center max-w-md mx-auto">

@@ -10,7 +10,7 @@ export const isTokenValid = (token) => {
     const currentTime = Date.now() / 1000;
     
     return payload.exp > currentTime;
-  } catch (error) {
+  } catch {
     return false;
   }
 };
@@ -27,7 +27,33 @@ export const getRefreshToken = () => {
   return localStorage.getItem('refreshToken');
 };
 
-// 토큰 저장
+// 사용자 코드 가져오기
+export const getUserCode = () => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('userCode');
+};
+
+// 로그인 응답 데이터 저장 (access_token, refresh_token, user_code, token_type)
+export const setAuthData = (authData) => {
+  if (typeof window === 'undefined') return;
+  
+  const { access_token, refresh_token, user_code, token_type } = authData;
+  
+  if (access_token) {
+    localStorage.setItem('accessToken', access_token);
+  }
+  if (refresh_token) {
+    localStorage.setItem('refreshToken', refresh_token);
+  }
+  if (user_code) {
+    localStorage.setItem('userCode', user_code);
+  }
+  if (token_type) {
+    localStorage.setItem('tokenType', token_type);
+  }
+};
+
+// 개별 토큰 저장 (하위 호환성을 위해 유지)
 export const setTokens = (accessToken, refreshToken) => {
   if (typeof window === 'undefined') return;
   
@@ -37,12 +63,70 @@ export const setTokens = (accessToken, refreshToken) => {
   }
 };
 
-// 토큰 제거
-export const clearTokens = () => {
+// 모든 인증 데이터 제거
+export const clearAuthData = () => {
   if (typeof window === 'undefined') return;
   
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
+  localStorage.removeItem('userCode');
+  localStorage.removeItem('tokenType');
+};
+
+// 토큰 제거 (하위 호환성을 위해 유지)
+export const clearTokens = () => {
+  clearAuthData();
+};
+
+// 전체 인증 데이터 가져오기
+export const getAuthData = () => {
+  if (typeof window === 'undefined') return null;
+  
+  const accessToken = localStorage.getItem('accessToken');
+  const refreshToken = localStorage.getItem('refreshToken');
+  const userCode = localStorage.getItem('userCode');
+  const tokenType = localStorage.getItem('tokenType');
+  
+  if (!accessToken) return null;
+  
+  return {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    user_code: userCode,
+    token_type: tokenType || 'bearer',
+  };
+};
+
+// 토큰 갱신
+export const refreshAuthToken = async () => {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    throw new Error('리프레시 토큰이 없습니다.');
+  }
+  
+  try {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        refresh_token: refreshToken,
+      }),
+    });
+    
+    if (!response.ok) {
+      throw new Error('토큰 갱신에 실패했습니다.');
+    }
+    
+    const authData = await response.json();
+    setAuthData(authData);
+    
+    return authData;
+  } catch (error) {
+    clearAuthData();
+    throw error;
+  }
 };
 
 // 권한 확인

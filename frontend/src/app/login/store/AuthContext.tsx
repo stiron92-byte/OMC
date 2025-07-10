@@ -14,11 +14,20 @@ declare global {
 class TokenManager {
   private static accessToken: string | null = null;
   private static refreshToken: string | null = null;
+  private static userCode: string | null = null;
+  private static tokenType: string | null = null;
+  private static fcmToken: string | null = null;
 
-  static setTokens(accessToken: string, refreshToken?: string) {
+  static setTokens(accessToken: string, refreshToken?: string, userCode?: string, tokenType?: string) {
     this.accessToken = accessToken;
     if (refreshToken) {
       this.refreshToken = refreshToken;
+    }
+    if (userCode) {
+      this.userCode = userCode;
+    }
+    if (tokenType) {
+      this.tokenType = tokenType;
     }
     
     // sessionStorage 사용 (탭 닫으면 자동 삭제)
@@ -27,7 +36,50 @@ class TokenManager {
       if (refreshToken) {
         sessionStorage.setItem('refreshToken', refreshToken);
       }
+      if (userCode) {
+        sessionStorage.setItem('userCode', userCode);
+      }
+      if (tokenType) {
+        sessionStorage.setItem('tokenType', tokenType);
+      }
     }
+  }
+
+  static setFCMToken(fcmToken: string) {
+    this.fcmToken = fcmToken;
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('fcmToken', fcmToken);
+    }
+  }
+
+  static setFCMDeviceId(deviceId: number) {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('fcmDeviceId', deviceId.toString());
+    }
+  }
+
+  static getFCMDeviceId(): number | null {
+    if (typeof window !== 'undefined') {
+      const deviceId = sessionStorage.getItem('fcmDeviceId');
+      return deviceId ? parseInt(deviceId) : null;
+    }
+    return null;
+  }
+
+  static getFCMToken(): string | null {
+    if (this.fcmToken) {
+      return this.fcmToken;
+    }
+    
+    if (typeof window !== 'undefined') {
+      const token = sessionStorage.getItem('fcmToken');
+      if (token) {
+        this.fcmToken = token;
+        return token;
+      }
+    }
+    
+    return null;
   }
 
   static getAccessToken(): string | null {
@@ -63,21 +115,75 @@ class TokenManager {
     return null;
   }
 
+  static getUserCode(): string | null {
+    if (this.userCode) {
+      return this.userCode;
+    }
+    
+    if (typeof window !== 'undefined') {
+      const code = sessionStorage.getItem('userCode');
+      if (code) {
+        this.userCode = code;
+        return code;
+      }
+    }
+    
+    return null;
+  }
+
+  static getTokenType(): string | null {
+    if (this.tokenType) {
+      return this.tokenType;
+    }
+    
+    if (typeof window !== 'undefined') {
+      const type = sessionStorage.getItem('tokenType');
+      if (type) {
+        this.tokenType = type;
+        return type;
+      }
+    }
+    
+    return null;
+  }
+
   static clearTokens() {
     this.accessToken = null;
     this.refreshToken = null;
+    this.userCode = null;
+    this.tokenType = null;
+    this.fcmToken = null;
     
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('accessToken');
       sessionStorage.removeItem('refreshToken');
-      // 기존 localStorage도 정리
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
+      sessionStorage.removeItem('userCode');
+      sessionStorage.removeItem('tokenType');
+      sessionStorage.removeItem('fcmToken');
+      sessionStorage.removeItem('fcmDeviceId');
     }
   }
 
   static hasValidToken(): boolean {
     return this.getAccessToken() !== null;
+  }
+
+  static getAuthData() {
+    const accessToken = this.getAccessToken();
+    const refreshToken = this.getRefreshToken();
+    const userCode = this.getUserCode();
+    const tokenType = this.getTokenType();
+    const fcmToken = this.getFCMToken();
+    
+    if (!accessToken) return null;
+    
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      user_code: userCode,
+      token_type: tokenType || 'bearer',
+      fcm_token: fcmToken,
+    };
   }
 }
 
@@ -86,18 +192,23 @@ interface User {
   id: string;
   name: string;
   nickname: string;
+  userCode?: string; // user_code 추가
 }
 
-// API 응답 타입 정의
+// API 응답 타입 정의 (새로운 형식 지원)
 interface LoginResponse {
   user?: User;
   id?: string;
   name?: string;
   nickname?: string;
+  // 기존 형식 지원
   accessToken?: string;
-  access_token?: string;
   refreshToken?: string;
+  // 새로운 형식 지원
+  access_token?: string;
   refresh_token?: string;
+  user_code?: string;
+  token_type?: string;
   message?: string;
 }
 
@@ -215,6 +326,22 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
   }
 }
 
+// 유저정보 API 응답 타입
+interface UserInfoResponse {
+  user_id?: string;
+  id?: string;
+  name?: string;
+  user_name?: string;
+  nickname?: string;
+  display_name?: string;
+  email?: string;
+  phone?: string;
+  profile_image?: string;
+  created_at?: string;
+  updated_at?: string;
+  [key: string]: unknown; // 추가 필드 허용
+}
+
 // Context 생성
 interface AuthContextType {
   state: AuthState;
@@ -235,6 +362,7 @@ interface AuthContextType {
     error?: string;
   }>;
   checkAuth: () => Promise<boolean>;
+  fetchUserInfo: (userCode: string) => Promise<UserInfoResponse>;
   requestPasswordReset: (id: string) => Promise<{
     success: boolean;
     message?: string;
@@ -262,6 +390,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // 유저정보 가져오기
+  const fetchUserInfo = useCallback(async (userCode: string) => {
+    try {
+      console.log('🚀 유저정보 조회 시작 - userCode:', userCode);
+      
+      // httpAuth를 사용하여 인증이 필요한 API 호출
+      const { httpAuth } = await import('@/lib/httpClient');
+      const response = await httpAuth.get(`/api/v1/users/userinfo/${userCode}`);
+      
+      console.log('✅ 유저정보 조회 성공:', response.data);
+      
+      return response.data;
+    } catch (error) {
+      console.error('❌ 유저정보 조회 실패:', error);
+      throw error;
+    }
+  }, []);
+
   // 로그인
   const login = useCallback(async (credentials: { id: string; password: string; device_info?: string }) => {
     // 계정 잠금 확인
@@ -280,24 +426,84 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // 실제 API 호출 (device_info가 있으면 전달, 없으면 API에서 자동 생성)
       const response = await loginAPI(credentials) as LoginResponse;
       
-      // API 응답에서 사용자 정보 추출
-      const user = {
-        id: response.user?.id || response.id || credentials.id,
-        name: response.user?.name || response.name || '사용자',
-        nickname: response.user?.nickname || response.nickname || credentials.id,
-      };
-      
-      dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-
-      // 안전한 토큰 저장
+      // 토큰 정보 추출
       const accessToken = response.accessToken || response.access_token;
       const refreshToken = response.refreshToken || response.refresh_token;
+      const userCode = response.user_code;
+      const tokenType = response.token_type;
       
-      if (accessToken) {
-        TokenManager.setTokens(accessToken, refreshToken);
+      if (!accessToken) {
+        throw new Error('액세스 토큰을 받지 못했습니다.');
       }
 
+      // 토큰 먼저 저장 (유저정보 API 호출을 위해)
+      TokenManager.setTokens(accessToken, refreshToken, userCode, tokenType);
+
+      let user: User;
+      
+      // user_code가 있으면 유저정보 API 호출
+      if (userCode) {
+        try {
+          const userInfo = await fetchUserInfo(userCode);
+          user = {
+            id: userInfo.user_id || userInfo.id || credentials.id,
+            name: userInfo.name || userInfo.user_name || '사용자',
+            nickname: userInfo.nickname || userInfo.display_name || credentials.id,
+            userCode: userCode,
+          };
+        } catch (userInfoError) {
+          console.warn('⚠️ 유저정보 조회 실패, 기본 정보 사용:', userInfoError);
+          // 유저정보 조회 실패 시 기본 정보 사용
+          user = {
+            id: response.user?.id || response.id || credentials.id,
+            name: response.user?.name || response.name || '사용자',
+            nickname: response.user?.nickname || response.nickname || credentials.id,
+            userCode: userCode,
+          };
+        }
+      } else {
+        // user_code가 없으면 기본 응답 데이터 사용
+        user = {
+          id: response.user?.id || response.id || credentials.id,
+          name: response.user?.name || response.name || '사용자',
+          nickname: response.user?.nickname || response.nickname || credentials.id,
+          userCode: userCode,
+        };
+      }
+      
+      dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
       startSessionTimer();
+
+      // FCM 토큰 등록 (백그라운드에서 실행)
+      try {
+        const { getFCMToken } = await import('@/lib/firebase');
+        const fcmToken = await getFCMToken();
+        
+        if (fcmToken && userCode) {
+          TokenManager.setFCMToken(fcmToken);
+          
+          // 백엔드에 FCM 토큰 전송 (백엔드 API 구조에 맞게 수정)
+          const { httpAuth } = await import('@/lib/httpClient');
+          const deviceData = {
+            device_id: `web_${Date.now()}`, // 웹용 디바이스 ID 생성
+            fcm_token: fcmToken,
+            os_type: 'web',
+            app_version: '1.0.0',
+          };
+          
+          const response = await httpAuth.post('/api/v1/user-devices/register', deviceData);
+          
+          // 디바이스 ID 저장 (나중에 삭제할 때 사용)
+          if (response.data.device_id) {
+            TokenManager.setFCMDeviceId(response.data.device_id);
+          }
+          
+          console.log('✅ FCM 토큰 등록 성공');
+        }
+      } catch (fcmError) {
+        console.warn('⚠️ FCM 토큰 등록 실패:', fcmError);
+        // FCM 실패는 로그인 성공에 영향주지 않음
+      }
 
       return {
         success: true,
@@ -305,6 +511,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         message: response.message || `환영합니다, ${user.nickname}님!`,
       };
     } catch (error) {
+      // 로그인 실패 시 토큰 정리
+      TokenManager.clearTokens();
+      
       const newAttempts = state.loginAttempts + 1;
       dispatch({ type: 'LOGIN_FAILURE', payload: { attempts: newAttempts } });
 
@@ -315,11 +524,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         maxAttempts: state.maxLoginAttempts,
       };
     }
-  }, [state.loginAttempts, state.lockedUntil, state.maxLoginAttempts]);
+  }, [state.loginAttempts, state.lockedUntil, state.maxLoginAttempts, fetchUserInfo]);
 
   // 로그아웃
   const logout = useCallback(async () => {
     try {
+      // FCM 토큰 제거 (백엔드에서)
+      const deviceId = TokenManager.getFCMDeviceId();
+      if (deviceId) {
+        try {
+          const { httpAuth } = await import('@/lib/httpClient');
+          await httpAuth.delete(`/api/v1/user-devices/${deviceId}`);
+          console.log('✅ FCM 토큰 제거 성공');
+        } catch (fcmError) {
+          console.warn('⚠️ FCM 토큰 제거 실패:', fcmError);
+        }
+      }
+
       // refresh_token 가져오기
       const refreshToken = TokenManager.getRefreshToken();
       
@@ -354,6 +575,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: response.user?.id || response.id || `${provider}_user`,
         name: response.user?.name || response.name || `${provider} 사용자`,
         nickname: response.user?.nickname || response.nickname || `${provider}_user`,
+        userCode: response.user_code, // user_code 추가
       };
       
       dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
@@ -362,9 +584,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // 안전한 토큰 저장
       const accessToken = response.accessToken || response.access_token;
       const refreshToken = response.refreshToken || response.refresh_token;
+      const userCode = response.user_code;
+      const tokenType = response.token_type;
       
       if (accessToken) {
-        TokenManager.setTokens(accessToken, refreshToken);
+        TokenManager.setTokens(accessToken, refreshToken, userCode, tokenType);
       }
 
       startSessionTimer();
@@ -388,6 +612,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return false;
     
     const token = TokenManager.getAccessToken();
+    const userCode = TokenManager.getUserCode();
     
     if (!token) {
       dispatch({ type: 'LOGOUT' });
@@ -397,18 +622,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_LOADING', payload: true });
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 500));
+      let user: User;
       
-      const user = { id: 'test', name: '테스트 사용자', nickname: 'tester' };
+      // user_code가 있으면 유저정보 API 호출
+      if (userCode) {
+        try {
+          const userInfo = await fetchUserInfo(userCode);
+          user = {
+            id: userInfo.user_id || userInfo.id || 'unknown',
+            name: userInfo.name || userInfo.user_name || '사용자',
+            nickname: userInfo.nickname || userInfo.display_name || 'unknown',
+            userCode: userCode,
+          };
+        } catch (userInfoError) {
+          console.warn('⚠️ 유저정보 조회 실패, 기본 정보 사용:', userInfoError);
+          // 유저정보 조회 실패 시 기본 정보 사용
+          user = {
+            id: userCode,
+            name: '사용자',
+            nickname: userCode,
+            userCode: userCode,
+          };
+        }
+      } else {
+        // user_code가 없으면 기본 정보 사용
+        user = {
+          id: 'unknown',
+          name: '사용자',
+          nickname: 'unknown',
+          userCode: undefined,
+        };
+      }
+      
       dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-      startSessionTimer();
+      
+      // 세션 타이머 시작
+      const timer = setTimeout(() => {
+        logout();
+      }, state.sessionTimeout);
+      dispatch({ type: 'SET_SESSION_TIMER', payload: timer });
+      
       return true;
-    } catch {
+    } catch (error) {
+      console.error('❌ 인증 확인 실패:', error);
       dispatch({ type: 'LOGOUT' });
       TokenManager.clearTokens();
       return false;
     }
-  }, []);
+  }, [fetchUserInfo, logout, state.sessionTimeout]);
 
   // 비밀번호 재설정
   const requestPasswordReset = useCallback(async (id: string) => {
@@ -479,6 +740,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     socialLogin,
     checkAuth,
+    fetchUserInfo,
     requestPasswordReset,
     startSessionTimer,
     extendSession,
@@ -488,6 +750,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     getRemainingLockTime,
     getRemainingAttempts,
   };
+
+  // 페이지 로드 시 저장된 토큰 확인 및 인증 상태 복원
+  React.useEffect(() => {
+    const initializeAuth = async () => {
+      if (typeof window === 'undefined') return;
+      
+      const token = TokenManager.getAccessToken();
+      if (token) {
+        console.log('🔄 페이지 로드: 저장된 토큰 발견, 인증 상태 복원 시도');
+        try {
+          await checkAuth();
+        } catch (error) {
+          console.error('🔄 인증 상태 복원 실패:', error);
+          // 토큰이 유효하지 않으면 정리
+          TokenManager.clearTokens();
+          dispatch({ type: 'LOGOUT' });
+        }
+      } else {
+        console.log('🔄 페이지 로드: 저장된 토큰 없음');
+      }
+    };
+
+    initializeAuth();
+  }, [checkAuth]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -524,6 +810,7 @@ export const useAuthActions = () => {
     logout,
     socialLogin,
     checkAuth,
+    fetchUserInfo,
     requestPasswordReset,
     startSessionTimer,
     extendSession,
@@ -536,6 +823,7 @@ export const useAuthActions = () => {
     logout,
     socialLogin,
     checkAuth,
+    fetchUserInfo,
     requestPasswordReset,
     startSessionTimer,
     extendSession,
@@ -547,4 +835,7 @@ export const useAuthActions = () => {
 // 토큰 관리 유틸리티 함수들 export
 export const getAccessToken = () => TokenManager.getAccessToken();
 export const getRefreshToken = () => TokenManager.getRefreshToken();
+export const getUserCode = () => TokenManager.getUserCode();
+export const getTokenType = () => TokenManager.getTokenType();
+export const getAuthData = () => TokenManager.getAuthData();
 export const hasValidToken = () => TokenManager.hasValidToken();

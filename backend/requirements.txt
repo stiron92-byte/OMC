@@ -22,3 +22,6 @@ aiohttp==3.9.1
 asyncio-mqtt==0.16.1
 apscheduler==3.10.4
 python-dateutil==2.8.2 
+pyfcm 
+google-auth
+requests 
