@@ -18,6 +18,7 @@ from app.models.user_reviews import *
 from app.models.user_heart_wallet import *
 from app.models.payments import *
 from app.models.heart_transactions import *
+from app.models.user_devices import *
 
 # Call sessions (Users 모델 이후에 로드)
 from .call_sessions import CallSession, CallLog
@@ -49,6 +50,9 @@ from .master_tables import (
     WeightRanges,
     IdealPriorityTypes
 )
+
+# User Devices
+from .user_devices import UserDevices
 
 # Set up relationships after all models are loaded
 from sqlalchemy.orm import relationship

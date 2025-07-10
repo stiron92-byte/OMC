@@ -21,4 +21,6 @@ class Users(Base):
     ideal_preferences = relationship("UserIdealPreferences", back_populates="user")
     survey_answers = relationship("UserSurveyAnswer", back_populates="user")
     psychological_vector = relationship("UserPsychologicalVector", back_populates="user", uselist=False)
+    devices = relationship("UserDevices", back_populates="user")
+    notifications = relationship("UserNotifications", back_populates="user")
     # 다른 관계는 추후 추가 
