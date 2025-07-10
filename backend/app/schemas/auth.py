@@ -7,6 +7,7 @@ class LoginRequest(BaseModel):
     device_info: Optional[str] = None
 
 class LoginResponse(BaseModel):
+    user_code: str
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
