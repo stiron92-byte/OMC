@@ -148,3 +148,12 @@ def delete_user(db: Session, user_id: int) -> bool:
         db.commit()
         return True
     return False 
+
+def check_user_id_exists(db: Session, user_id: str) -> bool:
+    """아이디 중복 체크 - 이미 존재하는 아이디인지 확인"""
+    user = db.query(Users).filter(Users.user_id == user_id).first()
+    return user is not None
+
+def get_user_by_user_id(db: Session, user_id: str) -> Optional[Users]:
+    """문자열 user_id로 사용자 조회"""
+    return db.query(Users).filter(Users.user_id == user_id).first() 

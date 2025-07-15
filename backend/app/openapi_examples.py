@@ -52,6 +52,11 @@ signup_example = {
     }
 }
 
+# 아이디 중복체크 예시
+check_user_id_example = {
+    "user_id": "testuser123"
+}
+
 # 인증 관련 예시
 login_example = {
     "user_id": "testuser",

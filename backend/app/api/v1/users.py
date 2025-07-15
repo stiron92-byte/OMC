@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from app.schemas.user import UserSignUp, UserSignUpResponse, UserInfoResponse
-from app.crud.users import create_user_signup, get_user_by_code, get_user_with_profile_and_preferences
+from app.schemas.user import UserSignUp, UserSignUpResponse, UserInfoResponse, UserIdCheckRequest, UserIdCheckResponse
+from app.crud.users import create_user_signup, get_user_by_code, get_user_with_profile_and_preferences, check_user_id_exists
 from app.database import get_db
 from app.services.auth_service import get_current_user
 from app.services.user_stage_service import user_stage_service
@@ -21,6 +21,29 @@ def signup_user(signup_data: UserSignUp, db: Session = Depends(get_db)):
             print(f"User {user_result.user_code} completed basic signup stage")
     
     return user_result
+
+@router.post("/check-user-id", response_model=UserIdCheckResponse)
+def check_user_id_availability(request: UserIdCheckRequest, db: Session = Depends(get_db)):
+    """
+    아이디 중복체크 API
+    - 회원가입 시 사용할 아이디의 중복 여부를 확인합니다
+    - 사용 가능한 아이디면 is_available: true 반환
+    - 이미 사용 중인 아이디면 is_available: false 반환
+    """
+    is_exists = check_user_id_exists(db, request.user_id)
+    
+    if is_exists:
+        return UserIdCheckResponse(
+            user_id=request.user_id,
+            is_available=False,
+            message="이미 사용 중인 아이디입니다."
+        )
+    else:
+        return UserIdCheckResponse(
+            user_id=request.user_id,
+            is_available=True,
+            message="사용 가능한 아이디입니다."
+        )
 
 @router.get("/signup-stage/{user_code}")
 def get_user_signup_stage(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
