@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
 from app.models.flexible_survey import SurveyQuestion, SurveyOption, UserSurveyAnswer
-from app.schemas.flexible_survey import SurveyQuestionResponse, UserSurveyAnswerBase, UserSurveyAnswerResponse
+from app.schemas.flexible_survey import SurveyQuestionResponse, UserSurveyAnswerBase, UserSurveyAnswerResponse, SurveyAnswerRequest
 from app.crud.flexible_survey import get_all_survey_questions, create_user_survey_answers, update_user_survey_answers, get_user_survey_answers, get_user_survey_status
 from app.services.auth_service import get_current_user
 from app.services.user_stage_service import user_stage_service
@@ -32,40 +32,40 @@ def get_user_survey_status_api(user_code: str, db: Session = Depends(get_db), cu
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.post("/answers", response_model=List[UserSurveyAnswerResponse])
-def submit_user_answers(user_code: str, answers: List[UserSurveyAnswerBase], db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+def submit_user_answers(request: SurveyAnswerRequest, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """설문 답변 저장 (POST용 - 새로운 질문에 대해서만 insert, 일부 답변 가능)"""
     try:
-        result = create_user_survey_answers(db, user_code, answers)
+        result = create_user_survey_answers(db, request.user_code, request.answers)
         
         # 20문 완료 체크 및 단계 업데이트
         total_answers = db.query(UserSurveyAnswer).filter(
-            UserSurveyAnswer.user_code == user_code
+            UserSurveyAnswer.user_code == request.user_code
         ).count()
         
         if total_answers >= 20:
-            stage_result = user_stage_service.complete_survey(db, user_code)
+            stage_result = user_stage_service.complete_survey(db, request.user_code)
             if stage_result["success"]:
-                print(f"User {user_code} completed survey stage")
+                print(f"User {request.user_code} completed survey stage")
         
         return result
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.put("/answers", response_model=List[UserSurveyAnswerResponse])
-def update_user_answers(user_code: str, answers: List[UserSurveyAnswerBase], db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+def update_user_answers(request: SurveyAnswerRequest, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
     """설문 답변 수정 (PUT용 - 기존 답변만 update)"""
     try:
-        result = update_user_survey_answers(db, user_code, answers)
+        result = update_user_survey_answers(db, request.user_code, request.answers)
         
         # 20문 완료 체크 및 단계 업데이트 (수정 시에도 체크)
         total_answers = db.query(UserSurveyAnswer).filter(
-            UserSurveyAnswer.user_code == user_code
+            UserSurveyAnswer.user_code == request.user_code
         ).count()
         
         if total_answers >= 20:
-            stage_result = user_stage_service.complete_survey(db, user_code)
+            stage_result = user_stage_service.complete_survey(db, request.user_code)
             if stage_result["success"]:
-                print(f"User {user_code} completed survey stage via update")
+                print(f"User {request.user_code} completed survey stage via update")
         
         return result
     except Exception as e:
