@@ -213,12 +213,20 @@ def get_all_matching_rule_configs(db: Session) -> List[MatchingRuleConfig]:
 # ============================================================================
 
 def create_user_survey_answers(db: Session, user_code: str, answers: List[UserSurveyAnswerCreate]) -> List[UserSurveyAnswer]:
-    """사용자 설문 답변 저장"""
-    existing = db.query(UserSurveyAnswer).filter(UserSurveyAnswer.user_code == user_code).all()
-    if existing:
-        raise Exception("이미 답변이 존재합니다. PUT을 사용하세요.")
+    """사용자 설문 답변 저장 (POST용 - 새로운 질문에 대해서만 insert)"""
     objs = []
+    
     for answer in answers:
+        # 해당 질문에 이미 답변이 있는지 확인
+        existing_answer = db.query(UserSurveyAnswer).filter(
+            UserSurveyAnswer.user_code == user_code,
+            UserSurveyAnswer.question_id == answer.question_id
+        ).first()
+        
+        if existing_answer:
+            raise Exception(f"질문 {answer.question_id}번에 이미 답변이 존재합니다. PUT을 사용하세요.")
+        
+        # 새로운 답변 생성
         obj = UserSurveyAnswer(
             user_code=user_code,
             question_id=answer.question_id,
@@ -226,6 +234,7 @@ def create_user_survey_answers(db: Session, user_code: str, answers: List[UserSu
         )
         objs.append(obj)
         db.add(obj)
+    
     db.commit()
     for answer in objs:
         db.refresh(answer)
@@ -259,16 +268,41 @@ def get_all_survey_questions(db):
     ).filter(SurveyQuestion.is_active == True).all()
 
 def update_user_survey_answers(db, user_code, answers):
-    """20문 20답 답변 일괄 수정 (기존 답변 모두 삭제 후 새로 저장)"""
-    db.query(UserSurveyAnswer).filter(UserSurveyAnswer.user_code == user_code).delete()
-    db.commit()
-    objs = []
+    """20문 20답 답변 수정 (PUT용 - 기존 답변만 update)"""
+    updated_objs = []
+    
     for ans in answers:
-        obj = UserSurveyAnswer(user_code=user_code, question_id=ans.question_id, option_id=ans.option_id)
-        objs.append(obj)
-        db.add(obj)
+        # 기존 답변이 있는지 확인
+        existing_answer = db.query(UserSurveyAnswer).filter(
+            UserSurveyAnswer.user_code == user_code,
+            UserSurveyAnswer.question_id == ans.question_id
+        ).first()
+        
+        if not existing_answer:
+            raise Exception(f"질문 {ans.question_id}번에 대한 기존 답변이 없습니다. POST를 사용하세요.")
+        
+        # 기존 답변 업데이트
+        existing_answer.option_id = ans.option_id
+        updated_objs.append(existing_answer)
+    
     db.commit()
-    return objs
+    return updated_objs
+
+def get_user_survey_status(db: Session, user_code: str) -> dict:
+    """사용자 설문 답변 현황 조회"""
+    answers = db.query(UserSurveyAnswer).filter(
+        UserSurveyAnswer.user_code == user_code
+    ).all()
+    
+    answered_questions = [answer.question_id for answer in answers]
+    answered_questions.sort()
+    
+    return {
+        "user_code": user_code,
+        "total_answered": len(answered_questions),
+        "answered_questions": answered_questions,
+        "is_completed": len(answered_questions) >= 20
+    }
 
 # ============================================================================
 # User Personality Vectors CRUD
