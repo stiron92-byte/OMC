@@ -33,25 +33,44 @@ class EnhancedMatchingService:
         db: Session
     ) -> Dict[str, Any]:
         """1:1 매칭 프로세스 시작"""
+        logger.info(f"[START] Enhanced matching process called with requester_code: {requester_code}")
         try:
+            # user_id를 user_code로 변환
+            logger.info(f"[STEP 1] Importing Users model...")
+            from app.models.users import Users
+            logger.info(f"[STEP 2] Querying user with user_id: {requester_code}")
+            user = db.query(Users).filter(Users.user_id == requester_code).first()
+            logger.info(f"[STEP 3] Query result: {user}")
+            if not user:
+                logger.error(f"User not found: {requester_code}")
+                return {"success": False, "message": f"사용자를 찾을 수 없습니다: {requester_code}"}
+            
+            actual_user_code = user.user_code
+            logger.info(f"Converting user_id {requester_code} to user_code {actual_user_code}")
+            
             # 1단계: 5명 후보 선정
             matching_service = OneOnOneMatchingService(db)
             
             # 이전에 매칭 시도한 사용자들 제외
-            excluded_users = await self._get_excluded_users(requester_code)
+            excluded_users = await self._get_excluded_users(actual_user_code)
+            logger.info(f"Excluded users for {actual_user_code}: {excluded_users}")
             
             candidates = matching_service.find_matches(
-                user_code=requester_code,
+                user_code=actual_user_code,
                 limit=5,
                 min_score=0.3,
                 excluded_users=excluded_users
             )
+            logger.info(f"Found {len(candidates)} candidates for {actual_user_code}")
             
             if not candidates:
                 # 매칭 대상이 없음
-                await push_notification_service.send_no_match_notification(
-                    db, requester_code
-                )
+                try:
+                    await push_notification_service.send_no_match_notification(
+                        db, actual_user_code
+                    )
+                except Exception as push_error:
+                    logger.warning(f"푸시 알림 발송 실패 (무시됨): {str(push_error)}")
                 return {"success": False, "message": "매칭 가능한 대상이 없습니다."}
             
             # 2단계: 매칭 세션 생성 및 푸시 발송
@@ -60,13 +79,13 @@ class EnhancedMatchingService:
             
             session_result = await self._create_enhanced_matching_session(
                 matching_id=matching_id,
-                requester_code=requester_code,
+                requester_code=actual_user_code,
                 candidate_codes=candidate_codes,
                 db=db
             )
             
             # 후보들을 제외 목록에 추가
-            await self._add_to_excluded_users(requester_code, candidate_codes)
+            await self._add_to_excluded_users(actual_user_code, candidate_codes)
             
             return {
                 "success": True,

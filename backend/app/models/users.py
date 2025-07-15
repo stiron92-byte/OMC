@@ -1,7 +1,14 @@
-from sqlalchemy import Column, String, Date, TIMESTAMP, Enum, Boolean
+from sqlalchemy import Column, String, Date, TIMESTAMP, Enum, Boolean, Integer
 from sqlalchemy.orm import relationship
 from app.database import Base
 from sqlalchemy.sql import func
+from enum import Enum as PyEnum
+
+class SignupStage(PyEnum):
+    """회원가입 단계"""
+    BASIC_SIGNUP = 1        # 1단계: 일반 회원가입
+    SURVEY_COMPLETED = 2    # 2단계: 20문20답 응답완료
+    DOCUMENT_VERIFIED = 3   # 3단계: 필수요청 서류 검증
 
 class Users(Base):
     __tablename__ = "users"
@@ -15,6 +22,7 @@ class Users(Base):
     gender = Column(Enum('male', 'female'), nullable=False)
     birthdate = Column(Date, nullable=False)
     is_dormant = Column(Boolean, default=False)
+    signup_stage = Column(Integer, default=SignupStage.BASIC_SIGNUP.value, nullable=False)
     created_at = Column(TIMESTAMP, server_default=func.now())
 
     profile = relationship("UserProfiles", back_populates="user", uselist=False)
@@ -23,4 +31,5 @@ class Users(Base):
     psychological_vector = relationship("UserPsychologicalVector", back_populates="user", uselist=False)
     devices = relationship("UserDevices", back_populates="user")
     notifications = relationship("UserNotifications", back_populates="user")
+    documents = relationship("UserDocuments", back_populates="user")
     # 다른 관계는 추후 추가 

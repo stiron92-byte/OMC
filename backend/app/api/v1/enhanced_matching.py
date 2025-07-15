@@ -35,10 +35,12 @@ async def start_enhanced_matching(
     - FCM 푸시 발송
     """
     try:
+        logger.info(f"[API] About to call enhanced_matching_service.start_matching_process with user: {current_user}")
         result = await enhanced_matching_service.start_matching_process(
             requester_code=current_user,
             db=db
         )
+        logger.info(f"[API] Service returned result: {result}")
         
         if not result["success"]:
             raise HTTPException(
@@ -55,7 +57,13 @@ async def start_enhanced_matching(
         )
         
     except Exception as e:
-        logger.error(f"Enhanced matching start error: {str(e)}")
+        import traceback
+        error_details = {
+            "error_type": type(e).__name__,
+            "error_message": str(e),
+            "traceback": traceback.format_exc()
+        }
+        logger.error(f"Enhanced matching start error: {error_details}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"매칭 시작 중 오류가 발생했습니다: {str(e)}"
