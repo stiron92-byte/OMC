@@ -5,7 +5,7 @@ from app.database import Base
 class HeartTransaction(Base):
     __tablename__ = "heart_transactions"
 
-    id = Column(Integer, primary_key=True, index=True)
+    transaction_id = Column(Integer, primary_key=True, index=True)
     user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     amount = Column(Float, nullable=False)
     transaction_type = Column(String(50), nullable=False)

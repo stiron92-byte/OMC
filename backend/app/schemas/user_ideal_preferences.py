@@ -15,7 +15,7 @@ class UserIdealPreferencesSignUpCreate(BaseModel):
     preferences: list[UserIdealPreferenceItem] = Field(..., description="이상형 선호도 목록", min_items=1, max_items=5)
 
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "preferences": [
                     {
