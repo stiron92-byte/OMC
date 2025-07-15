@@ -96,6 +96,10 @@ app.include_router(matching_responses.router, prefix="/api/v1", tags=["Matching 
 from app.api.v1 import enhanced_matching
 app.include_router(enhanced_matching.router, prefix="/api/v1/enhanced-matching", tags=["Enhanced Matching"])
 
+# Document Verification API (서류 검증)
+from app.api.v1 import document_verification
+app.include_router(document_verification.router, prefix="/api/v1", tags=["Document Verification"])
+
 # 커스텀 Swagger UI 설정
 def custom_openapi():
     if app.openapi_schema:

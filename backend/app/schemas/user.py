@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Dict, Any
 from datetime import date, datetime
 from .user_profiles import UserProfileBase
 from .user_ideal_preferences import UserIdealPreferencesSignUpCreate
@@ -31,6 +31,20 @@ class UserSignUpResponse(BaseModel):
 from .user_profiles import UserProfileInDB
 from .user_ideal_preferences import UserIdealPreferencesInDB
 
+class UserStageStatus(BaseModel):
+    """회원가입 단계 상태"""
+    basic_signup: bool
+    survey_completed: bool
+    document_verified: bool
+
+class UserStageInfo(BaseModel):
+    """사용자 회원가입 단계 정보"""
+    current_stage: int
+    stage_name: str
+    stage_description: str
+    stage_status: UserStageStatus
+    is_completed: bool
+
 class UserInfoResponse(BaseModel):
     user_code: str
     user_id: str
@@ -43,6 +57,7 @@ class UserInfoResponse(BaseModel):
     created_at: datetime
     profile: UserProfileInDB | None = None
     ideal_preferences: list[UserIdealPreferencesInDB] | None = None
+    stage_info: UserStageInfo | None = None
 
     class Config:
         from_attributes = True 
