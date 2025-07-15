@@ -9,11 +9,12 @@ interface InputStepProps {
   errors: any;
   showPassword: boolean;
   showConfirmPassword: boolean;
+  isCheckingId?: boolean;
   onInputChange: (field: string, value: any) => void;
   onTogglePassword: () => void;
   onToggleConfirmPassword: () => void;
   onNextStep: () => void;
-  forceValidateField: (field: string) => boolean; // 수정
+  forceValidateField: (field: string) => Promise<boolean>; // async로 수정
   isStepComplete: boolean;
   isLastStep: boolean;
 }
@@ -24,11 +25,12 @@ export const InputStep = ({
   errors,
   showPassword,
   showConfirmPassword,
+  isCheckingId = false,
   onInputChange,
   onTogglePassword,
   onToggleConfirmPassword,
   onNextStep,
-  forceValidateField, // 수정
+  forceValidateField,
   isLastStep
 }: InputStepProps) => {
   // stepData가 없으면 로딩 상태 표시
@@ -192,7 +194,7 @@ export const InputStep = ({
     );
   };
 
-  const handleNextStep = () => {
+  const handleNextStep = async () => {
     // 현재 에러가 있으면 바로 리턴
     if (currentError) {
       return;
@@ -204,8 +206,8 @@ export const InputStep = ({
       return;
     }
     
-    // 다음 버튼 클릭 시 해당 필드 유효성 재검사
-    const isValid = forceValidateField(stepData.field);
+    // 다음 버튼 클릭 시 해당 필드 유효성 재검사 (async)
+    const isValid = await forceValidateField(stepData.field);
     
     if (!isValid) {
       // 유효성 검사 실패하면 진행하지 않음 (에러는 이미 상태에 저장됨)
@@ -239,14 +241,17 @@ export const InputStep = ({
         <div className="mt-8 animate-slide-up">
           <button
             onClick={handleNextStep}
-            disabled={!hasValue || hasError}
+            disabled={!hasValue || hasError || (stepData.field === 'user_id' && isCheckingId)}
             className={`w-full py-4 rounded-2xl font-semibold transition-all duration-200 ${
-              hasValue && !hasError
+              hasValue && !hasError && !(stepData.field === 'user_id' && isCheckingId)
                 ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white hover:shadow-lg transform hover:scale-[1.02] cursor-pointer'
                 : 'bg-white/20 backdrop-blur-sm border border-white/30 text-white/70 cursor-not-allowed'
             }`}
           >
-            {isLastStep ? '가입완료' : '다음'}
+            {stepData.field === 'user_id' && isCheckingId 
+              ? '중복 확인 중...' 
+              : isLastStep ? '가입완료' : '다음'
+            }
           </button>
         </div>
       )}

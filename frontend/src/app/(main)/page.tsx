@@ -8,13 +8,13 @@ import { FeaturedContent } from './components/FeaturedContent';
 import { QuickActions } from './components/QuickActions';
 import { CameraModal } from './components/CameraModal';
 import { BackgroundElements } from './components/BackgroundElements';
+import { DocumentSubmissionBanner } from './components/DocumentSubmissionBanner';
 import { useCameraModal } from './hooks/useCameraModal';
 import { useImageUpload } from './hooks/useImageUpload';
-import { useAuth, useIsAuthenticated, useUser } from '../login/store/AuthContext';
+import { useIsAuthenticated, useUser } from '../login/store/AuthContext';
 
 const LoveAppMain = () => {
-  // 🔍 인증 상태 가져오기
-  const { state: authState } = useAuth();
+  // �� 인증 상태 가져오기
   const isAuthenticated = useIsAuthenticated();
   const user = useUser();
 
@@ -42,6 +42,8 @@ const LoveAppMain = () => {
 
       {/* Main Content */}
       <div className="flex-1 px-6 pb-32 relative z-10">
+        <DocumentSubmissionBanner />
+
         {/* Main Hero Section */}
         <MainHero 
           isAuthenticated={isAuthenticated}

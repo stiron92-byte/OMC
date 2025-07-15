@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { signup } from '../api/signup';
+import { useAuth } from '../../login/store/AuthContext';
 import { useEducationOptions } from './useEducationOptions';
 import { useIncomeOptions } from './useIncomeOptions';
 import { useLocationOptions } from './useLocationOptions';
@@ -84,11 +85,13 @@ export const useSignupFlow = (steps: any[], formData: FormData) => {
   const { drinkingData } = useDrinkingOptions();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { jobOptions, jobCodes } = useJobOptions();
+  const { login } = useAuth();
 
   const [currentStep, setCurrentStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   // 스타일과 이벤트 설정
@@ -141,83 +144,163 @@ export const useSignupFlow = (steps: any[], formData: FormData) => {
       case 'select':
         return value !== undefined && value !== null && value !== '';
       case 'location':
+        // 이상형 모드인지 확인
+        if (currentStepData.isIdealMode) {
+          return formData.ideal_location_detail !== undefined && formData.ideal_location_detail !== null && formData.ideal_location_detail !== '';
+        }
         return formData.locationDetail !== undefined && formData.locationDetail !== null && formData.locationDetail !== '';
       case 'job':
-        return formData.jobDetail !== undefined && formData.jobDetail !== null && formData.jobDetail !== '';
+        // 이상형 모드인지 확인
+        if (currentStepData.isIdealMode) {
+          // 이상형 직업: ideal_job_value와 ideal_job_detail 확인
+          return formData.ideal_job_value !== undefined && formData.ideal_job_value !== null && formData.ideal_job_value !== '' &&
+                 formData.ideal_job_detail !== undefined && formData.ideal_job_detail !== null && formData.ideal_job_detail !== '';
+        }
+        // 일반 직업: job과 jobDetail 확인
+        // (하위 직업이 없는 경우 JobStep에서 메인 직업명을 jobDetail에 자동 저장)
+        return formData.job !== undefined && formData.job !== null && formData.job !== '' &&
+               formData.jobDetail !== undefined && formData.jobDetail !== null && formData.jobDetail !== '';
       default:
         return value !== undefined && value !== null && value !== '';
     }
   };
 
   const nextStep = async () => {
-    if (currentStep < steps.length - 1) {
-      setCurrentStep(currentStep + 1);
-    } else {
-      // 회원가입 완료 시 API 구조에 맞게 데이터 변환
-      const signupData = {
-        users: {
-          user_id: formData.user_id,
-          password: formData.password,
-          name: formData.name,
-          phone_number: formData.phone_number,
-          gender: formData.gender,
-          birthdate: convertBirthDateToISO(formData.birthdate)
-        },
-        user_profiles: {
-          height: formData.height || '', // 선택된 키 범위 코드
-          weight: formData.weight || '', // 선택된 몸무게 범위 코드
-          financial_status: "안정적", // 기본값 설정
-          religion: formData.religion,
-          drinking: formData.drinking,
-          smoking: formData.smoking,
-          marital_status: formData.maritalStatus,
-          id_photo_url: "", // 추후 업로드 기능에서 설정
-          profile_photo_url: "", // 추후 업로드 기능에서 설정
-          photo_match_result: "미확인", // 기본값
-          children: formData.has_children,
-          education: formData.education,
-          income: formData.income,
-          location: locationCodes[formData.location] || formData.location, // 지역 이름을 코드로 변환
-          job: formData.job,
-          hobby: formData.hobby
-        },
-        user_ideal_preferences: convertIdealPreferencesToServerFormat(formData)
-      };
+    try {
+      setError(null); // 에러 초기화
+      setIsSubmitting(true);
       
-      // 디버깅: 변환된 데이터 확인
-      console.log('🔍 API 구조로 변환된 회원가입 데이터:');
-      console.log('🔍 users:', signupData.users);
-      console.log('🔍 user_profiles:', signupData.user_profiles);
-      console.log('🔍 user_ideal_preferences:', signupData.user_ideal_preferences);
-      console.log('🔍 전체 signupData:', signupData);
+      const currentStepData = steps[currentStep];
       
-      try {
-        setIsSubmitting(true);
+      // 약관 동의 단계에서는 즉시 회원가입 완료 후 문제 풀이 화면으로 이동
+      if (currentStepData?.type === 'terms') {
+        console.log('📋 약관 동의 완료 - 회원가입 처리 시작');
         
-        // 실제 API 호출
-        const result = await signup(signupData);
-        
-        console.log('✅ 회원가입 성공!', result);
-        
-        // 성공 시 매칭테스트로 이동
-        router.push('/signup/matchingtest');
-        
-      } catch (error) {
-        console.error('❌ 회원가입 실패:', error);
-        
-        // 에러 처리 - 사용자에게 알림 표시
-        const errorMessage = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
-        alert(`회원가입 중 오류가 발생했습니다.\n${errorMessage}`);
-        
-      } finally {
-        setIsSubmitting(false);
+        try {
+          // 회원가입 정보 준비
+          const signupData = {
+            users: {
+              user_id: formData.user_id,
+              password: formData.password,
+              name: formData.name,
+              phone_number: formData.phone_number,
+              gender: formData.gender,
+              birthdate: convertBirthDateToISO(formData.birthdate)
+            },
+            user_profiles: {
+              height: formData.height || '', 
+              weight: formData.weight || '', 
+              financial_status: "안정적", 
+              religion: formData.religion,
+              drinking: formData.drinking,
+              smoking: formData.smoking,
+              marital_status: formData.maritalStatus,
+              id_photo_url: "", 
+              profile_photo_url: "", 
+              photo_match_result: "미확인", 
+              children: formData.has_children,
+              education: formData.education,
+              income: formData.income,
+              location: locationCodes[formData.location] || formData.location, 
+              job: formData.job,
+              hobby: formData.hobby
+            },
+            user_ideal_preferences: convertIdealPreferencesToServerFormat(formData)
+          };
+          
+          console.log('📤 회원가입 API 호출:', signupData);
+          
+          // 실제 회원가입 API 호출
+          const result = await signup(signupData);
+          
+          console.log('✅ 회원가입 성공!', result);
+          
+          // 회원가입 완료 후 즉시 자동 로그인 처리
+          try {
+            console.log('🔐 자동 로그인 시도:', { id: formData.user_id, password: '***' });
+            const loginResult = await login({
+              id: formData.user_id,
+              password: formData.password
+            });
+            
+            if (loginResult.success) {
+              console.log('✅ 자동 로그인 성공!', loginResult);
+              
+              // 로그인 후 토큰 상태 확인
+              if (typeof window !== 'undefined') {
+                const tokenManager = window.__tokenManager;
+                if (tokenManager) {
+                  const accessToken = tokenManager.getAccessToken();
+                  const userCode = tokenManager.getUserCode();
+                  const refreshToken = tokenManager.getRefreshToken();
+                  
+                  console.log('🔍 로그인 후 토큰 상태:', {
+                    hasAccessToken: !!accessToken,
+                    hasRefreshToken: !!refreshToken,
+                    hasUserCode: !!userCode,
+                    tokenPreview: accessToken ? `${accessToken.substring(0, 10)}...` : 'None'
+                  });
+                  
+                  if (!accessToken) {
+                    throw new Error('로그인은 성공했지만 토큰을 받지 못했습니다.');
+                  }
+                } else {
+                  console.log('⚠️ TokenManager를 찾을 수 없습니다.');
+                  throw new Error('토큰 관리자를 찾을 수 없습니다.');
+                }
+              }
+            } else {
+              console.log('⚠️ 자동 로그인 실패:', loginResult.error);
+              throw new Error(`로그인 실패: ${loginResult.error || '알 수 없는 오류'}`);
+            }
+          } catch (loginError) {
+            console.error('❌ 자동 로그인 오류:', loginError);
+            // 자동 로그인 실패 시 에러 표시하고 진행 중단
+            throw new Error(loginError instanceof Error ? loginError.message : '자동 로그인에 실패했습니다. 수동으로 로그인해주세요.');
+          }
+          
+          // 매칭 테스트 화면으로 이동
+          try {
+            console.log('🔄 매칭 테스트 화면으로 이동');
+            await router.push('/signup/matchingtest');
+            console.log('✅ 페이지 이동 완료');
+          } catch (routerError) {
+            console.error('❌ 페이지 이동 오류:', routerError);
+            throw new Error('페이지 이동 중 오류가 발생했습니다.');
+          }
+          
+        } catch (signupError) {
+          console.error('❌ 회원가입 처리 오류:', signupError);
+          const errorMessage = signupError instanceof Error ? signupError.message : '회원가입 처리 중 오류가 발생했습니다.';
+          setError(errorMessage);
+          return;
+        }
+      } else {
+        // 일반 단계들은 기존 로직 유지
+        if (currentStep < steps.length - 1) {
+          setCurrentStep(currentStep + 1);
+        } else {
+          // 마지막 단계에서는 회원가입 완료 처리 (이 부분은 더 이상 사용되지 않음)
+          console.log('⚠️ 예상되지 않은 회원가입 완료 시도');
+        }
       }
+    } catch (error) {
+      console.error('❌ nextStep 함수 실행 중 전체 오류:', error);
+      setError(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const prevStep = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
+    try {
+      setError(null); // 에러 초기화
+      if (currentStep > 0) {
+        setCurrentStep(currentStep - 1);
+      }
+    } catch (error) {
+      console.error('❌ prevStep 함수 실행 중 오류:', error);
+      setError('이전 단계로 이동 중 오류가 발생했습니다.');
     }
   };
 
@@ -474,6 +557,7 @@ export const useSignupFlow = (steps: any[], formData: FormData) => {
     showPassword,
     showConfirmPassword,
     isSubmitting,
+    error,
     setShowPassword,
     setShowConfirmPassword,
     nextStep,

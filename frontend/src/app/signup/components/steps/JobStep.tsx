@@ -48,7 +48,14 @@ export const JobStep = ({
     onInputChange(jobDetailField, ''); // 하위 직업 초기화
     
     // 하위 직업 데이터 로딩
-    await fetchSubJobs(jobCode, job);
+    const subJobs = await fetchSubJobs(jobCode, job);
+    
+    // 하위 직업이 없으면 메인 직업만으로 완료하고 다음 단계로 진행
+    if (!subJobs || subJobs.length === 0) {
+      console.log(`📝 ${job} 직업은 하위 직업이 없어서 메인 직업만으로 완료 처리`);
+      onInputChange(jobDetailField, job); // 메인 직업명을 jobDetail에도 저장
+      setTimeout(() => onNextStep(), 300);
+    }
   };
 
   // 로딩 중일 때 표시할 컴포넌트
@@ -99,30 +106,50 @@ export const JobStep = ({
             </button>
           </div>
           
-          {/* 하위 직업 로딩 중 */}
-          {jobOptions[getJobDisplayName(currentJob)]?.length === 0 && (
-            <div className="text-center py-4">
-              <div className="text-gray-300">하위 직업을 불러오는 중...</div>
+          {/* 하위 직업이 선택 완료된 경우 */}
+          {currentJobDetail && (
+            <div className="text-center py-6">
+              <div className="bg-green-500/20 border border-green-500/30 rounded-2xl p-4">
+                <div className="text-green-400 text-lg font-medium">✅ 직업 선택 완료</div>
+                <div className="text-white mt-2">
+                  {getJobDisplayName(currentJob)} - {currentJobDetail}
+                </div>
+              </div>
             </div>
           )}
           
-          {/* 하위 직업 목록 */}
-          {jobOptions[getJobDisplayName(currentJob)]?.map((jobDetail) => (
-            <button
-              key={jobDetail}
-              onClick={() => {
-                onInputChange(jobDetailField, jobDetail);
-                setTimeout(() => onNextStep(), 300);
-              }}
-              className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
-                currentJobDetail === jobDetail
-                  ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
-                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-              }`}
-            >
-              {jobDetail}
-            </button>
-          ))}
+          {/* 하위 직업이 없어서 메인 직업만 선택된 경우 또는 하위 직업 목록이 있는 경우 */}
+          {!currentJobDetail && (
+            <>
+              {/* 하위 직업 로딩 중 */}
+              {jobOptions[getJobDisplayName(currentJob)] === undefined && (
+                <div className="text-center py-4">
+                  <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-white mb-2"></div>
+                  <div className="text-gray-300">하위 직업을 불러오는 중...</div>
+                </div>
+              )}
+              
+              {/* 하위 직업 목록 */}
+              {jobOptions[getJobDisplayName(currentJob)]?.length > 0 && 
+                jobOptions[getJobDisplayName(currentJob)]?.map((jobDetail) => (
+                  <button
+                    key={jobDetail}
+                    onClick={() => {
+                      onInputChange(jobDetailField, jobDetail);
+                      setTimeout(() => onNextStep(), 300);
+                    }}
+                    className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
+                      currentJobDetail === jobDetail
+                        ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
+                        : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+                    }`}
+                  >
+                    {jobDetail}
+                  </button>
+                ))
+              }
+            </>
+          )}
         </div>
       )}
     </div>

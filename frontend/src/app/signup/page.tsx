@@ -9,13 +9,14 @@ import { useFormData } from './hooks/useFormData';
 import { useSteps } from './hooks/useSteps';
 
 const SignupFlow = () => {
-  const { formData, handleInputChange, handleKeywordToggle, forceValidateField, errors } = useFormData();
+  const { formData, handleInputChange, handleKeywordToggle, forceValidateField, errors, isCheckingId } = useFormData();
   const steps = useSteps(formData);
   const {
     currentStep,
     showPassword,
     showConfirmPassword,
     isSubmitting,
+    error,
     setShowPassword,
     setShowConfirmPassword,
     nextStep,
@@ -34,7 +35,7 @@ const SignupFlow = () => {
         onPrevStep={prevStep}
         onNextStep={nextStep}
         canGoPrev={currentStep > 0}
-        canGoNext={isStepComplete(currentStepData)}
+        canGoNext={isStepComplete()}
         totalSteps={steps.length}
       />
 
@@ -48,13 +49,15 @@ const SignupFlow = () => {
           forceValidateField={forceValidateField}
           showPassword={showPassword}
           showConfirmPassword={showConfirmPassword}
+          isCheckingId={isCheckingId}
           isSubmitting={isSubmitting}
+          error={error}
           onInputChange={handleInputChange}
           onKeywordToggle={handleKeywordToggle}
           onNextStep={nextStep}
           onTogglePassword={() => setShowPassword(!showPassword)}
           onToggleConfirmPassword={() => setShowConfirmPassword(!showConfirmPassword)}
-          isStepComplete={isStepComplete(currentStepData)}
+          isStepComplete={isStepComplete()}
         />
       </main>
     </div>

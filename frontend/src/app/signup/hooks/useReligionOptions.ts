@@ -37,18 +37,14 @@ export const useReligionOptions = () => {
         console.log('religionData', religionData);
         
         if (Array.isArray(religionData)) {
-          // 활성화된 종교만 필터링하고 정렬
+          // 활성화된 종교만 필터링하고 sort_order로 정렬
           const activeReligion = religionData
             .filter((religion: ApiReligionItem) => religion.is_active)
+            .sort((a: ApiReligionItem, b: ApiReligionItem) => (a.sort_order || 0) - (b.sort_order || 0))
             .map((religion: ApiReligionItem) => ({
               display: religion.display_name,
               value: religion.religion_code
-            }))
-            .sort((a, b) => {
-              // 기본 정렬 순서 적용
-              const order = ['NONE', 'CHRISTIAN', 'CATHOLIC', 'BUDDHIST', 'OTHER'];
-              return order.indexOf(a.value) - order.indexOf(b.value);
-            });
+            }));
           
           console.log('✅ 활성화된 종교 데이터:', activeReligion);
           

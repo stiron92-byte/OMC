@@ -193,6 +193,7 @@ interface User {
   name: string;
   nickname: string;
   userCode?: string; // user_code 추가
+  [key: string]: unknown; // userInfo의 모든 속성을 포함할 수 있도록 추가
 }
 
 // API 응답 타입 정의 (새로운 형식 지원)
@@ -446,6 +447,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const userInfo = await fetchUserInfo(userCode);
           user = {
+            ...userInfo, // userInfo의 모든 속성을 포함
             id: userInfo.user_id || userInfo.id || credentials.id,
             name: userInfo.name || userInfo.user_name || '사용자',
             nickname: userInfo.nickname || userInfo.display_name || credentials.id,
@@ -482,27 +484,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (fcmToken && userCode) {
           TokenManager.setFCMToken(fcmToken);
           
-          // 백엔드에 FCM 토큰 전송 (백엔드 API 구조에 맞게 수정)
+          // 백엔드에 FCM 토큰 등록 (최신 방식)
           const { httpAuth } = await import('@/lib/httpClient');
           const deviceData = {
-            device_id: `web_${Date.now()}`, // 웹용 디바이스 ID 생성
+            device_id: `web_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             fcm_token: fcmToken,
             os_type: 'web',
             app_version: '1.0.0',
           };
           
+          console.log('📤 FCM 디바이스 등록 요청 (회원가입 아님):', deviceData);
+          
           const response = await httpAuth.post('/api/v1/user-devices/register', deviceData);
           
-          // 디바이스 ID 저장 (나중에 삭제할 때 사용)
-          if (response.data.device_id) {
+          if (response.data && response.data.device_id) {
             TokenManager.setFCMDeviceId(response.data.device_id);
+            console.log('✅ FCM 디바이스 등록 성공 (회원가입 아님):', response.data.device_id);
+          } else {
+            console.warn('⚠️ FCM 디바이스 등록 실패: 디바이스 ID를 받지 못했습니다.');
           }
-          
-          console.log('✅ FCM 토큰 등록 성공');
         }
       } catch (fcmError) {
-        console.warn('⚠️ FCM 토큰 등록 실패:', fcmError);
-        // FCM 실패는 로그인 성공에 영향주지 않음
+        console.warn('⚠️ FCM 토큰 등록 중 오류:', fcmError);
       }
 
       return {
@@ -629,6 +632,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const userInfo = await fetchUserInfo(userCode);
           user = {
+            ...userInfo, // userInfo의 모든 속성을 포함
             id: userInfo.user_id || userInfo.id || 'unknown',
             name: userInfo.name || userInfo.user_name || '사용자',
             nickname: userInfo.nickname || userInfo.display_name || 'unknown',

@@ -109,9 +109,23 @@ $httpAuth.interceptors.response.use(
             window.__tokenManager.clearTokens();
           }
           
-          // 로그인 페이지로 리다이렉트
+          // 로그인 페이지로 리다이렉트 (회원가입 관련 페이지 제외)
           if (typeof window !== 'undefined') {
-            window.location.href = '/login';
+            const currentPath = window.location.pathname;
+            console.log('[토큰 갱신 실패] 현재 페이지:', currentPath);
+            
+            // 로그인 페이지, 회원가입 관련 페이지에서는 리다이렉트하지 않음
+            const excludePaths = ['/login', '/signup'];
+            const shouldExclude = excludePaths.some(path => 
+              currentPath === path || currentPath.startsWith(path + '/')
+            );
+            
+            if (!shouldExclude) {
+              console.log('[토큰 갱신 실패] 로그인 페이지로 리다이렉트');
+              window.location.href = '/login';
+            } else {
+              console.log('[토큰 갱신 실패] 현재 페이지에서는 리다이렉트하지 않음');
+            }
           }
           
           return Promise.reject(refreshError);
@@ -303,11 +317,22 @@ function doErrorHandler(err) {
       break;
     case 401:
       console.log('[doErrorHandler] 인증정보가 유효하지 않습니다.');
-      // 현재 페이지가 로그인 페이지가 아닌 경우에만 리다이렉트
+      // 현재 페이지가 로그인 페이지나 회원가입 페이지가 아닌 경우에만 리다이렉트
       if (typeof window !== 'undefined') {
         const currentPath = window.location.pathname;
-        if (currentPath !== '/login') {
+        console.log('[doErrorHandler] 현재 페이지:', currentPath);
+        
+        // 로그인 페이지, 회원가입 관련 페이지에서는 리다이렉트하지 않음
+        const excludePaths = ['/login', '/signup'];
+        const shouldExclude = excludePaths.some(path => 
+          currentPath === path || currentPath.startsWith(path + '/')
+        );
+        
+        if (!shouldExclude) {
+          console.log('[doErrorHandler] 로그인 페이지로 리다이렉트');
           window.location.href = '/login';
+        } else {
+          console.log('[doErrorHandler] 현재 페이지에서는 리다이렉트하지 않음');
         }
       }
       break;

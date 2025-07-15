@@ -39,19 +39,35 @@ const progressSteps = [
   },
   {
     id: 2,
+    title: '매칭 테스트 완료',
+    status: 'completed',
+    icon: CheckCircle,
+    bgColor: 'bg-green-500'
+  },
+  {
+    id: 3,
     title: '마이페이지에서 서류 제출',
     status: 'current',
     bgColor: 'bg-orange-500'
   },
   {
-    id: 3,
+    id: 4,
     title: '검토 후 최종 가입 완료',
     status: 'pending',
     bgColor: 'bg-gray-500'
   }
 ];
 
-export const TestResultScreen = ({ onRestart }) => {
+export const TestResultScreen = ({ 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  onRestart,
+  isSubmitting = false,
+  submitError = null
+}: { 
+  onRestart: () => void;
+  isSubmitting?: boolean;
+  submitError?: string | null;
+}) => {
   const router = useRouter();
 
   return (
@@ -65,17 +81,35 @@ export const TestResultScreen = ({ onRestart }) => {
             <CheckCircle className="w-10 h-10 text-white" />
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">
-            감사합니다!
+            회원가입 및 매칭 테스트 완료!
           </h2>
           <p className="text-gray-300 text-lg leading-relaxed mb-4">
-            여기까지 가입을 진행해주시느라<br />
-            정말 수고하셨습니다
+            회원가입과 매칭 테스트까지<br />
+            모두 완료해주시느라 정말 수고하셨습니다
           </p>
           <p className="text-pink-300 text-base leading-relaxed font-medium">
             고생해주신만큼 최선의 상대를<br />
             매칭시켜드리기 위해 노력하겠습니다<br />
             감사합니다
           </p>
+          
+          {/* 답변 제출 상태 표시 */}
+          {isSubmitting && (
+            <div className="mt-4 p-3 bg-blue-500/20 border border-blue-500/30 rounded-lg">
+              <p className="text-blue-200 text-sm">
+                💫 답변 제출 중입니다...
+              </p>
+            </div>
+          )}
+          
+          {/* 답변 제출 오류가 있었을 때 알림 */}
+          {submitError && (
+            <div className="mt-4 p-3 bg-yellow-500/20 border border-yellow-500/30 rounded-lg">
+              <p className="text-yellow-200 text-sm">
+                💡 참고: 답변 제출 중 일부 오류가 발생했지만, 회원가입은 성공적으로 완료되었습니다.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Guide Cards */}

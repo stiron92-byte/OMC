@@ -43,7 +43,18 @@ const NotificationCard: React.FC<NotificationProps> = ({ message, onClose, onRea
 
   const getIcon = () => {
     const type = message.data?.type || 'info';
-    switch (type) {
+    const iconType = message.data?.icon || type;
+    
+    switch (iconType) {
+      case 'matching_success':
+        return <CheckCircle className="w-5 h-5 text-green-500" />;
+      case 'matching_response':
+        const isAccepted = message.data?.is_accepted === 'true';
+        return isAccepted 
+          ? <CheckCircle className="w-5 h-5 text-green-500" />
+          : <AlertCircle className="w-5 h-5 text-orange-500" />;
+      case 'matching_timeout':
+        return <AlertCircle className="w-5 h-5 text-yellow-500" />;
       case 'success':
         return <CheckCircle className="w-5 h-5 text-green-500" />;
       case 'warning':
@@ -57,7 +68,16 @@ const NotificationCard: React.FC<NotificationProps> = ({ message, onClose, onRea
 
   const getBorderColor = () => {
     const type = message.data?.type || 'info';
-    switch (type) {
+    const iconType = message.data?.icon || type;
+    
+    switch (iconType) {
+      case 'matching_success':
+        return 'border-green-500';
+      case 'matching_response':
+        const isAccepted = message.data?.is_accepted === 'true';
+        return isAccepted ? 'border-green-500' : 'border-orange-500';
+      case 'matching_timeout':
+        return 'border-yellow-500';
       case 'success':
         return 'border-green-500';
       case 'warning':
@@ -118,7 +138,7 @@ const NotificationCard: React.FC<NotificationProps> = ({ message, onClose, onRea
 };
 
 const FCMNotificationContainer: React.FC = () => {
-  const { messages, removeMessage, markAsRead, unreadCount } = useFCM();
+  const { messages, deleteMessage, markAsRead, unreadCount } = useFCM();
 
   return (
     <div className="fixed top-4 right-4 z-50 max-h-screen overflow-y-auto">
@@ -126,7 +146,7 @@ const FCMNotificationContainer: React.FC = () => {
         <NotificationCard
           key={message.id}
           message={message}
-          onClose={removeMessage}
+          onClose={deleteMessage}
           onRead={markAsRead}
         />
       ))}

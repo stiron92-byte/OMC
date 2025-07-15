@@ -92,6 +92,8 @@ export const useSteps = (formData: FormData) => {
         ? 'height' 
         : priorityCode === 'weight_ranges' 
         ? 'weight' 
+        : priorityCode === 'job_categories'
+        ? 'job'
         : 'select',
       icon: iconMap[priorityCode] || '💕',
       field: `ideal_${keywordId}_value`,

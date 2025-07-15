@@ -37,18 +37,14 @@ export const useChildrenStatusOptions = () => {
         console.log('childrenStatusData', childrenStatusData);
         
         if (Array.isArray(childrenStatusData)) {
-          // 활성화된 자녀여부만 필터링하고 정렬
+          // 활성화된 자녀여부만 필터링하고 sort_order로 정렬
           const activeChildrenStatus = childrenStatusData
             .filter((childrenStatus: ApiChildrenStatusItem) => childrenStatus.is_active)
+            .sort((a: ApiChildrenStatusItem, b: ApiChildrenStatusItem) => (a.sort_order || 0) - (b.sort_order || 0))
             .map((childrenStatus: ApiChildrenStatusItem) => ({
               display: childrenStatus.display_name,
               value: childrenStatus.children_code
-            }))
-            .sort((a, b) => {
-              // 기본 정렬 순서 적용
-              const order = ['NONE', 'ONE', 'TWO', 'THREE', 'FOUR_OR_MORE'];
-              return order.indexOf(a.value) - order.indexOf(b.value);
-            });
+            }));
           
           console.log('✅ 활성화된 자녀여부 데이터:', activeChildrenStatus);
           
