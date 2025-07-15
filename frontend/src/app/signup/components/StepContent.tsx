@@ -52,11 +52,13 @@ interface StepContentProps {
   formData: Record<string, unknown> & {
     idealKeywords?: string[];
   };
-  errors: Record<string, string>;
+  errors: Record<string, string | null>;
   forceValidateField: (field: string) => boolean;
   showPassword: boolean;
   showConfirmPassword: boolean;
+  isCheckingId?: boolean;
   isSubmitting?: boolean;
+  error?: string | null;
   onInputChange: (field: string, value: unknown) => void;
   onKeywordToggle: (keywordId: string) => void;
   onNextStep: () => void;
@@ -72,9 +74,11 @@ export const StepContent = ({
   formData,
   showPassword,
   showConfirmPassword,
+  isCheckingId = false,
   errors,
   forceValidateField,
   isSubmitting = false,
+  error = null,
   onInputChange,
   onKeywordToggle,
   onNextStep,
@@ -106,6 +110,13 @@ export const StepContent = ({
           />
         </div>
       </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="mb-4 p-4 bg-red-500/20 border border-red-500/30 rounded-lg">
+          <p className="text-red-200 text-sm text-center">{error}</p>
+        </div>
+      )}
 
       {/* Question */}
       <div className="flex-1 flex flex-col justify-center">
@@ -301,6 +312,7 @@ export const StepContent = ({
               forceValidateField={forceValidateField}
               showPassword={showPassword}
               showConfirmPassword={showConfirmPassword}
+              isCheckingId={isCheckingId}
               onInputChange={onInputChange}
               onTogglePassword={onTogglePassword}
               onToggleConfirmPassword={onToggleConfirmPassword}

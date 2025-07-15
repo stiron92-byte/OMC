@@ -23,7 +23,7 @@ export const MainHero = ({ selectedImage }: MainHeroProps) => {
       </div>
       
       {/* Main CTA */}
-      <div className="bg-white/10 backdrop-blur-md rounded-full px-8 py-4 mb-12 border border-white/20">
+      {/* <div className="bg-white/10 backdrop-blur-md rounded-full px-8 py-4 mb-12 border border-white/20">
         <div className="flex items-center justify-between">
           <div className="text-left">
             <h2 className="text-lg font-medium mb-1">
@@ -35,7 +35,7 @@ export const MainHero = ({ selectedImage }: MainHeroProps) => {
             <Play className="w-6 h-6 text-white ml-1" />
           </button>
         </div>
-      </div>
+      </div> */}
 
       {/* Main Character */}
       <div className="relative mb-8">

@@ -1,7 +1,9 @@
 // src/app/mypage/hooks/useUserProfile.ts
 'use client'
 
+
 export const useUserProfile = () => {
+
   // 실제로는 API에서 가져오거나 전역 상태에서 가져올 데이터
   const userInfo = {
     name: '지민',
