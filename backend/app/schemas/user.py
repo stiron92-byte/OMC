@@ -55,9 +55,20 @@ class UserInfoResponse(BaseModel):
     role: str
     is_dormant: bool
     created_at: datetime
-    profile: UserProfileInDB | None = None
-    ideal_preferences: list[UserIdealPreferencesInDB] | None = None
-    stage_info: UserStageInfo | None = None
+    profile: Optional[UserProfileInDB] = None
+    ideal_preferences: Optional[list] = None
+    stage_info: Optional[UserStageInfo] = None
 
     class Config:
-        from_attributes = True 
+        from_attributes = True
+
+# 아이디 중복체크용 스키마
+class UserIdCheckRequest(BaseModel):
+    """아이디 중복체크 요청 스키마"""
+    user_id: str
+
+class UserIdCheckResponse(BaseModel):
+    """아이디 중복체크 응답 스키마"""
+    user_id: str
+    is_available: bool  # True: 사용 가능, False: 이미 사용 중
+    message: str 

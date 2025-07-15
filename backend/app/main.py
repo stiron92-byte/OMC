@@ -21,7 +21,7 @@ from .routers import (
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
     master_tables, mypage
 )
-from app.openapi_examples import signup_example, login_example, refresh_example, verify_access_example
+from app.openapi_examples import signup_example, login_example, refresh_example, verify_access_example, check_user_id_example
 
 # 데이터베이스 테이블 생성
 Base.metadata.create_all(bind=engine)
@@ -179,6 +179,13 @@ def custom_openapi():
     try:
         signup_path = openapi_schema["paths"]["/api/v1/users/signup"]["post"]
         signup_path["requestBody"]["content"]["application/json"]["example"] = signup_example
+    except Exception as e:
+        pass  # 경로가 없으면 무시
+
+    # 아이디 중복체크 예시 강제 삽입
+    try:
+        check_user_id_path = openapi_schema["paths"]["/api/v1/users/check-user-id"]["post"]
+        check_user_id_path["requestBody"]["content"]["application/json"]["example"] = check_user_id_example
     except Exception as e:
         pass  # 경로가 없으면 무시
 
