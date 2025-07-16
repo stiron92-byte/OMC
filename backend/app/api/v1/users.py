@@ -6,6 +6,7 @@ from app.crud.users import create_user_signup, get_user_by_code, get_user_with_p
 from app.database import get_db
 from app.services.auth_service import get_current_user
 from app.services.user_stage_service import user_stage_service
+from app.schemas.user_ideal_preferences import UserIdealPreferencesInDB
 
 router = APIRouter(tags=["users"])
 
@@ -23,52 +24,14 @@ def signup_user(signup_data: UserSignUp, db: Session = Depends(get_db)):
     return user_result
 
 @router.post("/check-user-id", response_model=UserIdCheckResponse)
-def check_user_id_availability(request: UserIdCheckRequest, db: Session = Depends(get_db)):
-    """
-    아이디 중복체크 API
-    - 회원가입 시 사용할 아이디의 중복 여부를 확인합니다
-    - 사용 가능한 아이디면 is_available: true 반환
-    - 이미 사용 중인 아이디면 is_available: false 반환
-    """
-    is_exists = check_user_id_exists(db, request.user_id)
-    
-    if is_exists:
-        return UserIdCheckResponse(
-            user_id=request.user_id,
-            is_available=False,
-            message="이미 사용 중인 아이디입니다."
-        )
-    else:
-        return UserIdCheckResponse(
-            user_id=request.user_id,
-            is_available=True,
-            message="사용 가능한 아이디입니다."
-        )
-
-@router.get("/signup-stage/{user_code}")
-def get_user_signup_stage(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
-    """
-    사용자 회원가입 단계 조회 API
-    - 현재 회원가입 진행 단계를 조회합니다
-    - 각 단계별 완료 상태를 확인할 수 있습니다
-    """
-    stage_info = user_stage_service.get_user_stage(db, user_code)
-    if not stage_info["success"]:
-        raise HTTPException(status_code=404, detail=stage_info["message"])
-    
-    return stage_info
-
-@router.get("/signup-stage/{user_code}/next")
-def get_next_signup_stage(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
-    """
-    다음 회원가입 단계 정보 조회 API
-    - 다음 단계의 요구사항을 확인할 수 있습니다
-    """
-    next_stage_info = user_stage_service.get_next_stage_info(db, user_code)
-    if not next_stage_info["success"]:
-        raise HTTPException(status_code=404, detail=next_stage_info["message"])
-    
-    return next_stage_info
+def check_user_id(user_id_check: UserIdCheckRequest, db: Session = Depends(get_db)):
+    """아이디 중복 체크"""
+    exists = check_user_id_exists(db, user_id_check.user_id)
+    return UserIdCheckResponse(
+        user_id=user_id_check.user_id,
+        exists=exists,
+        available=not exists
+    )
 
 @router.get("/userinfo/{user_code}", response_model=UserInfoResponse)
 def get_user_info(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
@@ -97,6 +60,21 @@ def get_user_info(user_code: str, db: Session = Depends(get_db), current_user: s
             "is_completed": stage_info["is_completed"]
         }
     
+    # ideal_preferences를 Pydantic 스키마로 변환
+    ideal_preferences_data = None
+    if user.ideal_preferences:
+        ideal_preferences_data = [
+            UserIdealPreferencesInDB(
+                preference_id=pref.preference_id,
+                user_code=pref.user_code,
+                priority_order=pref.priority_order,
+                field_code=pref.field_code,
+                desired_code=pref.desired_code,
+                desired_value=pref.desired_value,
+                created_at=pref.created_at
+            ) for pref in user.ideal_preferences
+        ]
+    
     # 사용자 정보와 단계 정보를 결합
     response_data = {
         "user_code": user.user_code,
@@ -109,7 +87,7 @@ def get_user_info(user_code: str, db: Session = Depends(get_db), current_user: s
         "is_dormant": user.is_dormant,
         "created_at": user.created_at,
         "profile": user.profile,
-        "ideal_preferences": user.ideal_preferences,
+        "ideal_preferences": ideal_preferences_data,
         "stage_info": stage_data
     }
     

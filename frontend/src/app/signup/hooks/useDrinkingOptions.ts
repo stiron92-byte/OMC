@@ -36,18 +36,14 @@ export const useDrinkingOptions = () => {
         console.log('drinkingData', drinkingData);
         
         if (Array.isArray(drinkingData)) {
-          // 활성화된 음주 정보만 필터링하고 정렬
+          // 활성화된 음주 정보만 필터링하고 sort_order로 정렬
           const activeDrinking = drinkingData
             .filter((drinking: ApiDrinkingItem) => drinking.is_active)
+            .sort((a: ApiDrinkingItem, b: ApiDrinkingItem) => (a.sort_order || 0) - (b.sort_order || 0))
             .map((drinking: ApiDrinkingItem) => ({
               display: drinking.display_name,
               value: drinking.drinking_code
-            }))
-            .sort((a, b) => {
-              // 기본 정렬 순서 적용
-              const order = ['NEVER', 'OCCASIONAL', 'FREQUENT', 'DAILY'];
-              return order.indexOf(a.value) - order.indexOf(b.value);
-            });
+            }));
           
           console.log('✅ 활성화된 음주 데이터:', activeDrinking);
           

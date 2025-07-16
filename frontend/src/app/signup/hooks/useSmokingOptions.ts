@@ -36,18 +36,14 @@ export const useSmokingOptions = () => {
         console.log('smokingData', smokingData);
         
         if (Array.isArray(smokingData)) {
-          // 활성화된 흡연 정보만 필터링하고 정렬
+          // 활성화된 흡연 정보만 필터링하고 sort_order로 정렬
           const activeSmoking = smokingData
             .filter((smoking: ApiSmokingItem) => smoking.is_active)
+            .sort((a: ApiSmokingItem, b: ApiSmokingItem) => (a.sort_order || 0) - (b.sort_order || 0))
             .map((smoking: ApiSmokingItem) => ({
               display: smoking.display_name,
               value: smoking.smoking_code
-            }))
-            .sort((a, b) => {
-              // 기본 정렬 순서 적용
-              const order = ['NEVER', 'QUIT', 'OCCASIONAL', 'REGULAR'];
-              return order.indexOf(a.value) - order.indexOf(b.value);
-            });
+            }));
           
           console.log('✅ 활성화된 흡연 데이터:', activeSmoking);
           

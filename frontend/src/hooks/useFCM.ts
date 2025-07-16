@@ -1,10 +1,12 @@
-// hooks/useFCM.ts
-import { useState, useEffect, useCallback } from 'react';
+// hooks/useFCM.ts - 최신 Firebase v11+ 방식
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   getFCMToken, 
   setupForegroundMessageListener, 
   checkNotificationPermission, 
-  requestNotificationPermission 
+  requestNotificationPermission,
+  refreshFCMToken,
+  setupNotificationClickListener
 } from '@/lib/firebase';
 import { MessagePayload } from 'firebase/messaging';
 
@@ -23,6 +25,7 @@ interface FCMMessage {
   data?: { [key: string]: string };
   receivedAt: Date;
   read?: boolean;
+  type?: string;
 }
 
 export const useFCM = () => {
@@ -35,184 +38,338 @@ export const useFCM = () => {
   });
 
   const [messages, setMessages] = useState<FCMMessage[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const notificationClickUnsubscribeRef = useRef<(() => void) | null>(null);
 
-  // FCM 초기화
-  const initializeFCM = useCallback(async () => {
-    setState(prev => ({ ...prev, isLoading: true, error: null }));
-
-    try {
-      // 알림 권한 상태 확인
-      const permission = checkNotificationPermission();
-      setState(prev => ({ ...prev, permission }));
-
-      if (permission === 'unavailable') {
-        setState(prev => ({ 
-          ...prev, 
-          isLoading: false, 
-          error: '이 브라우저는 알림을 지원하지 않습니다.' 
-        }));
-        return;
-      }
-
-      // 권한이 이미 허용되어 있거나 요청하여 허용받은 경우
-      if (permission === 'granted' || await requestNotificationPermission()) {
-        const token = await getFCMToken();
-        setState(prev => ({ 
-          ...prev, 
-          token, 
-          isInitialized: true, 
-          isLoading: false,
-          permission: 'granted'
-        }));
-      } else {
-        setState(prev => ({ 
-          ...prev, 
-          isLoading: false, 
-          error: '알림 권한이 필요합니다.' 
-        }));
-      }
-    } catch (error) {
-      setState(prev => ({ 
-        ...prev, 
-        isLoading: false, 
-        error: error instanceof Error ? error.message : '초기화 중 오류가 발생했습니다.' 
-      }));
+  // 메시지 추가 (백엔드 메시지 타입별 처리 개선)
+  const addMessage = useCallback((payload: MessagePayload) => {
+    const messageType = payload.data?.type || 'general';
+    
+    // 백엔드에서 보내는 메시지 타입별 처리
+    let processedTitle = payload.notification?.title || '새 알림';
+    let processedBody = payload.notification?.body || '새로운 메시지가 도착했습니다.';
+    let actionUrl = '/';
+    let notificationIcon = 'info';
+    
+    switch (messageType) {
+      case 'matching_success':
+        processedTitle = payload.notification?.title || '🎉 매칭이 성사되었습니다!';
+        processedBody = payload.notification?.body || '새로운 매칭을 확인해보세요!';
+        actionUrl = `/matching/${payload.data?.matching_id}`;
+        notificationIcon = 'success';
+        break;
+        
+      case 'matching_response':
+        const isAccepted = payload.data?.is_accepted === 'true';
+        processedTitle = isAccepted 
+          ? '💕 매칭이 수락되었습니다!' 
+          : '😔 매칭이 거절되었습니다';
+        processedBody = isAccepted 
+          ? '상대방이 매칭을 수락했습니다!' 
+          : '상대방이 매칭을 거절했습니다.';
+        actionUrl = isAccepted ? '/chat' : '/dashboard';
+        notificationIcon = isAccepted ? 'success' : 'warning';
+        break;
+        
+      case 'matching_timeout':
+        processedTitle = '⏰ 매칭 응답 시간이 만료되었습니다';
+        processedBody = '24시간 내에 응답하지 않아 매칭이 취소되었습니다.';
+        actionUrl = '/dashboard';
+        notificationIcon = 'warning';
+        break;
+        
+      default:
+        // 기본 메시지 처리
+        actionUrl = payload.data?.url || '/';
+        notificationIcon = 'info';
+        break;
     }
-  }, []);
 
-  // 포그라운드 메시지 리스너 설정
-  useEffect(() => {
-    if (state.isInitialized && state.token) {
-      setupForegroundMessageListener((payload: MessagePayload) => {
-        const message: FCMMessage = {
-          id: Date.now().toString(),
-          title: payload.notification?.title || '새 메시지',
-          body: payload.notification?.body || '새로운 알림이 도착했습니다.',
-          data: payload.data,
-          receivedAt: new Date(),
-        };
+    const message: FCMMessage = {
+      id: Date.now().toString(),
+      title: processedTitle,
+      body: processedBody,
+      data: {
+        ...payload.data,
+        url: actionUrl,
+        icon: notificationIcon,
+      },
+      receivedAt: new Date(),
+      read: false,
+      type: messageType,
+    };
 
-        setMessages(prev => [message, ...prev]);
-
-        // 포그라운드에서도 알림 표시 (사용자가 허용한 경우)
-        if (state.permission === 'granted') {
-          showNotification(message);
+    setMessages(prev => [message, ...prev]);
+    setUnreadCount(prev => prev + 1);
+    
+    // 매칭 관련 알림의 경우 추가 처리
+    if (messageType.startsWith('matching_')) {
+      console.log(`📱 매칭 알림 수신: ${messageType}`, payload.data);
+      
+      // 매칭 성공 시 자동으로 해당 페이지로 이동하는 옵션 (선택사항)
+      if (messageType === 'matching_success' && payload.data?.matching_id) {
+        // 사용자 설정에 따라 자동 이동 여부 결정
+        const shouldAutoNavigate = false; // 실제로는 사용자 설정에서 가져올 수 있음
+        
+        if (shouldAutoNavigate) {
+          setTimeout(() => {
+            window.location.href = `/matching/${payload.data?.matching_id}`;
+          }, 2000);
         }
-      });
-    }
-  }, [state.isInitialized, state.token, state.permission]);
-
-  // 브라우저 알림 표시
-  const showNotification = useCallback((message: FCMMessage) => {
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification(message.title, {
-        body: message.body,
-        icon: '/icon-192x192.png',
-        tag: message.id,
-        requireInteraction: false,
-        silent: false,
-      });
+      }
     }
   }, []);
 
-  // 알림 권한 재요청
-  const requestPermission = useCallback(async () => {
-    const granted = await requestNotificationPermission();
-    if (granted) {
-      await initializeFCM();
-    }
-    return granted;
-  }, [initializeFCM]);
+  // 메시지 읽음 처리
+  const markAsRead = useCallback((messageId: string) => {
+    setMessages(prev => 
+      prev.map(msg => 
+        msg.id === messageId ? { ...msg, read: true } : msg
+      )
+    );
+    setUnreadCount(prev => Math.max(0, prev - 1));
+  }, []);
+
+  // 모든 메시지 읽음 처리
+  const markAllAsRead = useCallback(() => {
+    setMessages(prev => prev.map(msg => ({ ...msg, read: true })));
+    setUnreadCount(0);
+  }, []);
 
   // 메시지 삭제
-  const removeMessage = useCallback((messageId: string) => {
-    setMessages(prev => prev.filter(msg => msg.id !== messageId));
+  const deleteMessage = useCallback((messageId: string) => {
+    setMessages(prev => {
+      const messageToDelete = prev.find(msg => msg.id === messageId);
+      if (messageToDelete && !messageToDelete.read) {
+        setUnreadCount(count => Math.max(0, count - 1));
+      }
+      return prev.filter(msg => msg.id !== messageId);
+    });
   }, []);
 
   // 모든 메시지 삭제
-  const clearMessages = useCallback(() => {
+  const clearAllMessages = useCallback(() => {
     setMessages([]);
+    setUnreadCount(0);
   }, []);
 
-  // 메시지 읽음 표시
-  const markAsRead = useCallback((messageId: string) => {
-    setMessages(prev => prev.map(msg => 
-      msg.id === messageId ? { ...msg, read: true } : msg
-    ));
+  // 권한 요청
+  const requestPermission = useCallback(async () => {
+    setState(prev => ({ ...prev, isLoading: true, error: null }));
+    
+    try {
+      const permission = await requestNotificationPermission();
+      setState(prev => ({ ...prev, permission, isLoading: false }));
+      return permission === 'granted';
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : '권한 요청 실패';
+      setState(prev => ({ ...prev, error: errorMessage, isLoading: false }));
+      return false;
+    }
   }, []);
 
-  // 읽지 않은 메시지 수
-  const unreadCount = messages.filter(msg => !msg.read).length;
+  // FCM 토큰 가져오기
+  const getToken = useCallback(async () => {
+    setState(prev => ({ ...prev, isLoading: true, error: null }));
+    
+    try {
+      const token = await getFCMToken();
+      setState(prev => ({ ...prev, token, isLoading: false }));
+      return token;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'FCM 토큰 가져오기 실패';
+      setState(prev => ({ ...prev, error: errorMessage, isLoading: false }));
+      return null;
+    }
+  }, []);
+
+  // 토큰 새로고침
+  const refreshToken = useCallback(async () => {
+    setState(prev => ({ ...prev, isLoading: true, error: null }));
+    
+    try {
+      const token = await refreshFCMToken();
+      setState(prev => ({ ...prev, token, isLoading: false }));
+      return token;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : '토큰 새로고침 실패';
+      setState(prev => ({ ...prev, error: errorMessage, isLoading: false }));
+      return null;
+    }
+  }, []);
+
+  // FCM 초기화
+  const initializeFCM = useCallback(async () => {
+    if (state.isInitialized) return;
+    
+    setState(prev => ({ ...prev, isLoading: true, error: null }));
+    
+    try {
+      console.log('🚀 FCM 초기화 시작');
+      
+      // 권한 상태 확인
+      const permission = checkNotificationPermission();
+      setState(prev => ({ ...prev, permission }));
+      
+      if (permission === 'granted') {
+        // 토큰 가져오기
+        const token = await getFCMToken();
+        
+        if (token) {
+          // 포그라운드 메시지 리스너 설정
+          const unsubscribe = await setupForegroundMessageListener(addMessage);
+          unsubscribeRef.current = unsubscribe;
+          
+          // 알림 클릭 리스너 설정
+          const notificationClickUnsubscribe = setupNotificationClickListener((data) => {
+            console.log('📱 알림 클릭됨:', data);
+            // 필요한 경우 라우팅 처리
+            if (data.url && data.url !== '/') {
+              window.location.href = data.url;
+            }
+          });
+          notificationClickUnsubscribeRef.current = notificationClickUnsubscribe;
+          
+          setState(prev => ({ 
+            ...prev, 
+            token, 
+            isInitialized: true, 
+            isLoading: false 
+          }));
+          
+          console.log('✅ FCM 초기화 완료');
+        } else {
+          throw new Error('FCM 토큰 가져오기 실패');
+        }
+      } else {
+        setState(prev => ({ ...prev, isInitialized: true, isLoading: false }));
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'FCM 초기화 실패';
+      console.error('❌ FCM 초기화 오류:', error);
+      setState(prev => ({ 
+        ...prev, 
+        error: errorMessage, 
+        isLoading: false, 
+        isInitialized: true 
+      }));
+    }
+  }, [state.isInitialized, addMessage]);
+
+  // 컴포넌트 마운트 시 FCM 초기화
+  useEffect(() => {
+    initializeFCM();
+    
+    // 컴포넌트 언마운트 시 리스너 정리
+    return () => {
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
+      if (notificationClickUnsubscribeRef.current) {
+        notificationClickUnsubscribeRef.current();
+      }
+    };
+  }, [initializeFCM]);
 
   return {
-    token: state.token,
-    permission: state.permission,
-    isInitialized: state.isInitialized,
-    isLoading: state.isLoading,
-    error: state.error,
+    // 상태
+    ...state,
     messages,
     unreadCount,
-    initializeFCM,
+    
+    // 메서드
     requestPermission,
-    removeMessage,
-    clearMessages,
+    getToken,
+    refreshToken,
+    initializeFCM,
+    
+    // 메시지 관리
+    addMessage,
     markAsRead,
+    markAllAsRead,
+    deleteMessage,
+    clearAllMessages,
   };
 };
 
-// FCM 토큰을 백엔드에 전송하는 훅 (백엔드 API 구조에 맞게 수정)
+// FCM 토큰을 백엔드에 동기화하는 훅
 export const useFCMTokenSync = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
   const [deviceId, setDeviceId] = useState<number | null>(null);
 
-  const syncTokenToBackend = useCallback(async (token: string) => {
-    if (!token) return false;
+  // 디바이스 ID 생성
+  const generateDeviceId = useCallback(() => {
+    return `web_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }, []);
 
+  // 토큰 등록
+  const registerToken = useCallback(async (token: string) => {
     setIsSyncing(true);
+    
     try {
-      // httpAuth를 사용하여 백엔드에 FCM 토큰 전송
       const { httpAuth } = await import('@/lib/httpClient');
       
       const deviceData = {
-        device_id: `web_${Date.now()}`, // 웹용 디바이스 ID 생성
+        device_id: generateDeviceId(),
         fcm_token: token,
         os_type: 'web',
-        app_version: '1.0.0', // 필요시 package.json에서 가져오기
+        app_version: '1.0.0',
       };
-
+      
+      console.log('📤 FCM 토큰 등록 요청:', deviceData);
+      
       const response = await httpAuth.post('/api/v1/user-devices/register', deviceData);
-
-      setLastSyncTime(new Date());
-      setDeviceId(response.data.device_id);
-      console.log('FCM 토큰 백엔드 전송 성공:', response.data);
-      return true;
+      
+      if (response.data && response.data.device_id) {
+        setDeviceId(response.data.device_id);
+        setLastSyncTime(new Date());
+        console.log('✅ FCM 토큰 등록 성공:', response.data);
+        return { success: true, deviceId: response.data.device_id };
+      }
+      
+      throw new Error('디바이스 ID를 받지 못했습니다.');
     } catch (error) {
-      console.error('FCM 토큰 백엔드 전송 실패:', error);
-      return false;
+      console.error('❌ FCM 토큰 등록 실패:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : '등록 실패' 
+      };
     } finally {
       setIsSyncing(false);
     }
-  }, []);
+  }, [generateDeviceId]);
 
-  const removeTokenFromBackend = useCallback(async () => {
-    if (!deviceId) {
-      console.warn('디바이스 ID가 없어 FCM 토큰을 삭제할 수 없습니다.');
-      return false;
+  // 토큰 삭제
+  const unregisterToken = useCallback(async (deviceIdToDelete?: number) => {
+    const targetDeviceId = deviceIdToDelete || deviceId;
+    
+    if (!targetDeviceId) {
+      console.warn('삭제할 디바이스 ID가 없습니다.');
+      return { success: false, error: '디바이스 ID가 없습니다.' };
     }
-
+    
     setIsSyncing(true);
+    
     try {
       const { httpAuth } = await import('@/lib/httpClient');
       
-      await httpAuth.delete(`/api/v1/user-devices/${deviceId}`);
-
-      console.log('FCM 토큰 백엔드 삭제 성공');
+      console.log('🗑️ FCM 토큰 삭제 요청:', targetDeviceId);
+      
+      await httpAuth.delete(`/api/v1/user-devices/${targetDeviceId}`);
+      
       setDeviceId(null);
-      return true;
+      setLastSyncTime(null);
+      console.log('✅ FCM 토큰 삭제 성공');
+      
+      return { success: true };
     } catch (error) {
-      console.error('FCM 토큰 백엔드 삭제 실패:', error);
-      return false;
+      console.error('❌ FCM 토큰 삭제 실패:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : '삭제 실패' 
+      };
     } finally {
       setIsSyncing(false);
     }
@@ -222,7 +379,7 @@ export const useFCMTokenSync = () => {
     isSyncing,
     lastSyncTime,
     deviceId,
-    syncTokenToBackend,
-    removeTokenFromBackend,
+    registerToken,
+    unregisterToken,
   };
 }; 

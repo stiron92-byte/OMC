@@ -1,6 +1,7 @@
 // src/app/signup/hooks/useFormData.ts - 수정된 버전
 'use client'
 import { useState, useCallback } from 'react';
+import { checkUserIdDuplicate } from '../api/signup';
 
 // 유효성 검사 규칙 정의
 const validationRules = {
@@ -59,7 +60,8 @@ const errorMessages = {
     required: '아이디를 입력해주세요.',
     minLength: '아이디는 최소 6글자 이상 입력해주세요.',
     maxLength: '아이디는 최대 20글자까지 입력 가능합니다.',
-    pattern: '아이디는 영문과 숫자만 사용 가능합니다.'
+    pattern: '아이디는 영문과 숫자만 사용 가능합니다.',
+    duplicate: '이미 사용 중인 아이디입니다.'
   },
   password: {
     required: '비밀번호를 입력해주세요.',
@@ -238,6 +240,7 @@ export const useFormData = () => {
   });
 
   const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [isCheckingId, setIsCheckingId] = useState(false);
 
   // 개별 필드 유효성 검사
   const validateField = useCallback((field: string, value: unknown): string | null => {
@@ -303,6 +306,43 @@ export const useFormData = () => {
     return null;
   }, [formData.password]);
 
+  // ID 중복 체크 함수
+  const checkIdDuplicate = useCallback(async (userId: string): Promise<boolean> => {
+    if (!userId || userId.trim() === '') {
+      return true; // 빈 값이면 중복 체크하지 않음
+    }
+
+    try {
+      setIsCheckingId(true);
+      const response = await checkUserIdDuplicate(userId.trim());
+      
+      if (response.is_available === false) {
+        // 중복된 ID
+        setErrors(prev => ({
+          ...prev,
+          user_id: errorMessages.user_id.duplicate
+        }));
+        return false;
+      } else {
+        // 사용 가능한 ID
+        setErrors(prev => ({
+          ...prev,
+          user_id: null
+        }));
+        return true;
+      }
+    } catch (error) {
+      console.error('ID 중복 체크 오류:', error);
+      setErrors(prev => ({
+        ...prev,
+        user_id: 'ID 중복 체크 중 오류가 발생했습니다.'
+      }));
+      return false;
+    } finally {
+      setIsCheckingId(false);
+    }
+  }, []);
+
   const handleInputChange = useCallback((field: string, value: unknown) => {
     if (!field || typeof field !== 'string') {
       console.warn('Invalid field name provided to handleInputChange:', field);
@@ -359,7 +399,7 @@ export const useFormData = () => {
   }, [isFieldValid]);
 
   // 강제로 필드 검증하고 에러 상태 업데이트
-  const forceValidateField = useCallback((field: string): boolean => {
+  const forceValidateField = useCallback(async (field: string): Promise<boolean> => {
     if (!field || typeof field !== 'string') {
       return false;
     }
@@ -367,22 +407,46 @@ export const useFormData = () => {
     const value = formData[field as keyof typeof formData];
     const error = validateField(field, value);
     
-    // 에러 상태 즉시 업데이트
+    // 기본 유효성 검사에서 에러가 있으면 즉시 반환
+    if (error) {
+      setErrors(prev => ({
+        ...prev,
+        [field]: error
+      }));
+      return false;
+    }
+    
+    // user_id 필드인 경우 중복 체크도 수행
+    if (field === 'user_id' && value) {
+      const isDuplicateCheckPassed = await checkIdDuplicate(value.toString());
+      if (!isDuplicateCheckPassed) {
+        // 입력창 초기화
+        setFormData(prev => ({
+          ...prev,
+          user_id: ''
+        }));
+        return false;
+      }
+    }
+    
+    // 에러 상태 업데이트
     setErrors(prev => ({
       ...prev,
-      [field]: error
+      [field]: null
     }));
     
-    return !error;
-  }, [formData, validateField]);
+    return true;
+  }, [formData, validateField, checkIdDuplicate]);
 
   return {
     formData,
     errors,
+    isCheckingId,
     handleInputChange,
     handleKeywordToggle,
     validateField,
     forceValidateField,
+    checkIdDuplicate,
     isFieldValid,
     isFormValid,
     convertBirthDateToISO

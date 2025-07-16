@@ -1,115 +1,254 @@
 // src/app/signup/matchingtest/hooks/useTestQuestions.ts
 'use client'
 
-export const useTestQuestions = () => {
-  const questions = [
-    {
-      id: 'first_impression',
-      question: '새로운 사람과 첫 만남에서\n가장 먼저 눈에 들어오는 것은?',
-      icon: '👁️',
-      options: [
-        { 
-          id: 'a', 
-          text: '품격 있는 외모와 차림새', 
-          desc: '역시 첫인상이 중요하다' 
-        },
-        { 
-          id: 'b', 
-          text: '대화하는 방식과 눈빛', 
-          desc: '그 사람의 진짜 모습이 보인다' 
-        },
-        { 
-          id: 'c', 
-          text: '안정적이고 신뢰할 만한 분위기', 
-          desc: '현실적인 부분도 고려해야지' 
-        }
-      ]
-    },
-    {
-      id: 'ideal_partner',
-      question: '이상적인 파트너를\n선택한다면?',
-      icon: '💕',
-      purpose: '외형적 매력 vs 내면적 호환성 vs 실용적 조건의 우선순위',
-      options: [
-        { 
-          id: 'a', 
-          text: '나이에 상관없이 여전히 매력적이고 활력 넘치는 분' 
-        },
-        { 
-          id: 'b', 
-          text: '인생 가치관이 비슷하고 깊이 있는 대화가 통하는 분' 
-        },
-        { 
-          id: 'c', 
-          text: '경제적으로 안정되고 인생 설계가 확실한 분' 
-        }
-      ]
-    },
-    {
-      id: 'profile_priority',
-      question: '온라인 데이팅 프로필에서\n가장 중요하게 보는 부분은?',
-      icon: '📱',
-      purpose: '첫인상 형성 시 중점 요소',
-      options: [
-        { 
-          id: 'a', 
-          text: '사진', 
-          desc: '자연스럽고 진솔한 모습이 담겨 있는지' 
-        },
-        { 
-          id: 'b', 
-          text: '자기소개 글', 
-          desc: '교양과 인품이 드러나는 문장력' 
-        },
-        { 
-          id: 'c', 
-          text: '기본 정보', 
-          desc: '학력, 직업, 거주지 등 현실적 조건들' 
-        }
-      ]
-    },
-    {
-      id: 'date_conflict',
-      question: '첫 데이트에서 상대방이\n30분 늦었을 때 당신의 반응은?',
-      icon: '⏰',
-      options: [
-        { 
-          id: 'a', 
-          text: '"교통이 복잡했나 보네요. 괜찮습니다"', 
-          desc: '여유롭게 이해한다' 
-        },
-        { 
-          id: 'b', 
-          text: '"좀 걱정했어요. 연락 주셨으면 좋았을 텐데..."', 
-          desc: '솔직한 마음을 표현한다' 
-        },
-        { 
-          id: 'c', 
-          text: '특별한 언급 없이 넘어간다', 
-          desc: '굳이 문제 삼고 싶지 않다' 
-        }
-      ]
-    },
-    {
-      id: 'love_expression',
-      question: '사랑하는 마음을\n가장 잘 표현하는 방법은?',
-      icon: '💝',
-      options: [
-        { 
-          id: 'a', 
-          text: '"고맙습니다", "사랑해요" 진심을 담은 말로 표현하기' 
-        },
-        { 
-          id: 'b', 
-          text: '바쁜 일상 속에서도 함께하는 소중한 시간 만들기' 
-        },
-        { 
-          id: 'c', 
-          text: '자연스러운 스킨십으로 따뜻한 마음 전하기' 
-        }
-      ]
-    }
-  ];
+import { useState, useEffect } from 'react';
+import { httpAuth } from '@/lib/httpClient';
+import { useAuth } from '../../../login/store/AuthContext';
 
-  return questions;
+// API 응답 타입 정의
+interface ApiOption {
+  option_id: number;
+  content: string;
+  score: number;
+  option_order: number;
+  is_active: boolean;
+  question_id: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ApiQuestion {
+  question_id: number;
+  content: string;
+  category_id: number;
+  question_type: string;
+  question_order: number;
+  is_active: boolean;
+  options: ApiOption[];
+  created_at: string;
+  updated_at: string;
+}
+
+// 컴포넌트에서 사용할 타입
+interface QuestionOption {
+  id: string;
+  text: string;
+  desc: string;
+  score: number;
+}
+
+interface Question {
+  id: string;
+  question: string;
+  icon: string;
+  options: QuestionOption[];
+  category_id: number;
+  question_order: number;
+}
+
+export const useTestQuestions = () => {
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const { state } = useAuth();
+
+  // 카테고리별 아이콘 매핑
+  const getCategoryIcon = (categoryId: number) => {
+    const iconMap: { [key: number]: string } = {
+      1: '💕', // 기본 성격/생활
+      2: '🤝', // 사회성/외향성
+      3: '💝', // 감정 안정성
+      4: '🌟', // 활동/취미
+    };
+    return iconMap[categoryId] || '💕';
+  };
+
+  // API 응답을 컴포넌트 형태로 변환
+  const transformApiData = (apiQuestions: ApiQuestion[]): Question[] => {
+    return apiQuestions.map((apiQuestion) => ({
+      id: `question_${apiQuestion.question_id}`,
+      question: apiQuestion.content,
+      icon: getCategoryIcon(apiQuestion.category_id),
+      category_id: apiQuestion.category_id,
+      question_order: apiQuestion.question_order,
+      options: apiQuestion.options
+        .sort((a, b) => a.option_order - b.option_order) // 옵션 순서 정렬
+        .map((apiOption) => ({
+          id: `option_${apiOption.option_id}`,
+          text: apiOption.content,
+          desc: '', // API에서 별도 설명이 없으므로 빈 문자열
+          score: apiOption.score
+        }))
+    }));
+  };
+
+  // API 호출 함수
+  const fetchQuestions = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      console.log('🚀 질문 데이터 API 호출 시작');
+      
+      // AuthContext 상태 확인
+      console.log('🔍 AuthContext 상태:', {
+        isAuthenticated: state.isAuthenticated,
+        hasUser: !!state.user,
+        loading: state.loading
+      });
+      
+      // 토큰 확인
+      const tokenManager = window.__tokenManager;
+      const accessToken = tokenManager?.getAccessToken();
+      const userCode = tokenManager?.getUserCode();
+      console.log('🔐 토큰 확인:', {
+        hasToken: !!accessToken,
+        hasUserCode: !!userCode,
+        tokenPreview: accessToken ? `${accessToken.substring(0, 10)}...` : 'None'
+      });
+      
+      // 토큰이 없으면 에러 발생
+      if (!accessToken) {
+        throw new Error('인증 토큰이 없습니다. 로그인 상태를 확인해주세요.');
+      }
+      
+      const response = await httpAuth.get('/api/v1/survey/questions');
+      
+      console.log('✅ 질문 데이터 API 응답:', response);
+      console.log('✅ 응답 데이터:', response.data);
+      
+      if (response.data && Array.isArray(response.data)) {
+        const transformedQuestions = transformApiData(response.data);
+        
+        // 질문 순서대로 정렬
+        transformedQuestions.sort((a, b) => a.question_order - b.question_order);
+        
+        setQuestions(transformedQuestions);
+        
+        console.log('✅ 변환된 질문 데이터:', transformedQuestions);
+      } else {
+        throw new Error('응답 데이터 형식이 올바르지 않습니다.');
+      }
+    } catch (error) {
+      console.error('❌ 질문 데이터 API 오류:', error);
+      setError('질문 데이터를 불러오는 중 오류가 발생했습니다.');
+      
+      // 에러 발생 시 fallback으로 기본 질문 사용
+      setQuestions([
+        {
+          id: 'dating_style',
+          question: '이상적인 데이트 스타일은\n무엇인가요?',
+          icon: '💕',
+          category_id: 1,
+          question_order: 1,
+          options: [
+            { 
+              id: 'a', 
+              text: '조용한 카페에서 깊은 대화 나누기', 
+              desc: '진솔한 마음을 나누고 싶어요',
+              score: 1
+            },
+            { 
+              id: 'b', 
+              text: '맛있는 레스토랑에서 식사하기', 
+              desc: '좋은 음식을 함께 즐기고 싶어요',
+              score: 2
+            },
+            { 
+              id: 'c', 
+              text: '영화관에서 영화 보기', 
+              desc: '편안한 분위기에서 함께 시간 보내기',
+              score: 3
+            },
+            { 
+              id: 'd', 
+              text: '산책하며 자연을 만끽하기', 
+              desc: '건강하고 활동적인 데이트를 선호해요',
+              score: 4
+            }
+          ]
+        },
+        {
+          id: 'conflict_resolution',
+          question: '연인과 의견 차이가 있을 때\n어떻게 해결하시나요?',
+          icon: '🤝',
+          category_id: 2,
+          question_order: 2,
+          options: [
+            { 
+              id: 'a', 
+              text: '차분히 앉아서 서로의 의견을 충분히 들어보기', 
+              desc: '소통이 가장 중요하다고 생각해요',
+              score: 1
+            },
+            { 
+              id: 'b', 
+              text: '시간을 두고 각자 생각해본 후 다시 이야기하기', 
+              desc: '감정적으로 대응하지 않는 것이 좋아요',
+              score: 2
+            },
+            { 
+              id: 'c', 
+              text: '서로 양보할 수 있는 부분을 찾아보기', 
+              desc: '타협점을 찾는 것이 현명해요',
+              score: 3
+            },
+            { 
+              id: 'd', 
+              text: '전문가나 주변 사람들에게 조언 구하기', 
+              desc: '객관적인 시각이 필요할 때가 있어요',
+              score: 4
+            }
+          ]
+        },
+        {
+          id: 'love_language',
+          question: '사랑을 표현하는 가장 좋은 방법은\n무엇이라고 생각하시나요?',
+          icon: '💝',
+          category_id: 3,
+          question_order: 3,
+          options: [
+            { 
+              id: 'a', 
+              text: '진심을 담은 말로 마음 전하기', 
+              desc: '"사랑해요", "고마워요" 같은 따뜻한 말',
+              score: 1
+            },
+            { 
+              id: 'b', 
+              text: '함께하는 소중한 시간 만들기', 
+              desc: '바쁜 일상에서도 서로를 위한 시간 내기',
+              score: 2
+            },
+            { 
+              id: 'c', 
+              text: '작은 선물이나 깜짝 이벤트 준비하기', 
+              desc: '특별한 날을 기억하고 마음 표현하기',
+              score: 3
+            },
+            { 
+              id: 'd', 
+              text: '자연스러운 스킨십으로 따뜻함 전하기', 
+              desc: '포옹이나 손잡기 같은 애정 표현',
+              score: 4
+            }
+          ]
+        }
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 컴포넌트 마운트 시 API 호출
+  useEffect(() => {
+    fetchQuestions();
+  }, []);
+
+  return {
+    questions,
+    loading,
+    error,
+    refetch: fetchQuestions
+  };
 };

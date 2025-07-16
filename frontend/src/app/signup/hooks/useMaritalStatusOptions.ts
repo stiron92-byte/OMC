@@ -41,22 +41,18 @@ export const useMaritalStatusOptions = () => {
           console.log('💒 첫 번째 아이템:', maritalStatusData[0]);
           console.log('💒 첫 번째 아이템 키들:', maritalStatusData[0] ? Object.keys(maritalStatusData[0]) : 'undefined');
           
-          // 활성화된 결혼경험만 필터링하고 정렬
+          // 활성화된 결혼경험만 필터링하고 sort_order로 정렬
           const activeMaritalStatus = maritalStatusData
             .filter((maritalStatus: ApiMaritalStatusItem) => {
               // 다양한 필드명 패턴 지원
               const isActive = maritalStatus.is_active || true;
               return isActive;
             })
+            .sort((a: ApiMaritalStatusItem, b: ApiMaritalStatusItem) => (a.sort_order || 0) - (b.sort_order || 0))
             .map((maritalStatus: ApiMaritalStatusItem) => ({
               display: maritalStatus.display_name,
               value: maritalStatus.status_code
-            }))
-            .sort((a, b) => {
-              // 기본 정렬 순서 적용
-              const order = ['SINGLE', 'DIVORCED', 'WIDOWED', 'OTHER'];
-              return order.indexOf(a.value) - order.indexOf(b.value);
-            });
+            }));
           
           console.log('✅ 정규화된 결혼경험 데이터:', activeMaritalStatus);
           
