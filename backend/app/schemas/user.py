@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from datetime import date, datetime
 from .user_profiles import UserProfileBase
 from .user_ideal_preferences import UserIdealPreferencesSignUpCreate
@@ -56,7 +56,7 @@ class UserInfoResponse(BaseModel):
     is_dormant: bool
     created_at: datetime
     profile: Optional[UserProfileInDB] = None
-    ideal_preferences: Optional[list] = None
+    ideal_preferences: Optional[List[UserIdealPreferencesInDB]] = None
     stage_info: Optional[UserStageInfo] = None
 
     class Config:
@@ -70,5 +70,5 @@ class UserIdCheckRequest(BaseModel):
 class UserIdCheckResponse(BaseModel):
     """아이디 중복체크 응답 스키마"""
     user_id: str
-    is_available: bool  # True: 사용 가능, False: 이미 사용 중
-    message: str 
+    exists: bool
+    available: bool 
