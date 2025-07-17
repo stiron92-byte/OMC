@@ -4,7 +4,23 @@ import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useMenuItems } from '../hooks/useMenuItems';
 
-export const MenuSection = ({ userInfo }) => {
+interface UserProfile {
+  name: string;
+  age: number;
+  location: string;
+  job: string;
+  profileImage: string;
+  hearts: number;
+  interestReceived: number;
+  isVerified: boolean;
+  registrationProgress: number;
+}
+
+interface MenuSectionProps {
+  userInfo: UserProfile | null;
+}
+
+export const MenuSection = ({ userInfo }: MenuSectionProps) => {
   const menuItems = useMenuItems(userInfo);
 
   return (

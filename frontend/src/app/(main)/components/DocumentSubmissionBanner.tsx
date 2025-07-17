@@ -13,6 +13,11 @@ export const DocumentSubmissionBanner = () => {
   console.log('DocumentSubmissionBanner - user:', user);
   console.log('DocumentSubmissionBanner - user.id:', user?.id);
 
+  // 🔒 비로그인 사용자는 배너를 보여주지 않음
+  if (!user) {
+    console.log('User not authenticated, hiding DocumentSubmissionBanner');
+    return null;
+  }
 
   // 서류가 이미 제출된 경우 컴포넌트를 렌더링하지 않음
   if (isDocumentSubmitted) {
@@ -20,11 +25,20 @@ export const DocumentSubmissionBanner = () => {
     return null;
   }
 
-  // stage_status에서 값 추출
-  const stageStatus = user?.stage_info?.stage_status;
-  console.log('stageStatus',stageStatus);
-  const surveyCompleted = stageStatus?.survey_completed;
-  const documentVerified = stageStatus?.document_verified;
+  // stage_status에서 값 추출 - 안전한 속성 접근
+  let surveyCompleted = false;
+  let documentVerified = false;
+  
+  try {
+    // @ts-expect-error - user 객체의 동적 속성 접근
+    const stageStatus = user?.stage_info?.stage_status;
+    console.log('stageStatus',stageStatus);
+    surveyCompleted = stageStatus?.survey_completed || false;
+    documentVerified = stageStatus?.document_verified || false;
+  } catch (error) {
+    console.log('Error accessing stage_status:', error);
+    // 기본값 유지
+  }
   
   console.log('surveyCompleted:', surveyCompleted);
   console.log('documentVerified:', documentVerified);

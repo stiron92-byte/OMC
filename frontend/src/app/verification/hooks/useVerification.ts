@@ -18,7 +18,7 @@ export const useVerification = () => {
   const [verificationStatus, setVerificationStatus] = useState<'none' | 'submitted' | 'reviewing' | 'approved' | 'rejected'>('none');
 
   // 필수 서류 체크
-  const requiredDocumentTypes = ['identity', 'income'];
+  const requiredDocumentTypes = ['family_register', 'resident_register'];
   const hasAllRequiredDocuments = requiredDocumentTypes.every(type => 
     submittedDocuments.some(doc => doc.type === type && doc.status !== 'rejected')
   );

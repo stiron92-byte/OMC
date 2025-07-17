@@ -5,10 +5,14 @@ import TabBarNavigation from '@/components/TabBarNavigation';
 import Header from '@/components/Header';
 import { useRouter } from 'next/navigation';
 import { useAuthActions, useAuthLoading, useSocialLoading, useLoginAttempts } from './store/AuthContext';
+import { useGuestRoute } from './hooks/useGuestRoute';
 
 
 const LoginPage = () => {
   const router = useRouter();
+  
+  // 🔒 게스트 전용 페이지 - 이미 로그인된 사용자는 메인 페이지로 리다이렉트
+  const { shouldShowContent, loading: authLoading } = useGuestRoute();
   
   // 로컬 상태
   const [showPassword, setShowPassword] = useState(false);
@@ -141,6 +145,17 @@ const LoginPage = () => {
           </div>
         </main>
         <TabBarNavigation/>
+      </div>
+    );
+  }
+
+  // 🔄 인증 확인이 완료되지 않았으면 로딩 화면 표시
+  if (!shouldShowContent) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 flex items-center justify-center max-w-md mx-auto">
+        <div className="text-white text-lg">
+          {authLoading ? '인증 확인 중...' : '로딩 중...'}
+        </div>
       </div>
     );
   }

@@ -4,6 +4,24 @@ import React from 'react';
 import { Heart } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
+interface UserProfile {
+  name: string;
+  age: number;
+  location: string;
+  job: string;
+  profileImage: string;
+  hearts: number;
+  interestReceived: number;
+  isVerified: boolean;
+  registrationProgress: number;
+}
+
+interface HeartModalProps {
+  show: boolean;
+  userInfo: UserProfile | null;
+  onClose: () => void;
+}
+
 const heartPackages = [
   {
     id: 'small',
@@ -29,7 +47,7 @@ const heartPackages = [
   }
 ];
 
-export const HeartModal = ({ show, userInfo, onClose }) => {
+export const HeartModal = ({ show, userInfo, onClose }: HeartModalProps) => {
   const router = useRouter();
 
   if (!show) return null;
@@ -49,7 +67,7 @@ export const HeartModal = ({ show, userInfo, onClose }) => {
           <div className="bg-white/10 rounded-2xl p-4">
             <div className="flex items-center justify-between mb-2">
               <span className="text-white font-medium">현재 보유</span>
-              <span className="text-pink-400 font-bold">{userInfo.hearts}개</span>
+              <span className="text-pink-400 font-bold">{userInfo?.hearts || 0}개</span>
             </div>
             <p className="text-white/60 text-sm">실제 만남이 성사된 후에만 차감됩니다</p>
           </div>

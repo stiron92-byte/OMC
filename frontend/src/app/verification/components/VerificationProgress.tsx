@@ -9,9 +9,14 @@ const steps = [
   { id: 3, title: '승인 완료', icon: CheckCircle, description: '인증이 완료되었습니다' }
 ];
 
+interface SubmittedDocument {
+  type: string;
+  status: string;
+}
+
 interface VerificationProgressProps {
   currentStep: number;
-  submittedDocuments: any[];
+  submittedDocuments: SubmittedDocument[];
 }
 
 export const VerificationProgress = ({ currentStep, submittedDocuments }: VerificationProgressProps) => {
@@ -21,8 +26,11 @@ export const VerificationProgress = ({ currentStep, submittedDocuments }: Verifi
     return 'upcoming';
   };
 
-  const requiredDocuments = 3; // 필수 서류 개수
-  const completedDocuments = submittedDocuments.filter(doc => doc.status === 'uploaded').length;
+  const requiredDocuments = 2; // 필수 서류 개수 (가족관계증명서, 주민등록등본)
+  const requiredDocumentTypes = ['family_register', 'resident_register'];
+  const completedDocuments = submittedDocuments.filter(doc => 
+    requiredDocumentTypes.includes(doc.type) && doc.status === 'uploaded'
+  ).length;
   const progressPercentage = (completedDocuments / requiredDocuments) * 100;
 
   return (

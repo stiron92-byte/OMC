@@ -1,11 +1,34 @@
 // src/app/mypage/components/ProfileSection.tsx
 'use client'
-import React from 'react';
+import React, { useState } from 'react';
 import { Heart, Star, Settings, Shield } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-export const ProfileSection = ({ userInfo, onShowHeartDetails }) => {
+interface UserProfile {
+  name: string;
+  age: number;
+  location: string;
+  job: string;
+  profileImage: string;
+  hearts: number;
+  interestReceived: number;
+  isVerified: boolean;
+  registrationProgress: number;
+}
+
+interface ProfileSectionProps {
+  userInfo: UserProfile | null;
+  onShowHeartDetails: () => void;
+}
+
+export const ProfileSection = ({ userInfo, onShowHeartDetails }: ProfileSectionProps) => {
   const router = useRouter();
+  const [imageError, setImageError] = useState(false);
+
+  // 이미지 로딩 에러 처리
+  const handleImageError = () => {
+    setImageError(true);
+  };
 
   return (
     <div className="px-6 py-6">
@@ -14,21 +37,21 @@ export const ProfileSection = ({ userInfo, onShowHeartDetails }) => {
           {/* 프로필 이미지 */}
           <div className="relative">
             <div className="w-20 h-20 rounded-full overflow-hidden border-4 border-white/20 bg-gradient-to-r from-pink-500 to-purple-500">
-              <img
-                src={userInfo.profileImage}
-                alt="프로필"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                  e.target.nextSibling.style.display = 'flex';
-                }}
-              />
-              <div className="w-full h-full bg-gradient-to-r from-pink-500 to-purple-500 flex items-center justify-center text-3xl" style={{display: 'none'}}>
-                👤
-              </div>
+              {!imageError && userInfo?.profileImage ? (
+                <img
+                  src={userInfo.profileImage}
+                  alt="프로필"
+                  className="w-full h-full object-cover"
+                  onError={handleImageError}
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-r from-pink-500 to-purple-500 flex items-center justify-center text-3xl">
+                  👤
+                </div>
+              )}
             </div>
             {/* 인증 배지 */}
-            {userInfo.isVerified && (
+            {userInfo?.isVerified && (
               <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full flex items-center justify-center border-2 border-white">
                 <Shield className="w-3 h-3 text-white" />
               </div>
@@ -38,11 +61,11 @@ export const ProfileSection = ({ userInfo, onShowHeartDetails }) => {
           {/* 기본 정보 */}
           <div className="flex-1">
             <div className="flex items-center space-x-2 mb-1">
-              <h2 className="text-xl font-bold text-white">{userInfo.name}</h2>
-              <span className="text-white/60">({userInfo.age})</span>
+              <h2 className="text-xl font-bold text-white">{userInfo?.name || '사용자'}</h2>
+              <span className="text-white/60">({userInfo?.age || 0})</span>
             </div>
-            <p className="text-white/80 text-sm mb-1">{userInfo.job}</p>
-            <p className="text-white/60 text-sm">{userInfo.location}</p>
+            <p className="text-white/80 text-sm mb-1">{userInfo?.job || '직업 정보 없음'}</p>
+            <p className="text-white/60 text-sm">{userInfo?.location || '지역 정보 없음'}</p>
           </div>
 
           {/* 설정 버튼 */}
@@ -61,7 +84,7 @@ export const ProfileSection = ({ userInfo, onShowHeartDetails }) => {
               <Heart className="w-5 h-5 text-pink-400" fill="currentColor" />
               <span className="text-white font-semibold">보유 하트</span>
             </div>
-            <span className="text-pink-400 font-bold text-xl">{userInfo.hearts}개</span>
+            <span className="text-pink-400 font-bold text-xl">{userInfo?.hearts || 0}개</span>
           </div>
           
           <div className="flex items-center justify-between text-sm mb-3">
@@ -81,7 +104,7 @@ export const ProfileSection = ({ userInfo, onShowHeartDetails }) => {
                 <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
                 <span className="text-white/90 text-sm">받은 관심표시</span>
               </div>
-              <span className="text-yellow-400 font-bold">{userInfo.interestReceived}개</span>
+              <span className="text-yellow-400 font-bold">{userInfo?.interestReceived || 0}개</span>
             </div>
           </div>
         </div>

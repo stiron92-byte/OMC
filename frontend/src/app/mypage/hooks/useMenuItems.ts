@@ -3,7 +3,19 @@
 import { useRouter } from 'next/navigation';
 import { Edit3, Camera, Heart, Star, Users, HelpCircle, FileText } from 'lucide-react';
 
-export const useMenuItems = (userInfo) => {
+interface UserProfile {
+  name: string;
+  age: number;
+  location: string;
+  job: string;
+  profileImage: string;
+  hearts: number;
+  interestReceived: number;
+  isVerified: boolean;
+  registrationProgress: number;
+}
+
+export const useMenuItems = (userInfo: UserProfile | null) => {
   const router = useRouter();
 
   const menuItems = [
@@ -30,35 +42,20 @@ export const useMenuItems = (userInfo) => {
       category: '나의 활동',
       items: [
         {
-          id: 'my-hearts',
-          icon: Heart,
-          title: '나의 하트 수',
-          subtitle: `현재 ${userInfo.hearts}개 보유 (유료)`,
-          badge: userInfo.hearts,
-          action: () => console.log('하트 상세 보기')
-        },
-        {
           id: 'received-interest',
           icon: Star,
           title: '받은 관심표시 / 이상형 선택',
-          subtitle: `${userInfo.interestReceived}명이 관심을 표현했습니다`,
-          badge: userInfo.interestReceived,
+          subtitle: `${userInfo?.interestReceived || 0}명이 관심을 표현했습니다`,
+          badge: userInfo?.interestReceived || 0,
           action: () => router.push('/received-interest')
         },
         {
-          id: 'my-likes',
+          id: 'riveiws',
           icon: Heart,
-          title: '나의 좋기',
+          title: '리뷰',
           subtitle: '내가 좋아요한 상대들',
-          action: () => router.push('/my-likes')
-        },
-        {
-          id: 'matching-results',
-          icon: Users,
-          title: '매칭 Y/N 결과',
-          subtitle: '나의 수락/거절 비율을 확인하세요',
-          action: () => router.push('/matching-results')
-        }
+          action: () => router.push('/riveiws')
+        },//리뷰로 변경
       ]
     },
     {

@@ -5,33 +5,40 @@ import { DocumentCard } from './DocumentCard';
 
 const requiredDocuments = [
   {
-    id: 'identity',
-    title: '신분증',
-    description: '주민등록증, 운전면허증, 여권 중 1개',
-    icon: '🆔',
+    id: 'family_register',
+    title: '가족관계증명서',
+    description: '본인 기준 상세 가족관계증명서',
+    icon: '👨‍👩‍👧‍👦',
     required: true,
-    examples: ['주민등록증 앞면', '운전면허증', '여권 사진페이지']
+    examples: ['가족관계증명서(상세)', '본인 기준으로 발급된 것']
   },
   {
-    id: 'income',
-    title: '소득증명서',
-    description: '재직증명서, 소득금액증명원, 급여명세서 중 1개',
-    icon: '💼',
+    id: 'resident_register',
+    title: '주민등록등본',
+    description: '세대주 및 세대원이 기재된 주민등록등본',
+    icon: '🏠',
     required: true,
-    examples: ['재직증명서', '소득금액증명원', '최근 3개월 급여명세서']
+    examples: ['주민등록등본', '세대주 및 세대원 기재', '최근 3개월 이내 발급']
   },
   {
-    id: 'education',
-    title: '학력증명서',
-    description: '졸업증명서, 재학증명서',
-    icon: '🎓',
+    id: 'marriage_certificate',
+    title: '혼인관계증명서',
+    description: '혼인신고접수증명서 또는 혼인관계증명서',
+    icon: '💒',
     required: false,
-    examples: ['졸업증명서', '재학증명서', '학위증']
+    examples: ['혼인관계증명서', '혼인신고접수증명서', '기혼자만 해당']
   }
 ];
 
+interface SubmittedDocument {
+  type: string;
+  url?: string;
+  filename?: string;
+  status?: string;
+}
+
 interface DocumentUploadSectionProps {
-  submittedDocuments: any[];
+  submittedDocuments: SubmittedDocument[];
   uploadingDocuments: string[];
   onDocumentUpload: (documentType: string, file: File) => void;
   onDocumentDelete: (documentType: string) => void;
@@ -77,8 +84,10 @@ export const DocumentUploadSection = ({
         </h4>
         <ul className="text-orange-200 text-sm space-y-1">
           <li>• 서류는 선명하고 글자가 잘 보이도록 촬영해주세요</li>
-          <li>• 개인정보가 포함된 부분은 안전하게 보관됩니다</li>
-          <li>• 허위 서류 제출 시 서비스 이용이 제한될 수 있습니다</li>
+          <li>• 가족관계증명서는 본인 기준으로 발급받은 것만 인정됩니다</li>
+          <li>• 주민등록등본은 최근 3개월 이내 발급된 것만 유효합니다</li>
+          <li>• 혼인관계증명서는 기혼자만 제출하시면 됩니다</li>
+          <li>• 개인정보는 안전하게 암호화되어 보관됩니다</li>
           <li>• 서류 검토에는 1-3일 정도 소요됩니다</li>
         </ul>
       </div>

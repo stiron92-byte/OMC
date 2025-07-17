@@ -30,6 +30,7 @@ export const useBaseSteps = () => {
     { id: 'user_id', question: '사용하실\n아이디를 입력해주세요', type: 'text', placeholder: '영문, 숫자 조합 6자 이상', icon: '🆔', field: 'user_id' },
     { id: 'password', question: '안전한 비밀번호를\n설정해주세요', type: 'password', placeholder: '영문, 숫자, 특수문자 조합 8자 이상', icon: '🔒', field: 'password' },
     { id: 'confirmPassword', question: '비밀번호를\n다시 한번 입력해주세요', type: 'password', placeholder: '위와 동일하게 입력해주세요', icon: '🔒', field: 'confirmPassword' },
+    { id: 'nickname', question: '사용하실\n닉네임을 입력해주세요', type: 'text', placeholder: '다른 사용자에게 보여질 이름', icon: '😊', field: 'nickname' },
     { id: 'phone_number', question: '휴대폰 번호를\n입력해주세요', type: 'tel', placeholder: '010-1234-5678', icon: '📱', field: 'phone_number', hasVerification: true },
     { id: 'birthdate', question: '생년월일을\n입력해주세요', type: 'text', placeholder: '주민번호 앞 6자리 (예: 650130)', icon: '📅', field: 'birthdate' },
     { id: 'height', question: '키가\n어떻게 되세요?', type: 'height', icon: '📏', field: 'height', options: heightOptions },

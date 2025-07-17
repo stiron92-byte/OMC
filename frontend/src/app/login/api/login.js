@@ -1,4 +1,144 @@
 import { http } from '@/lib/httpClient';
+import { getFCMToken } from '@/lib/firebase';
+
+// 디바이스 정보 생성 함수
+const getDeviceInfo = () => {
+  if (typeof window !== 'undefined') {
+    const userAgent = navigator.userAgent;
+    const platform = navigator.platform;
+    
+    // OS 타입 감지
+    let osType = 'web';
+    if (userAgent.includes('Android')) osType = 'android';
+    else if (userAgent.includes('iPhone') || userAgent.includes('iPad')) osType = 'ios';
+    else if (userAgent.includes('Windows')) osType = 'windows';
+    else if (userAgent.includes('Mac')) osType = 'macos';
+    else if (userAgent.includes('Linux')) osType = 'linux';
+    
+    return {
+      osType,
+      deviceInfo: `${platform} - ${userAgent.split('(')[1]?.split(')')[0] || 'Unknown Browser'}`,
+      appVersion: process.env.NEXT_PUBLIC_APP_VERSION || '1.0.0'
+    };
+  }
+  return {
+    osType: 'web',
+    deviceInfo: 'Unknown Device',
+    appVersion: '1.0.0'
+  };
+};
+
+// 고유 디바이스 ID 생성 함수
+const generateDeviceId = () => {
+  if (typeof window !== 'undefined') {
+    // 기존 디바이스 ID가 있으면 재사용
+    let deviceId = localStorage.getItem('device_id');
+    if (deviceId) {
+      return deviceId;
+    }
+    
+    // 새 디바이스 ID 생성 (브라우저 정보 기반)
+    const userAgent = navigator.userAgent;
+    const screenInfo = `${screen.width}x${screen.height}`;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const timestamp = Date.now();
+    
+    // 간단한 해시 생성
+    const rawString = `${userAgent}-${screenInfo}-${timezone}-${timestamp}`;
+    const hash = btoa(rawString).replace(/[+/=]/g, '').substring(0, 16);
+    deviceId = `web_${hash}`;
+    
+    // 로컬 스토리지에 저장
+    localStorage.setItem('device_id', deviceId);
+    return deviceId;
+  }
+  return `web_${Date.now()}`;
+};
+
+/**
+ * 디바이스 등록 API 호출 함수
+ * POST /api/v1/user-devices/register
+ * @param {Object} options - 등록 옵션
+ * @param {string} [options.fcmToken] - FCM 토큰 (자동 가져오기 시도)
+ * @param {string} [options.deviceId] - 디바이스 ID (자동 생성)
+ * @returns {Promise<Object>} API 응답 데이터
+ */
+export const registerDevice = async (options = {}) => {
+  try {
+    console.log('🔔 디바이스 등록 API 호출 시작');
+    
+    const { osType, appVersion } = getDeviceInfo();
+    
+    // FCM 토큰 가져오기 (firebase.ts 사용)
+    let fcmToken = options.fcmToken;
+    if (!fcmToken) {
+      try {
+        console.log('🔑 FCM 토큰 가져오기 시도...');
+        fcmToken = await getFCMToken();
+        if (fcmToken) {
+          console.log('✅ FCM 토큰 획득 성공');
+        } else {
+          console.warn('⚠️ FCM 토큰 획득 실패, 빈 토큰으로 진행');
+          fcmToken = '';
+        }
+      } catch (error) {
+        console.warn('⚠️ FCM 토큰 가져오기 실패:', error);
+        fcmToken = '';
+      }
+    }
+    
+    // 디바이스 ID 생성
+    const deviceId = options.deviceId || generateDeviceId();
+    
+    // API 요청 데이터 구성
+    const requestData = {
+      device_id: deviceId,
+      fcm_token: fcmToken,
+      os_type: osType,
+      app_version: appVersion
+    };
+    
+    console.log('🔔 디바이스 등록 전송 데이터:', {
+      device_id: deviceId,
+      fcm_token: fcmToken ? `${fcmToken.substring(0, 20)}...` : 'empty',
+      os_type: osType,
+      app_version: appVersion
+    });
+    
+    // 인증이 필요한 API이므로 httpAuth 사용
+    const { httpAuth } = await import('@/lib/httpClient');
+    const response = await httpAuth.post('/api/v1/user-devices/register', requestData);
+    
+    console.log('✅ 디바이스 등록 API 응답:', response);
+    
+    // FCM 토큰을 TokenManager에 저장
+    if (fcmToken && typeof window !== 'undefined' && window.__tokenManager) {
+      window.__tokenManager.setFCMToken(fcmToken);
+      
+      // 서버에서 반환한 디바이스 ID가 있으면 저장
+      if (response.data?.device_id) {
+        window.__tokenManager.setFCMDeviceId(response.data.device_id);
+      }
+    }
+    
+    return response.data;
+  } catch (error) {
+    console.error('❌ 디바이스 등록 API 오류:', error);
+    console.error('❌ 오류 응답:', error.response?.data);
+    console.error('❌ 오류 상태:', error.response?.status);
+    
+    if (error.response) {
+      const errorMessage = error.response.data?.message || 
+                          error.response.data?.error || 
+                          '디바이스 등록에 실패했습니다.';
+      throw new Error(errorMessage);
+    } else if (error.request) {
+      throw new Error('서버에 연결할 수 없습니다. 네트워크를 확인해주세요.');
+    } else {
+      throw new Error(`디바이스 등록 오류: ${error.message}`);
+    }
+  }
+};
 
 /**
  * 로그인 API 호출 함수
@@ -13,21 +153,13 @@ export const login = async (loginData) => {
   try {
     console.log('🚀 로그인 API 호출 시작');
     
-    // 디바이스 정보 자동 생성 (브라우저 정보)
-    const getDeviceInfo = () => {
-      if (typeof window !== 'undefined') {
-        const userAgent = navigator.userAgent;
-        const platform = navigator.platform;
-        return `${platform} - ${userAgent.split('(')[1]?.split(')')[0] || 'Unknown Browser'}`;
-      }
-      return 'Unknown Device';
-    };
+    const deviceData = getDeviceInfo();
     
     // API 요청 데이터 구성 (서버 예상 필드명에 맞춤)
     const requestData = {
       user_id: loginData.id,
       password: loginData.password,
-      device_info: loginData.device_info || getDeviceInfo()
+      device_info: loginData.device_info || deviceData.deviceInfo
     };
     
     console.log('🚀 전송할 데이터:', { user_id: loginData.id, password: '***', device_info: requestData.device_info }); // 비밀번호는 로그에서 숨김

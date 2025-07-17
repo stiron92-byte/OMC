@@ -18,7 +18,7 @@ const MyPage = () => {
   const { shouldShowContent, loading: authLoading } = useProtectedRoute();
   
   // 커스텀 훅 사용
-  const userInfo = useUserProfile();
+  const { userInfo, loading: _profileLoading, error: _profileError, refetch: _refetch } = useUserProfile();
   const { showHeartDetails, handleShowHeartDetails, handleCloseHeartDetails } = useHeartModal();
 
   useEffect(() => {

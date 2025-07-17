@@ -476,37 +476,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
       startSessionTimer();
 
-      // FCM 토큰 등록 (백그라운드에서 실행)
-      try {
-        const { getFCMToken } = await import('@/lib/firebase');
-        const fcmToken = await getFCMToken();
-        
-        if (fcmToken && userCode) {
-          TokenManager.setFCMToken(fcmToken);
+      // 🔔 디바이스 등록 (FCM 토큰 포함) - 백그라운드에서 실행
+      setTimeout(async () => {
+        try {
+          console.log('🔔 로그인 성공 후 디바이스 등록 시작');
+          const { registerDevice } = await import('../api/login');
           
-          // 백엔드에 FCM 토큰 등록 (최신 방식)
-          const { httpAuth } = await import('@/lib/httpClient');
-          const deviceData = {
-            device_id: `web_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-            fcm_token: fcmToken,
-            os_type: 'web',
-            app_version: '1.0.0',
-          };
+          const deviceRegistrationResult = await registerDevice();
+          console.log('✅ 디바이스 등록 성공:', deviceRegistrationResult);
           
-          console.log('📤 FCM 디바이스 등록 요청 (회원가입 아님):', deviceData);
-          
-          const response = await httpAuth.post('/api/v1/user-devices/register', deviceData);
-          
-          if (response.data && response.data.device_id) {
-            TokenManager.setFCMDeviceId(response.data.device_id);
-            console.log('✅ FCM 디바이스 등록 성공 (회원가입 아님):', response.data.device_id);
+          // 안전한 타입 체크
+          if (deviceRegistrationResult && typeof deviceRegistrationResult === 'object' && 
+              'device_id' in deviceRegistrationResult && deviceRegistrationResult.device_id) {
+            TokenManager.setFCMDeviceId(Number(deviceRegistrationResult.device_id));
+            console.log('✅ FCM 디바이스 등록 성공:', deviceRegistrationResult.device_id);
           } else {
             console.warn('⚠️ FCM 디바이스 등록 실패: 디바이스 ID를 받지 못했습니다.');
           }
+        } catch (fcmError) {
+          console.warn('⚠️ FCM 토큰 등록 중 오류:', fcmError);
         }
-      } catch (fcmError) {
-        console.warn('⚠️ FCM 토큰 등록 중 오류:', fcmError);
-      }
+      }, 100); // 100ms 후 실행
 
       return {
         success: true,
@@ -763,16 +753,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const token = TokenManager.getAccessToken();
       if (token) {
         console.log('🔄 페이지 로드: 저장된 토큰 발견, 인증 상태 복원 시도');
+        
+        // 초기 복원 시작 시 로딩 상태 설정
+        dispatch({ type: 'SET_LOADING', payload: true });
+        
         try {
           await checkAuth();
+          console.log('✅ 인증 상태 복원 완료');
         } catch (error) {
           console.error('🔄 인증 상태 복원 실패:', error);
           // 토큰이 유효하지 않으면 정리
           TokenManager.clearTokens();
           dispatch({ type: 'LOGOUT' });
+        } finally {
+          // 복원 과정 완료 후 로딩 상태 해제
+          dispatch({ type: 'SET_LOADING', payload: false });
         }
       } else {
         console.log('🔄 페이지 로드: 저장된 토큰 없음');
+        // 토큰이 없으면 즉시 로딩 완료
+        dispatch({ type: 'SET_LOADING', payload: false });
       }
     };
 

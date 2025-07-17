@@ -11,6 +11,12 @@ const validationRules = {
     pattern: /^[가-힣a-zA-Z\s]+$/, // 한글, 영문, 공백만 허용
     required: true
   },
+  nickname: {
+    minLength: 2,
+    maxLength: 12,
+    pattern: /^[가-힣a-zA-Z0-9_]+$/, // 한글, 영문, 숫자, 언더스코어 허용
+    required: true
+  },
   user_id: {
     minLength: 6,
     maxLength: 20,
@@ -55,6 +61,12 @@ const errorMessages = {
     minLength: '이름은 최소 2글자 이상 입력해주세요.',
     maxLength: '이름은 최대 10글자까지 입력 가능합니다.',
     pattern: '이름은 한글 또는 영문만 입력 가능합니다.'
+  },
+  nickname: {
+    required: '닉네임을 입력해주세요.',
+    minLength: '닉네임은 최소 2글자 이상 입력해주세요.',
+    maxLength: '닉네임은 최대 12글자까지 입력 가능합니다.',
+    pattern: '닉네임은 한글, 영문, 숫자, _만 사용 가능합니다.'
   },
   user_id: {
     required: '아이디를 입력해주세요.',
