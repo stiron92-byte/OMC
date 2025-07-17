@@ -41,10 +41,8 @@ def get_mypage_info(db: Session, user_code: str):
         return None
     
     # like_count 계산 (빈값이면 0으로 처리)
-    like_count = db.query(UserReview).filter(
-        UserReview.target_user_code == user_code,
-        UserReview.review_type == 'like'
-    ).count() or 0
+    review = db.query(UserReview).filter(UserReview.user_code == user_code).first()
+    like_count = review.like_count if review else 0
     
     age = get_age_from_birthdate(user.birthdate)
     return {
