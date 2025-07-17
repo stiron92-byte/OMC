@@ -61,6 +61,7 @@ def create_user_signup(db: Session, signup_data) -> dict:
             user_id=signup_data.users.user_id,
             password=hashed_password,
             name=signup_data.users.name,
+            nickname=signup_data.users.nickname,
             phone_number=signup_data.users.phone_number,
             gender=signup_data.users.gender,
             birthdate=signup_data.users.birthdate
@@ -118,6 +119,7 @@ def create_user_signup(db: Session, signup_data) -> dict:
         return {
             "user_code": user_code,
             "name": signup_data.users.name,
+            "nickname": signup_data.users.nickname,
             "phone_number": signup_data.users.phone_number,
             "gender": signup_data.users.gender,
             "birthdate": signup_data.users.birthdate,
@@ -127,6 +129,10 @@ def create_user_signup(db: Session, signup_data) -> dict:
     except Exception as e:
         db.rollback()
         raise e
+
+def check_nickname_exists(db: Session, nickname: str) -> bool:
+    user = db.query(Users).filter(Users.nickname == nickname).first()
+    return user is not None
 
 def get_user(db: Session, user_id: int) -> Optional[Users]:
     return db.query(Users).filter(Users.user_id == user_id).first()

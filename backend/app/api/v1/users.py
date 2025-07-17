@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from app.schemas.user import UserSignUp, UserSignUpResponse, UserInfoResponse, UserIdCheckRequest, UserIdCheckResponse
-from app.crud.users import create_user_signup, get_user_by_code, get_user_with_profile_and_preferences, check_user_id_exists
+from app.crud.users import create_user_signup, get_user_by_code, get_user_with_profile_and_preferences, check_user_id_exists, check_nickname_exists
 from app.database import get_db
 from app.services.auth_service import get_current_user
 from app.services.user_stage_service import user_stage_service
@@ -32,6 +32,18 @@ def check_user_id(user_id_check: UserIdCheckRequest, db: Session = Depends(get_d
         exists=exists,
         available=not exists
     )
+
+@router.post("/check-nickname")
+def check_nickname_api(data: dict, db: Session = Depends(get_db)):
+    """
+    닉네임 중복 체크 API
+    body: {"nickname": "xxx"}
+    """
+    nickname = data.get("nickname")
+    if not nickname:
+        raise HTTPException(status_code=400, detail="닉네임을 입력하세요.")
+    exists = check_nickname_exists(db, nickname)
+    return {"nickname": nickname, "exists": exists, "available": not exists}
 
 @router.get("/userinfo/{user_code}", response_model=UserInfoResponse)
 def get_user_info(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):

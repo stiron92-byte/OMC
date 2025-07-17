@@ -6,6 +6,7 @@ signup_example = {
         "user_id": "testuser",
         "password": "TestPassword123!",
         "name": "홍길동",
+        "nickname": "hong123",
         "phone_number": "01012345678",
         "gender": "male",
         "birthdate": "1990-01-01"

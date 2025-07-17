@@ -18,6 +18,7 @@ class Users(Base):
     user_id = Column(String(20))
     password = Column(String(225), nullable=False)
     name = Column(String(50), nullable=False)
+    nickname = Column(String(50), unique=True, nullable=False)
     phone_number = Column(String(20), nullable=False, unique=True)
     gender = Column(Enum('male', 'female'), nullable=False)
     birthdate = Column(Date, nullable=False)

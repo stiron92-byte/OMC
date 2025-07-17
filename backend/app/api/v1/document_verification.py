@@ -2,7 +2,7 @@
 서류 검증 API 엔드포인트
 """
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Form
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.auth_service import get_current_user
@@ -12,7 +12,9 @@ from app.schemas.document_verification import (
     DocumentUploadResponse,
     DocumentStatusResponse,
     DocumentListResponse,
-    DocumentVerificationRequest
+    DocumentVerificationRequest,
+    DocumentUploadRequest,
+    DocumentTypeEnum
 )
 from app.models.user_documents import DocumentType
 import logging
@@ -24,13 +26,13 @@ router = APIRouter(prefix="/document-verification", tags=["document-verification
 @router.post("/upload", response_model=DocumentUploadResponse)
 async def upload_document(
     request: Request,
-    document_type: DocumentType,
+    document_type: DocumentTypeEnum = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: str = Depends(get_current_user)
 ):
     """
-    서류 업로드 및 검증 시작
+    서류 업로드 및 검증 시작 (document_type을 쿼리스트링이 아닌 body/form-data로 받음)
     """
     try:
         # 클라이언트 정보 추출
@@ -43,7 +45,7 @@ async def upload_document(
         result = await document_verification_service.upload_document(
             file=file,
             user_code=current_user,
-            document_type=document_type,
+            document_type=document_type.value,
             db=db,
             ip_address=ip_address,
             user_agent=user_agent
