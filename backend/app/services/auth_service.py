@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from app.models.users import Users
 from app.models.refresh_tokens import RefreshToken
+from app.database import get_db
 
 SECRET_KEY = "your-secret-key"  # 실제 운영에서는 환경 변수로 관리
 ALGORITHM = "HS256"
@@ -72,16 +73,15 @@ def get_valid_refresh_token(db: Session, token: str):
     ).first()
     return db_token
 
-def get_current_user(token: str = Depends(oauth2_scheme)):
-    print("TOKEN:", token)
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        print("PAYLOAD:", payload)
         user_id = payload.get("sub")
-        print("USER_ID:", user_id)
         if user_id is None:
             raise HTTPException(status_code=401, detail="Invalid token")
-        return user_id
-    except JWTError as e:
-        print("JWT ERROR:", e)
+        user = db.query(Users).filter(Users.user_id == user_id).first()
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        return user
+    except JWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
