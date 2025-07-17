@@ -92,6 +92,7 @@ def get_user_info(user_code: str, db: Session = Depends(get_db), current_user: s
         "user_code": user.user_code,
         "user_id": user.user_id,
         "name": user.name,
+        "nickname": user.nickname,
         "phone_number": user.phone_number,
         "gender": user.gender,
         "birthdate": user.birthdate,
