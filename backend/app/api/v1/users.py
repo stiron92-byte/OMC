@@ -46,7 +46,7 @@ def check_nickname_api(data: dict, db: Session = Depends(get_db)):
     return {"nickname": nickname, "exists": exists, "available": not exists}
 
 @router.get("/userinfo/{user_code}", response_model=UserInfoResponse)
-def get_user_info(user_code: str, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)):
+def get_user_info(user_code: str, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     """
     사용자 정보 조회 API
     - user_code로 사용자 정보를 조회합니다

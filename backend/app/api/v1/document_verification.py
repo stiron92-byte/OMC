@@ -29,7 +29,7 @@ async def upload_document(
     document_type: DocumentTypeEnum = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     서류 업로드 및 검증 시작 (document_type을 쿼리스트링이 아닌 body/form-data로 받음)
@@ -39,13 +39,17 @@ async def upload_document(
         ip_address = request.client.host
         user_agent = request.headers.get("user-agent")
         
-        logger.info(f"Document upload request: user={current_user}, type={document_type.value}, file={file.filename}")
+        logger.info(f"Document upload request: user={current_user.user_code}, type={document_type.value}, file={file.filename}")
+        
+        # DocumentTypeEnum을 DocumentType으로 변환
+        from app.models.user_documents import DocumentType
+        model_document_type = DocumentType(document_type.value)
         
         # 서류 업로드 및 검증
         result = await document_verification_service.upload_document(
             file=file,
-            user_code=current_user,
-            document_type=document_type.value,
+            user_code=current_user.user_code,
+            document_type=model_document_type,
             db=db,
             ip_address=ip_address,
             user_agent=user_agent
@@ -53,9 +57,9 @@ async def upload_document(
         
         # 3단계: 필수요청 서류 검증 완료 처리
         if result["success"] and result.get("verification_result", {}).get("status") == "verified":
-            stage_result = user_stage_service.complete_document_verification(db, current_user)
+            stage_result = user_stage_service.complete_document_verification(db, current_user.user_code)
             if stage_result["success"]:
-                print(f"User {current_user} completed document verification stage")
+                print(f"User {current_user.user_code} completed document verification stage")
         
         return DocumentUploadResponse(
             success=result["success"],
@@ -75,16 +79,16 @@ async def upload_document(
 async def get_document_status(
     document_id: str,
     db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     서류 검증 상태 조회
     """
     try:
-        logger.info(f"Document status request: user={current_user}, document_id={document_id}")
+        logger.info(f"Document status request: user={current_user.user_code}, document_id={document_id}")
         
         result = await document_verification_service.get_document_status(
-            user_code=current_user,
+            user_code=current_user.user_code,
             document_id=document_id,
             db=db
         )
@@ -100,16 +104,16 @@ async def get_document_status(
 @router.get("/list", response_model=DocumentListResponse)
 async def list_user_documents(
     db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     사용자의 모든 서류 목록 조회
     """
     try:
-        logger.info(f"Document list request: user={current_user}")
+        logger.info(f"Document list request: user={current_user.user_code}")
         
         result = await document_verification_service.list_user_documents(
-            user_code=current_user,
+            user_code=current_user.user_code,
             db=db
         )
         
@@ -125,13 +129,13 @@ async def list_user_documents(
 async def verify_document_manually(
     request: DocumentVerificationRequest,
     db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     수동 서류 검증 (관리자용)
     """
     try:
-        logger.info(f"Manual verification request: user={current_user}, document_id={request.document_id}")
+        logger.info(f"Manual verification request: user={current_user.user_code}, document_id={request.document_id}")
         
         # 관리자 권한 확인 (실제 구현에서는 권한 체크 로직 필요)
         # if not is_admin(current_user):
@@ -162,13 +166,13 @@ async def verify_document_manually(
 async def delete_document(
     document_id: str,
     db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     서류 삭제 (소프트 삭제)
     """
     try:
-        logger.info(f"Document delete request: user={current_user}, document_id={document_id}")
+        logger.info(f"Document delete request: user={current_user.user_code}, document_id={document_id}")
         
         from app.models.user_documents import UserDocuments
         from datetime import datetime
@@ -176,7 +180,7 @@ async def delete_document(
         # 서류 조회
         document = db.query(UserDocuments).filter(
             UserDocuments.document_id == document_id,
-            UserDocuments.user_code == current_user,
+            UserDocuments.user_code == current_user.user_code,
             UserDocuments.deleted_at.is_(None)
         ).first()
         
@@ -189,7 +193,7 @@ async def delete_document(
         
         # 로그 기록
         await document_verification_service._log_action(
-            db, current_user, document_id, "DELETED",
+            db, current_user.user_code, document_id, "DELETED",
             {"reason": "user_request"}
         )
         
@@ -210,13 +214,13 @@ async def get_verification_logs(
     document_id: Optional[str] = None,
     limit: int = 100,
     db: Session = Depends(get_db),
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     서류 검증 로그 조회 (관리자용)
     """
     try:
-        logger.info(f"Verification logs request: user={current_user}, document_id={document_id}")
+        logger.info(f"Verification logs request: user={current_user.user_code}, document_id={document_id}")
         
         # 관리자 권한 확인 (실제 구현에서는 권한 체크 로직 필요)
         # if not is_admin(current_user):

@@ -252,12 +252,23 @@ async def join_matching_queue(user: Users = Depends(get_current_user), db: Sessi
     
     matching_service = MatchingService(db)
     
+    # 나이 계산
+    from datetime import datetime
+    age = datetime.now().year - user.birthdate.year
+    if datetime.now().month < user.birthdate.month or (datetime.now().month == user.birthdate.month and datetime.now().day < user.birthdate.day):
+        age -= 1
+    
+    # 프로필 정보 가져오기
+    profile = user.profile
+    location = profile.location if profile else None
+    avatar = profile.profile_photo_url if profile else None
+    
     user_data = {
         "name": user.name,
-        "age": user.age,
+        "age": age,
         "gender": user.gender,
-        "location": user.location,
-        "avatar": user.profile_image_url
+        "location": location,
+        "avatar": avatar
     }
     
     await matching_service.add_user_to_queue(user.user_code, user_data)

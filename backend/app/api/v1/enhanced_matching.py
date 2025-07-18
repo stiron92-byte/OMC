@@ -24,7 +24,7 @@ router = APIRouter()
 @router.post("/start", response_model=EnhancedMatchingStartResponse)
 async def start_enhanced_matching(
     request: MatchingRequestSchema,
-    current_user: str = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -35,9 +35,9 @@ async def start_enhanced_matching(
     - FCM 푸시 발송
     """
     try:
-        logger.info(f"[API] About to call enhanced_matching_service.start_matching_process with user: {current_user}")
+        logger.info(f"[API] About to call enhanced_matching_service.start_matching_process with user: {current_user.user_code}")
         result = await enhanced_matching_service.start_matching_process(
-            requester_code=current_user,
+            requester_code=current_user.user_code,
             db=db
         )
         logger.info(f"[API] Service returned result: {result}")
@@ -72,7 +72,7 @@ async def start_enhanced_matching(
 @router.post("/respond")
 async def respond_to_enhanced_matching(
     request: MatchingResponseSchema,
-    current_user: str = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -84,7 +84,7 @@ async def respond_to_enhanced_matching(
     try:
         result = await enhanced_matching_service.handle_candidate_response(
             matching_id=request.matching_id,
-            candidate_code=current_user,
+            candidate_code=current_user.user_code,
             response=request.response,
             db=db
         )
@@ -122,7 +122,7 @@ async def respond_to_enhanced_matching(
 @router.post("/requester-decision")
 async def handle_requester_decision(
     request: RequesterDecisionSchema,
-    current_user: str = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -134,7 +134,7 @@ async def handle_requester_decision(
     try:
         result = await enhanced_matching_service.handle_requester_decision(
             matching_id=request.matching_id,
-            requester_code=current_user,
+            requester_code=current_user.user_code,
             target_candidate_code=request.candidate_code,
             decision=request.decision,
             db=db
@@ -165,7 +165,7 @@ async def handle_requester_decision(
 @router.get("/session/{matching_id}", response_model=SessionStatusResponse)
 async def get_enhanced_session_status(
     matching_id: str,
-    current_user: str = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -190,8 +190,8 @@ async def get_enhanced_session_status(
         session_data = json.loads(session_data_str)
         
         # 권한 체크: 요청자 또는 후보자만 조회 가능
-        if (current_user != session_data["requester_code"] and 
-            current_user not in session_data["candidate_codes"]):
+        if (current_user.user_code != session_data["requester_code"] and 
+            current_user.user_code not in session_data["candidate_codes"]):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="이 매칭 세션에 접근할 권한이 없습니다."
@@ -227,7 +227,7 @@ async def get_enhanced_session_status(
 
 @router.get("/my-excluded-users")
 async def get_my_excluded_users(
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     내가 제외한 사용자 목록 조회
@@ -235,7 +235,7 @@ async def get_my_excluded_users(
     - 30일간 보관
     """
     try:
-        excluded_users = await enhanced_matching_service._get_excluded_users(current_user)
+        excluded_users = await enhanced_matching_service._get_excluded_users(current_user.user_code)
         
         return {
             "success": True,
@@ -253,7 +253,7 @@ async def get_my_excluded_users(
 
 @router.post("/admin/check-timeouts")
 async def admin_check_timeouts(
-    current_user: str = Depends(get_current_user),
+    current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -278,7 +278,7 @@ async def admin_check_timeouts(
 @router.delete("/admin/clear-excluded/{user_code}")
 async def admin_clear_excluded_users(
     user_code: str,
-    current_user: str = Depends(get_current_user)
+    current_user = Depends(get_current_user)
 ):
     """
     관리자용: 특정 사용자의 제외 목록 초기화

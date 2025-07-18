@@ -10,7 +10,7 @@ from app.schemas.user_devices import (
     DeviceRegistrationResponse
 )
 from app.crud import user_devices as crud
-from app.api.v1.auth import get_current_user
+from app.services.auth_service import get_current_user
 from app.models.users import Users
 
 router = APIRouter(prefix="/user-devices", tags=["user-devices"])

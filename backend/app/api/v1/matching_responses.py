@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from pydantic import BaseModel, Field
 from app.database import get_db
-from app.api.v1.auth import get_current_user
+from app.services.auth_service import get_current_user
 from app.models.users import Users
 from app.services.matching_response_service import matching_response_service
 import logging
