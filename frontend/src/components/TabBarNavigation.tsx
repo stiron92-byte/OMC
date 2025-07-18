@@ -21,8 +21,8 @@ export default function TabBarNavigation() {
     );
     if (partialMatch) return partialMatch.id;
     
-    // 기본값
-    return tabItems[0]?.id || 'home';
+    // 탭바에 없는 페이지일 때는 아무 탭도 활성화하지 않음
+    return '';
   };
 
   const activeTab = getActiveTab();

@@ -28,7 +28,6 @@ export const useInterestKeywords = () => {
   // priority_code에 따른 아이콘과 색상 매핑
   const getKeywordStyle = (priorityCode: string) => {
     const styleMap: Record<string, { icon: string; color: string; id: string }> = {
-      'AGE': { icon: '👤', color: 'from-blue-500 to-blue-600', id: 'age' },
       'height_ranges': { icon: '📏', color: 'from-purple-500 to-purple-600', id: 'height' },
       'weight_ranges': { icon: '⚖️', color: 'from-green-500 to-green-600', id: 'weight' },
       'location_types': { icon: '📍', color: 'from-pink-500 to-pink-600', id: 'location' },
@@ -79,7 +78,6 @@ export const useInterestKeywords = () => {
         
         // 에러 발생 시 기본 키워드 옵션 사용
         const fallbackKeywords: KeywordItem[] = [
-          { id: 'age', label: '나이', icon: '👤', color: 'from-blue-500 to-blue-600', apiField: 'AGE', sortOrder: 1 },
           { id: 'height', label: '키', icon: '📏', color: 'from-purple-500 to-purple-600', apiField: 'height_ranges', sortOrder: 2 },
           { id: 'location', label: '지역', icon: '📍', color: 'from-pink-500 to-pink-600', apiField: 'location_types', sortOrder: 4 },
           { id: 'job', label: '직업', icon: '💼', color: 'from-cyan-500 to-cyan-600', apiField: 'job_categories', sortOrder: 10 },

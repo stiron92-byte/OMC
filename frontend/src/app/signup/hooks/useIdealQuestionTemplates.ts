@@ -29,13 +29,6 @@ export const useIdealQuestionTemplates = () => {
 
   // 기본 템플릿 정의 (API 데이터와 매핑용)
   const baseTemplates: Record<string, QuestionTemplate> = {
-    AGE: { 
-      question: '선호하는 상대방의\n나이 범위는?', 
-      icon: '👤', 
-      field: 'idealAge', 
-      options: ['40대 초반 (40-44세)', '40대 후반 (45-49세)', '50대 초반 (50-54세)', '50대 후반 (55-59세)', '60대 이상', '나이 상관없음'] 
-    },
-    
     height_ranges: { 
       question: '선호하는 상대방의\n키는?', 
       icon: '📏', 

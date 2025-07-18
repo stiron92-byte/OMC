@@ -132,7 +132,7 @@ export const ProfileActions = ({ userInfo, authUser }: ProfileActionsProps) => {
           title: '이상형 설정',
           description: '이상형 및 매칭 조건',
           color: 'from-indigo-500 to-purple-500',
-          action: () => router.push('/matching/settings')
+          action: () => router.push('/profile/preferenceeidt')
         },
         {
           icon: Star,

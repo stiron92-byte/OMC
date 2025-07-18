@@ -121,31 +121,31 @@ export const JobStep = ({
           {/* 하위 직업이 없어서 메인 직업만 선택된 경우 또는 하위 직업 목록이 있는 경우 */}
           {!currentJobDetail && (
             <>
-              {/* 하위 직업 로딩 중 */}
+          {/* 하위 직업 로딩 중 */}
               {jobOptions[getJobDisplayName(currentJob)] === undefined && (
-                <div className="text-center py-4">
+            <div className="text-center py-4">
                   <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-white mb-2"></div>
-                  <div className="text-gray-300">하위 직업을 불러오는 중...</div>
-                </div>
-              )}
-              
-              {/* 하위 직업 목록 */}
+              <div className="text-gray-300">하위 직업을 불러오는 중...</div>
+            </div>
+          )}
+          
+          {/* 하위 직업 목록 */}
               {jobOptions[getJobDisplayName(currentJob)]?.length > 0 && 
                 jobOptions[getJobDisplayName(currentJob)]?.map((jobDetail) => (
-                  <button
-                    key={jobDetail}
-                    onClick={() => {
-                      onInputChange(jobDetailField, jobDetail);
-                      setTimeout(() => onNextStep(), 300);
-                    }}
-                    className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
-                      currentJobDetail === jobDetail
-                        ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
-                        : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-                    }`}
-                  >
-                    {jobDetail}
-                  </button>
+            <button
+              key={jobDetail}
+              onClick={() => {
+                onInputChange(jobDetailField, jobDetail);
+                setTimeout(() => onNextStep(), 300);
+              }}
+              className={`w-full p-4 text-left rounded-2xl transition-all duration-200 backdrop-blur-md border ${
+                currentJobDetail === jobDetail
+                  ? 'bg-pink-600 text-white transform scale-[1.02] border-pink-500'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+              }`}
+            >
+              {jobDetail}
+            </button>
                 ))
               }
             </>

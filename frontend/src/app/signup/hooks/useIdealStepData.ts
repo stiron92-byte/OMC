@@ -52,20 +52,6 @@ export const useIdealStepData = (selectedKeywords: string[], priorityCodeMap: Re
     return apiMap[priorityCode];
   };
 
-  // 나이 옵션 생성 (API가 없으므로 하드코딩)
-  const getAgeOptions = () => [
-    '20-25세',
-    '26-30세',
-    '31-35세',
-    '36-40세',
-    '41-45세',
-    '46-50세',
-    '51-55세',
-    '56-60세',
-    '60세 이상',
-    '나이 상관없음'
-  ];
-
   useEffect(() => {
     const fetchDataForKeywords = async () => {
       const newData: IdealStepData = {};
@@ -88,25 +74,20 @@ export const useIdealStepData = (selectedKeywords: string[], priorityCodeMap: Re
         try {
           let options: string[] = [];
 
-          if (priorityCode === 'AGE') {
-            // 나이는 API가 없으므로 하드코딩된 옵션 사용
-            options = getAgeOptions();
-          } else {
-            // 다른 경우는 API 호출
-            const apiFunction = getApiFunction(priorityCode);
+          // API 호출
+          const apiFunction = getApiFunction(priorityCode);
+          
+          if (apiFunction) {
+            const apiData = await apiFunction() as ApiDataItem[];
             
-            if (apiFunction) {
-              const apiData = await apiFunction() as ApiDataItem[];
-              
-              // API 응답을 옵션 배열로 변환
-              options = apiData
-                .filter(item => item.is_active !== false) // is_active가 false가 아닌 것들만
-                .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) // sort_order로 정렬
-                .map(item => item.display_name);
-            } else {
-              console.warn(`⚠️ priority_code ${priorityCode}에 대한 API 함수를 찾을 수 없습니다.`);
-              options = ['선택 불가'];
-            }
+            // API 응답을 옵션 배열로 변환
+            options = apiData
+              .filter(item => item.is_active !== false) // is_active가 false가 아닌 것들만
+              .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) // sort_order로 정렬
+              .map(item => item.display_name);
+          } else {
+            console.warn(`⚠️ priority_code ${priorityCode}에 대한 API 함수를 찾을 수 없습니다.`);
+            options = ['선택 불가'];
           }
 
           newData[keywordId] = {

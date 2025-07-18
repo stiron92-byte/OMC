@@ -235,7 +235,6 @@ export const useFormData = () => {
     // 이상형 정보
     idealKeywords: [] as string[],
     user_ideal_preferences: {} as Record<string, string>,
-    idealAge: '',
     idealHeight: '',
     idealPersonality: '',
     idealJob: '',

@@ -31,7 +31,6 @@ interface FormData {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
   idealKeywords?: string[];
-  ideal_age_value?: string;
   ideal_location_value?: string;
   ideal_location_detail?: string;
   ideal_education_value?: string;
@@ -178,43 +177,44 @@ export const useSignupFlow = (steps: any[], formData: FormData) => {
         
         try {
           // 회원가입 정보 준비
-          const signupData = {
-            users: {
-              user_id: formData.user_id,
-              password: formData.password,
-              name: formData.name,
-              phone_number: formData.phone_number,
-              gender: formData.gender,
-              birthdate: convertBirthDateToISO(formData.birthdate)
-            },
-            user_profiles: {
+      const signupData = {
+        users: {
+          user_id: formData.user_id,
+          password: formData.password,
+          name: formData.name,
+          nickname: formData.nickname,
+          phone_number: formData.phone_number,
+          gender: formData.gender,
+          birthdate: convertBirthDateToISO(formData.birthdate)
+        },
+        user_profiles: {
               height: formData.height || '', 
               weight: formData.weight || '', 
               financial_status: "안정적", 
-              religion: formData.religion,
-              drinking: formData.drinking,
-              smoking: formData.smoking,
-              marital_status: formData.maritalStatus,
+          religion: formData.religion,
+          drinking: formData.drinking,
+          smoking: formData.smoking,
+          marital_status: formData.maritalStatus,
               id_photo_url: "", 
               profile_photo_url: "", 
               photo_match_result: "미확인", 
-              children: formData.has_children,
-              education: formData.education,
-              income: formData.income,
+          children: formData.has_children,
+          education: formData.education,
+          income: formData.income,
               location: locationCodes[formData.location] || formData.location, 
-              job: formData.job,
-              hobby: formData.hobby
-            },
-            user_ideal_preferences: convertIdealPreferencesToServerFormat(formData)
-          };
-          
+          job: formData.job,
+          hobby: formData.hobby
+        },
+        user_ideal_preferences: convertIdealPreferencesToServerFormat(formData)
+      };
+      
           console.log('📤 회원가입 API 호출:', signupData);
           
           // 실제 회원가입 API 호출
-          const result = await signup(signupData);
-          
-          console.log('✅ 회원가입 성공!', result);
-          
+        const result = await signup(signupData);
+        
+        console.log('✅ 회원가입 성공!', result);
+        
           // 회원가입 완료 후 즉시 자동 로그인 처리
           try {
             console.log('🔐 자동 로그인 시도:', { id: formData.user_id, password: '***' });
@@ -287,16 +287,16 @@ export const useSignupFlow = (steps: any[], formData: FormData) => {
     } catch (error) {
       console.error('❌ nextStep 함수 실행 중 전체 오류:', error);
       setError(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
-    } finally {
-      setIsSubmitting(false);
+      } finally {
+        setIsSubmitting(false);
     }
   };
 
   const prevStep = () => {
     try {
       setError(null); // 에러 초기화
-      if (currentStep > 0) {
-        setCurrentStep(currentStep - 1);
+    if (currentStep > 0) {
+      setCurrentStep(currentStep - 1);
       }
     } catch (error) {
       console.error('❌ prevStep 함수 실행 중 오류:', error);
@@ -334,12 +334,6 @@ export const useSignupFlow = (steps: any[], formData: FormData) => {
       
       // 키워드에 따른 field_code 매핑
       switch (keyword) {
-        case 'age':
-          fieldCode = 'AGE';
-          desiredCode = formData.ideal_age_value || '';
-          desiredValue = formData.ideal_age_value || '';
-          console.log(`🔍 나이 - formData.ideal_age_value: ${formData.ideal_age_value}`);
-          break;
         case 'location':
           fieldCode = 'location_types';
           const locationValue = formData.ideal_location_value || '';

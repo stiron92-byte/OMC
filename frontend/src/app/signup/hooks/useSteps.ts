@@ -54,7 +54,6 @@ export const useSteps = (formData: FormData) => {
     }
 
     const iconMap: Record<string, string> = {
-      'AGE': '👤',
       'height_ranges': '📏',
       'weight_ranges': '⚖️',
       'location_types': '📍',
@@ -69,7 +68,6 @@ export const useSteps = (formData: FormData) => {
     };
 
     const questionMap: Record<string, string> = {
-      'AGE': '선호하는 상대방의\n나이 범위는?',
       'height_ranges': '선호하는 상대방의\n키 범위는?',
       'weight_ranges': '선호하는 상대방의\n체형은?',
       'location_types': '선호하는 상대방의\n거주 지역은?',

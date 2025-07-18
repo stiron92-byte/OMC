@@ -200,25 +200,112 @@ const httpAuth = {
   
   // 파일 업로드용 메서드 (토큰 자동 추가)
   postFile: (url, data, options = {}) => {
-    const config = {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-      ...options
-    };
-    setInterceptors($httpAuth);
-    return execute('post', url, data, config, $httpAuth);
+    return new Promise(function (resolve, reject) {
+      // 토큰 가져오기
+      const token = getToken();
+      
+      // native fetch API 사용으로 axios 우회
+      const baseURL = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || '';
+      const fullUrl = url.startsWith('http') ? url : `${baseURL}${url}`;
+      
+      const headers = {
+        ...(token && { 'Authorization': `Bearer ${token}` }),
+        // Content-Type 헤더를 설정하지 않음 - 브라우저가 자동으로 multipart/form-data 설정
+        ...options.headers
+      };
+      
+      console.log('🚀 Native fetch 사용:', fullUrl);
+      console.log('📤 Headers:', headers);
+      
+      fetch(fullUrl, {
+        method: 'POST',
+        headers: headers,
+        body: data, // FormData 그대로 전달
+        ...options
+      })
+      .then(async function (response) {
+        const responseData = await response.json().catch(() => ({}));
+        
+        if (response.ok) {
+          const axiosLikeResponse = {
+            data: responseData,
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers
+          };
+          resolve(axiosLikeResponse);
+          console.log('=====> Success');
+        } else {
+          const axiosLikeError = {
+            response: {
+              data: responseData,
+              status: response.status,
+              statusText: response.statusText,
+              headers: response.headers
+            }
+          };
+          reject(axiosLikeError);
+          console.log('=====> HTTP Error');
+        }
+      })
+      .catch(function (err) {
+        console.log('=====> Fetch Error:', err);
+        reject(err);
+      });
+    });
   },
 
   putFile: (url, data, options = {}) => {
-    const config = {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-      ...options
-    };
-    setInterceptors($httpAuth);
-    return execute('put', url, data, config, $httpAuth);
+    return new Promise(function (resolve, reject) {
+      // 토큰 가져오기
+      const token = getToken();
+      
+      // native fetch API 사용으로 axios 우회
+      const baseURL = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || '';
+      const fullUrl = url.startsWith('http') ? url : `${baseURL}${url}`;
+      
+      const headers = {
+        ...(token && { 'Authorization': `Bearer ${token}` }),
+        // Content-Type 헤더를 설정하지 않음 - 브라우저가 자동으로 multipart/form-data 설정
+        ...options.headers
+      };
+      
+      fetch(fullUrl, {
+        method: 'PUT',
+        headers: headers,
+        body: data, // FormData 그대로 전달
+        ...options
+      })
+      .then(async function (response) {
+        const responseData = await response.json().catch(() => ({}));
+        
+        if (response.ok) {
+          const axiosLikeResponse = {
+            data: responseData,
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers
+          };
+          resolve(axiosLikeResponse);
+          console.log('=====> Success');
+        } else {
+          const axiosLikeError = {
+            response: {
+              data: responseData,
+              status: response.status,
+              statusText: response.statusText,
+              headers: response.headers
+            }
+          };
+          reject(axiosLikeError);
+          console.log('=====> HTTP Error');
+        }
+      })
+      .catch(function (err) {
+        console.log('=====> Fetch Error:', err);
+        reject(err);
+      });
+    });
   },
 
   // 인증 토큰 수동 설정

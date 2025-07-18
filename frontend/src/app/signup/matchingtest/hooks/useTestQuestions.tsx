@@ -141,87 +141,87 @@ export const useTestQuestions = () => {
           icon: '💕',
           category_id: 1,
           question_order: 1,
-          options: [
-            { 
-              id: 'a', 
+      options: [
+        { 
+          id: 'a', 
               text: '조용한 카페에서 깊은 대화 나누기', 
               desc: '진솔한 마음을 나누고 싶어요',
               score: 1
-            },
-            { 
-              id: 'b', 
+        },
+        { 
+          id: 'b', 
               text: '맛있는 레스토랑에서 식사하기', 
               desc: '좋은 음식을 함께 즐기고 싶어요',
               score: 2
-            },
-            { 
-              id: 'c', 
+        },
+        { 
+          id: 'c', 
               text: '영화관에서 영화 보기', 
               desc: '편안한 분위기에서 함께 시간 보내기',
               score: 3
-            },
-            { 
+        },
+        { 
               id: 'd', 
               text: '산책하며 자연을 만끽하기', 
               desc: '건강하고 활동적인 데이트를 선호해요',
               score: 4
-            }
-          ]
-        },
-        {
+        }
+      ]
+    },
+    {
           id: 'conflict_resolution',
           question: '연인과 의견 차이가 있을 때\n어떻게 해결하시나요?',
           icon: '🤝',
           category_id: 2,
           question_order: 2,
-          options: [
-            { 
-              id: 'a', 
+      options: [
+        { 
+          id: 'a', 
               text: '차분히 앉아서 서로의 의견을 충분히 들어보기', 
               desc: '소통이 가장 중요하다고 생각해요',
               score: 1
-            },
-            { 
-              id: 'b', 
+        },
+        { 
+          id: 'b', 
               text: '시간을 두고 각자 생각해본 후 다시 이야기하기', 
               desc: '감정적으로 대응하지 않는 것이 좋아요',
               score: 2
-            },
-            { 
-              id: 'c', 
+        },
+        { 
+          id: 'c', 
               text: '서로 양보할 수 있는 부분을 찾아보기', 
               desc: '타협점을 찾는 것이 현명해요',
               score: 3
-            },
-            { 
+    },
+    {
               id: 'd', 
               text: '전문가나 주변 사람들에게 조언 구하기', 
               desc: '객관적인 시각이 필요할 때가 있어요',
               score: 4
-            }
-          ]
-        },
-        {
+        }
+      ]
+    },
+    {
           id: 'love_language',
           question: '사랑을 표현하는 가장 좋은 방법은\n무엇이라고 생각하시나요?',
-          icon: '💝',
+      icon: '💝',
           category_id: 3,
           question_order: 3,
-          options: [
-            { 
-              id: 'a', 
+      options: [
+        { 
+          id: 'a', 
               text: '진심을 담은 말로 마음 전하기', 
               desc: '"사랑해요", "고마워요" 같은 따뜻한 말',
               score: 1
-            },
-            { 
-              id: 'b', 
+        },
+        { 
+          id: 'b', 
               text: '함께하는 소중한 시간 만들기', 
               desc: '바쁜 일상에서도 서로를 위한 시간 내기',
               score: 2
-            },
-            { 
-              id: 'c', 
+        },
+        { 
+          id: 'c', 
               text: '작은 선물이나 깜짝 이벤트 준비하기', 
               desc: '특별한 날을 기억하고 마음 표현하기',
               score: 3
@@ -231,9 +231,9 @@ export const useTestQuestions = () => {
               text: '자연스러운 스킨십으로 따뜻함 전하기', 
               desc: '포옹이나 손잡기 같은 애정 표현',
               score: 4
-            }
-          ]
         }
+      ]
+    }
       ]);
     } finally {
       setLoading(false);
