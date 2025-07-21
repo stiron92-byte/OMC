@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import List
 from ..database import get_db
 from ..crud import random_calls as crud
-from ..schemas.random_calls import RandomCalls, RandomCallsCreate, RandomCallsUpdate
+from ..schemas.random_calls import RandomCalls, RandomCallsCreate, RandomCallsUpdate, CallStatusEnum
+from ..models.random_calls import CallStatus
 
 router = APIRouter(
     prefix="/random-calls",
@@ -21,8 +22,8 @@ def create_random_call(
 
 
 @router.get("/{call_id}", response_model=RandomCalls)
-def get_random_call(call_id: int, db: Session = Depends(get_db)):
-    """ID로 랜덤 통화를 조회합니다."""
+def get_random_call(call_id: str, db: Session = Depends(get_db)):
+    """call_id로 랜덤 통화를 조회합니다."""
     db_random_call = crud.get_random_call(db, call_id=call_id)
     if db_random_call is None:
         raise HTTPException(
@@ -32,27 +33,29 @@ def get_random_call(call_id: int, db: Session = Depends(get_db)):
     return db_random_call
 
 
-@router.get("/user/{user_id}", response_model=List[RandomCalls])
-def get_random_calls_by_user_id(
-    user_id: int,
+@router.get("/user/{user_code}", response_model=List[RandomCalls])
+def get_random_calls_by_user_code(
+    user_code: str,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db)
 ):
     """사용자별 랜덤 통화 목록을 조회합니다."""
-    calls = crud.get_random_calls_by_user_id(db, user_id=user_id, skip=skip, limit=limit)
+    calls = crud.get_random_calls_by_user_code(db, user_code=user_code, skip=skip, limit=limit)
     return calls
 
 
 @router.get("/status/{call_status}", response_model=List[RandomCalls])
 def get_random_calls_by_status(
-    call_status: str,
+    call_status: CallStatusEnum,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db)
 ):
     """상태별 랜덤 통화 목록을 조회합니다."""
-    calls = crud.get_random_calls_by_status(db, call_status=call_status, skip=skip, limit=limit)
+    # Enum을 모델의 CallStatus로 변환
+    model_status = CallStatus(call_status.value)
+    calls = crud.get_random_calls_by_status(db, call_status=model_status, skip=skip, limit=limit)
     return calls
 
 
@@ -65,7 +68,7 @@ def get_random_calls(skip: int = 0, limit: int = 100, db: Session = Depends(get_
 
 @router.put("/{call_id}", response_model=RandomCalls)
 def update_random_call(
-    call_id: int,
+    call_id: str,
     random_call: RandomCallsUpdate,
     db: Session = Depends(get_db)
 ):
@@ -79,8 +82,8 @@ def update_random_call(
     return db_random_call
 
 
-@router.delete("/{call_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_random_call(call_id: int, db: Session = Depends(get_db)):
+@router.delete("/{call_id}")
+def delete_random_call(call_id: str, db: Session = Depends(get_db)):
     """랜덤 통화를 삭제합니다."""
     success = crud.delete_random_call(db, call_id=call_id)
     if not success:
@@ -88,28 +91,24 @@ def delete_random_call(call_id: int, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Random call not found"
         )
+    return {"message": "Random call deleted successfully"}
 
 
-@router.get("/count/user/{user_id}")
-def get_call_count_by_user_id(user_id: int, db: Session = Depends(get_db)):
-    """사용자별 랜덤 통화 개수를 조회합니다."""
-    count = crud.get_call_count_by_user_id(db, user_id=user_id)
-    return {"user_id": user_id, "count": count}
-
-
-@router.get("/count/status/{call_status}")
-def get_call_count_by_status(call_status: str, db: Session = Depends(get_db)):
-    """상태별 랜덤 통화 개수를 조회합니다."""
-    count = crud.get_call_count_by_status(db, call_status=call_status)
-    return {"call_status": call_status, "count": count}
-
-
-@router.get("/user/{user_id}/recent")
-def get_recent_calls_by_user_id(
-    user_id: int,
-    days: int = Query(30, description="조회할 일수"),
+@router.get("/user/{user_code}/active", response_model=List[RandomCalls])
+def get_active_calls_by_user(
+    user_code: str,
     db: Session = Depends(get_db)
 ):
-    """사용자의 최근 랜덤 통화 내역을 조회합니다."""
-    calls = crud.get_recent_calls_by_user_id(db, user_id=user_id, days=days)
-    return {"user_id": user_id, "days": days, "calls": calls} 
+    """사용자의 활성 통화 목록을 조회합니다."""
+    calls = crud.get_active_calls_by_user(db, user_code=user_code)
+    return calls
+
+
+@router.get("/pending/list", response_model=List[RandomCalls])
+def get_pending_calls(
+    limit: int = 100,
+    db: Session = Depends(get_db)
+):
+    """대기 중인 통화 목록을 조회합니다."""
+    calls = crud.get_pending_calls(db, limit=limit)
+    return calls 

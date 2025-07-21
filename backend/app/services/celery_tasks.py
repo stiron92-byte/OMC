@@ -132,8 +132,8 @@ def cleanup_expired_documents():
                         os.remove(document.file_path)
                     
                     # 데이터베이스 업데이트
-                    document.file_deleted_at = datetime.utcnow()
-                    document.deleted_at = datetime.utcnow()
+                    document.file_deleted_at = datetime.utcnow()  # 파일 삭제 시간 설정
+                    document.deleted_at = datetime.utcnow()  # 문서 삭제 시간 설정
                     
                     # 로그 기록
                     log_record = DocumentVerificationLog(

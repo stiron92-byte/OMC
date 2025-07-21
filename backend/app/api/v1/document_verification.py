@@ -187,7 +187,7 @@ async def delete_document(
         if not document:
             raise HTTPException(status_code=404, detail="서류를 찾을 수 없습니다.")
         
-        # 소프트 삭제
+        # 소프트 삭제 - deleted_at 설정
         document.deleted_at = datetime.utcnow()
         db.commit()
         

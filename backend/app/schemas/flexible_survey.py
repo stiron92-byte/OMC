@@ -269,7 +269,7 @@ class SurveyAnswerRequest(BaseModel):
 class MatchingRequest(BaseModel):
     user_code: str = Field(..., description="사용자 코드")
     min_score: float = Field(0.5, ge=0.0, le=1.0, description="최소 매칭 점수")
-    max_candidates: int = Field(10, ge=1, le=50, description="최대 후보자 수")
+    max_candidates: int = Field(5, ge=1, le=50, description="최대 후보자 수")
 
 class CompatibilityMatrixRequest(BaseModel):
     question_id: int = Field(..., description="질문 ID")

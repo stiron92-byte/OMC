@@ -41,13 +41,16 @@ async def start_enhanced_matching(
             db=db
         )
         logger.info(f"[API] Service returned result: {result}")
-        
+
+        # 단계별 매칭 실패 메시지 처리
         if not result["success"]:
+            # 단계별 실패 메시지 detail에 명확히 반환
+            detail = result.get("detail") or result.get("message") or "매칭 실패"
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=result["message"]
+                detail=detail
             )
-            
+
         return EnhancedMatchingStartResponse(
             success=True,
             matching_id=result["matching_id"],
@@ -55,18 +58,15 @@ async def start_enhanced_matching(
             message="매칭 요청이 성공적으로 시작되었습니다.",
             expires_in_hours=72
         )
-        
+
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
-        error_details = {
-            "error_type": type(e).__name__,
-            "error_message": str(e),
-            "traceback": traceback.format_exc()
-        }
-        logger.error(f"Enhanced matching start error: {error_details}")
+        logger.error(f"Enhanced matching start error: {{'error_type': '{type(e).__name__}', 'error_message': '{str(e)}', 'traceback': '{traceback.format_exc()}'}}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"매칭 시작 중 오류가 발생했습니다: {str(e)}"
+            detail=f"매칭 시작 중 서버 오류: {str(e)}"
         )
 
 @router.post("/respond")

@@ -12,6 +12,7 @@ import asyncio
 import uuid
 from app.database import get_redis
 from app.models.call_sessions import CallSession
+from app.models.random_calls import RandomCalls, CallStatus, NextAction
 from app.services.janus_failover_service import janus_failover_service
 from app.services.redis_pubsub_service import redis_pubsub_service
 from app.services.call_service import call_service
@@ -102,7 +103,7 @@ class MatchingService:
         return users
     
     async def create_call_session(self, user_man: str, user_woman: str, db: Session) -> Dict[str, Any]:
-        """통화 세션 생성 (Failover 지원)"""
+        """통화 세션 생성 (Failover 지원) - 기존 call_sessions용"""
         session_id = str(uuid.uuid4())
         
         # Janus Failover 서비스를 통한 세션 생성
@@ -158,9 +159,63 @@ class MatchingService:
                 except:
                     pass
             raise e
+
+    async def create_random_call_session(self, user1_code: str, user2_code: str, db: Session) -> Dict[str, Any]:
+        """랜덤 통화 세션 생성 (random_calls 테이블용)"""
+        call_id = f"RC_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+        
+        try:
+            # DB에 랜덤 통화 레코드 생성
+            random_call = RandomCalls(
+                call_id=call_id,
+                user1_code=user1_code,
+                user2_code=user2_code,
+                scheduled_time=datetime.utcnow(),
+                call_status=CallStatus.SCHEDULED,
+                next_action=NextAction.PENDING
+            )
+            db.add(random_call)
+            db.commit()
+            db.refresh(random_call)
+            
+            # Redis에 세션 정보 저장
+            redis_client = await self.get_redis()
+            session_key = f"random_call_session:{call_id}"
+            await redis_client.hset(session_key, mapping={
+                "call_id": call_id,
+                "user1_code": user1_code,
+                "user2_code": user2_code,
+                "status": "scheduled",
+                "created_at": datetime.now().isoformat()
+            })
+            await redis_client.expire(session_key, 3600)  # 1시간 TTL
+            
+            # 매칭 이벤트 브로드캐스트
+            await redis_pubsub_service.broadcast_matching_event(
+                "random_call_created",
+                {
+                    "call_id": call_id,
+                    "user1_code": user1_code,
+                    "user2_code": user2_code
+                }
+            )
+            
+            logger.info(f"Random call session created: {call_id} for users {user1_code}, {user2_code}")
+            
+            return {
+                "call_id": call_id,
+                "user1_code": user1_code,
+                "user2_code": user2_code,
+                "status": "scheduled",
+                "created_at": datetime.now().isoformat()
+            }
+            
+        except Exception as e:
+            logger.error(f"Error creating random call session: {e}")
+            raise e
     
-    async def match_users(self, db: Session) -> List[Dict[str, Any]]:
-        """사용자 매칭 실행 (통화 세션용)"""
+    async def match_users(self, db: Session, use_random_calls: bool = True) -> List[Dict[str, Any]]:
+        """사용자 매칭 실행"""
         redis_client = await self.get_redis()
         
         # 대기 중인 사용자 가져오기
@@ -191,12 +246,20 @@ class MatchingService:
                 user2 = waiting_users.pop(0)
             
             try:
-                # 통화 세션 생성 (Failover 지원)
-                session_data = await self.create_call_session(
-                    user1["user_code"], 
-                    user2["user_code"], 
-                    db
-                )
+                if use_random_calls:
+                    # 랜덤전화용 세션 생성
+                    session_data = await self.create_random_call_session(
+                        user1["user_code"], 
+                        user2["user_code"], 
+                        db
+                    )
+                else:
+                    # 기존 call_sessions용 세션 생성
+                    session_data = await self.create_call_session(
+                        user1["user_code"], 
+                        user2["user_code"], 
+                        db
+                    )
                 
                 matched_pairs.append({
                     "session_data": session_data,
@@ -248,7 +311,8 @@ class MatchingService:
             # 헬스체크 루프 시작
             asyncio.create_task(janus_failover_service.start_health_check_loop())
             
-            matched_pairs = await self.match_users(db)
+            # 기본적으로 call_sessions 사용, 필요시 random_calls 사용
+            matched_pairs = await self.match_users(db, use_random_calls=False)
             
             for pair in matched_pairs:
                 # Redis 저장 및 WebSocket 알림

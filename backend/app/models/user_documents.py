@@ -1,5 +1,12 @@
 """
 사용자 서류 검증 모델
+
+날짜 필드별 용도:
+- uploaded_at: 문서 업로드 시간 (업로드 시 자동 설정)
+- verification_at: 검증 완료 시간 (검증 성공/실패 시 설정)
+- expires_at: 자동 삭제 예정 시간 (업로드 시 6개월 후로 설정)
+- deleted_at: 소프트 삭제 시간 (사용자/관리자 삭제 요청 시 설정)
+- file_deleted_at: 실제 파일 삭제 시간 (Celery 태스크에서 만료된 파일 삭제 시 설정)
 """
 
 from sqlalchemy import Column, String, DateTime, Text, Enum, ForeignKey
@@ -46,9 +53,10 @@ class UserDocuments(Base):
     rejection_reason = Column(Text, nullable=True)  # 거절 사유
     
     # 타임스탬프
-    uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    expires_at = Column(DateTime, nullable=False)  # 6개월 후 자동 삭제
-    deleted_at = Column(DateTime, nullable=True)  # 실제 삭제 시간
+    uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)  # 업로드 시간
+    expires_at = Column(DateTime, nullable=False)  # 6개월 후 자동 삭제 예정 시간
+    deleted_at = Column(DateTime, nullable=True)  # 사용자/관리자 삭제 요청 시간 (소프트 삭제)
+    file_deleted_at = Column(DateTime, nullable=True)  # Celery 태스크에서 실제 파일 삭제 시간
     
     # 관계
     user = relationship("Users", back_populates="documents")
