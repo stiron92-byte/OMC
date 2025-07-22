@@ -23,7 +23,6 @@ class Users(Base):
     gender = Column(Enum('male', 'female'), nullable=False)
     birthdate = Column(Date, nullable=False)
     is_dormant = Column(Boolean, default=False)
-    is_active = Column(Boolean, default=True)
     random_call_consent = Column(Boolean, default=False)  # 랜덤전화 동의 여부
     signup_stage = Column(Integer, default=SignupStage.BASIC_SIGNUP.value, nullable=False)
     created_at = Column(TIMESTAMP, server_default=func.now())

@@ -118,8 +118,7 @@ class DailyMatchingScheduler:
             RefreshToken, Users.user_code == RefreshToken.user_code
         ).filter(
             and_(
-                Users.random_call_consent == True,  # 랜덤전화 동의
-                Users.is_active == True,  # 활성 사용자
+                Users.random_call_consent == True,  # 랜덤전화 동의                
                 RefreshToken.revoked_at.is_(None),  # 유효한 토큰
                 RefreshToken.expires_at > func.now(),  # 만료되지 않은 토큰
                 RefreshToken.created_at >= fourteen_days_ago  # 14일 이내 로그인
