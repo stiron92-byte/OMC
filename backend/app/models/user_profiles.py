@@ -20,8 +20,8 @@ class UserProfiles(Base):
     income = Column(String(20), ForeignKey("income_levels.income_code"))
     job = Column(String(20), ForeignKey("job_categories.job_code"))
     hobby = Column(String(20))
-    id_photo_url = Column(String(255))
     profile_photo_url = Column(String(255))
+    id_photo_url = Column(String(255))
     photo_match_result = Column(Enum('미확인', '일치', '불일치'), default='미확인')
 
     user = relationship("Users", back_populates="profile") 

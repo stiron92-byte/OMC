@@ -19,6 +19,8 @@ from app.models.user_heart_wallet import *
 from app.models.payments import *
 from app.models.heart_transactions import *
 from app.models.user_devices import *
+from app.models.user_likes import *
+from app.models.faq import *
 
 # Call sessions (Users 모델 이후에 로드)
 from .call_sessions import CallSession, CallLog

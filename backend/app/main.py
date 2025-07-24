@@ -19,7 +19,7 @@ from .routers import (
     user_notifications, user_reviews, payments, support_tickets,
     random_calls, call_reports, call_next_steps, matching_results,
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
-    master_tables, mypage
+    master_tables, mypage, faq
 )
 from app.openapi_examples import signup_example, login_example, refresh_example, verify_access_example, check_user_id_example
 
@@ -76,6 +76,7 @@ app.include_router(user_decision.router, prefix="/api/v1")
 app.include_router(user_ideal_result.router, prefix="/api/v1")
 app.include_router(user_heart_wallet.router, prefix="/api/v1")
 app.include_router(master_tables.router, prefix="/api/v1")
+app.include_router(faq.router, prefix="/api/v1", tags=["관리자 FAQ"])
 app.include_router(webrtc.router, prefix="/api/v1/webrtc", tags=["WebRTC"])
 app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스템 모니터링"])
 app.include_router(mypage.router, prefix="/api/v1", tags=["mypage"])
@@ -139,6 +140,7 @@ def custom_openapi():
         {"name": "user-heart-wallets", "description": "사용자 하트 지갑 관리 API"},
         {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
         {"name": "mypage", "description": "마이페이지 API"},
+        {"name": "관리자 FAQ", "description": "관리자 FAQ 관리 API"},
     ]
     
     # 보안 스키마 추가

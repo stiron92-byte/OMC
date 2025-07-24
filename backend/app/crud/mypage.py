@@ -8,6 +8,7 @@ from app.services.auth_service import get_password_hash
 from app.models.master_tables import JobCategories, LocationTypes
 from app.models.heart_transactions import HeartTransaction
 from app.crud.users import validate_password
+from app.models.user_likes import UserLikes
 
 
 def get_age_from_birthdate(birthdate) -> int:
@@ -40,9 +41,10 @@ def get_mypage_info(db: Session, user_code: str):
     if not profile or not heart_wallet:
         return None
     
-    # like_count 계산 (빈값이면 0으로 처리)
-    review = db.query(UserReview).filter(UserReview.user_code == user_code).first()
-    like_count = review.like_count if review else 0
+    # like_count 계산 (user_likes 테이블에서 to_user_code가 현재 user_code와 일치하는 개수)
+    like_count = db.query(UserLikes).filter(
+        UserLikes.to_user_code == user_code
+    ).count() or 0
     
     age = get_age_from_birthdate(user.birthdate)
     return {
@@ -63,6 +65,8 @@ def update_mypage_info(db, user_code: str, update_data: dict):
         return None
     if update_data.get("name") is not None:
         user.name = update_data["name"]
+    if update_data.get("nickname") is not None:
+        user.nickname = update_data["nickname"]
     if update_data.get("password") is not None:
         password = update_data["password"]
         # 비밀번호 유효성 검사
@@ -96,11 +100,11 @@ def get_heart_history(db: Session, user_code: str):
         HeartTransaction.user_code == user_code
     ).order_by(HeartTransaction.created_at.desc()).all()
     
-    "하트 잔액 조회"
+    # 하트 잔액 조회
     wallet = db.query(UserHeartWallet).filter(UserHeartWallet.user_code == user_code).first()
     heart_balance = wallet.heart_balance if wallet else 0
 
-    "트랜잭션 변환"
+    # 트랜잭션 변환
     transaction_list = [
         {
             "amount": t.amount,

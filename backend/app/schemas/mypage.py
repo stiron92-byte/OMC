@@ -13,6 +13,7 @@ class MyPageResponse(BaseModel):
 
 class MyPageUpdateRequest(BaseModel):
     name: Optional[str] = None
+    nickname: Optional[str] = None
     password: Optional[str] = None
     phone_number: Optional[str] = None
     birthdate: Optional[date] = None
