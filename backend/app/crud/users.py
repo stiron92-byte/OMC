@@ -163,3 +163,12 @@ def check_user_id_exists(db: Session, user_id: str) -> bool:
 def get_user_by_user_id(db: Session, user_id: str) -> Optional[Users]:
     """문자열 user_id로 사용자 조회"""
     return db.query(Users).filter(Users.user_id == user_id).first() 
+
+def update_random_call_consent(db: Session, user_code: str, consent: bool) -> bool:
+    """사용자의 랜덤전화 동의 상태를 업데이트"""
+    user = db.query(Users).filter(Users.user_code == user_code).first()
+    if not user:
+        return False
+    user.random_call_consent = consent
+    db.commit()
+    return True 

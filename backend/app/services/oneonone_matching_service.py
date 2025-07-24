@@ -18,6 +18,21 @@ from app.models.flexible_survey import (
 
 logger = logging.getLogger(__name__)
 
+# UserProfiles 컬럼명과 마스터 테이블 코드 매핑
+FIELD_CODE_TO_PROFILE_FIELD = {
+    "location_types": "location",
+    "education_levels": "education",
+    "height_ranges": "height",
+    "income_levels": "income",
+    "religion_types": "religion",
+    "drinking_types": "drinking",
+    "smoking_types": "smoking",
+    "marital_status_types": "marital_status",
+    "children_status_types": "children",
+    "job_categories": "job",
+    # 필요시 추가
+}
+
 class OneOnOneMatchingService:
     """
     1:1 매칭 서비스
@@ -30,14 +45,14 @@ class OneOnOneMatchingService:
         self.db = db
         self._cache_ttl = 3600  # 1시간 캐시
         
-    def find_matches(self, user_code: str, limit: int = 5, min_score: float = 0.3, excluded_users: set = None) -> List[Dict]:
-        """1:1 매칭 실행"""
+    def find_matches(self, user_code: str, limit: int = 5, min_score: float = 0.3, excluded_users: set = None) -> dict:
+        """1:1 매칭 실행 (성공시 {'success': True, 'candidates': [...]} 실패시 {'success': False, 'detail': ...})"""
         try:
             # 대기열 필터: 최근 14일 이내 로그인 & 20문 20답 설문 완료자만
             matching_queue = self._get_matching_queue()
             if user_code not in matching_queue:
                 logger.info(f"대기열 미포함: {user_code}")
-                return []
+                return {"success": False, "detail": "1단계(대기열): 요청자가 매칭 대기열에 포함되어 있지 않습니다."}
 
             # 제외할 사용자들을 대기열에서 제거
             if excluded_users:
@@ -47,22 +62,24 @@ class OneOnOneMatchingService:
             stage1_candidates = self._stage1_priority_matching(user_code, matching_queue)
             if not stage1_candidates:
                 logger.info(f"1단계 매칭 결과 없음: {user_code}")
-                return []
-            
+                return {"success": False, "detail": "1단계(우선순위): 매칭 조건을 만족하는 후보자가 없습니다."}
+
             # 2단계: 기본 정보 매칭
             stage2_candidates = self._stage2_basic_info_matching(user_code, stage1_candidates)
             if not stage2_candidates:
                 logger.info(f"2단계 매칭 결과 없음: {user_code}")
-                return []
-            
+                return {"success": False, "detail": "2단계(기본정보): 나이, 성별, 지역 등 기본 조건을 만족하는 후보자가 없습니다."}
+
             # 3단계: 성격 매칭
             stage3_candidates = self._stage3_personality_matching(user_code, stage2_candidates, limit, min_score)
-            
-            return stage3_candidates
-            
+            if not stage3_candidates:
+                logger.info(f"3단계 매칭 결과 없음: {user_code}")
+                return {"success": False, "detail": "3단계(심리매칭): 심리 점수 조건을 만족하는 후보자가 없습니다."}
+
+            return {"success": True, "candidates": stage3_candidates}
         except Exception as e:
             logger.error(f"1:1 매칭 실패: {e}")
-            return []
+            return {"success": False, "detail": f"매칭 처리 중 예외 발생: {str(e)}"}
     
     def _get_matching_queue(self) -> List[str]:
         """매칭 대기열: 최근 14일 이내 로그인 & 20문 20답 설문 완료자만"""
@@ -89,6 +106,7 @@ class OneOnOneMatchingService:
             ).count()
             if answer_count >= 20:
                 completed_users.add(user_code)
+        logger.info(f"20문 20답 설문 완료자: {completed_users}")
 
         return list(completed_users)
 
@@ -105,35 +123,20 @@ class OneOnOneMatchingService:
             # 1,2순위만 추출
             priority_1 = next((p for p in user_preferences if p.priority_order == 1), None)
             priority_2 = next((p for p in user_preferences if p.priority_order == 2), None)
+            
             # 1,2순위 모두 있을 때만 두 조건 모두 만족하는 후보만 반환
             if priority_1 and priority_2:
-                candidates_1 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code,
-                    UserProfiles.user_code.in_(matching_queue)
-                ).all()
-                codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
-                candidates_2 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code,
-                    UserProfiles.user_code.in_(matching_queue)
-                ).all()
-                codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
+                codes_1 = self._get_candidates_by_preference(priority_1, matching_queue, user_code)
+                codes_2 = self._get_candidates_by_preference(priority_2, matching_queue, user_code)
                 matching_candidates = codes_1 & codes_2
                 return list(matching_candidates)
             # 1순위만 있을 때
             elif priority_1:
-                candidates_1 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_1.field_code) == priority_1.desired_code,
-                    UserProfiles.user_code.in_(matching_queue)
-                ).all()
-                codes_1 = set([c.user_code for c in candidates_1 if c.user_code != user_code])
+                codes_1 = self._get_candidates_by_preference(priority_1, matching_queue, user_code)
                 return list(codes_1)
             # 2순위만 있을 때
             elif priority_2:
-                candidates_2 = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, priority_2.field_code) == priority_2.desired_code,
-                    UserProfiles.user_code.in_(matching_queue)
-                ).all()
-                codes_2 = set([c.user_code for c in candidates_2 if c.user_code != user_code])
+                codes_2 = self._get_candidates_by_preference(priority_2, matching_queue, user_code)
                 return list(codes_2)
             # 둘 다 없으면 빈 리스트
             else:
@@ -141,6 +144,62 @@ class OneOnOneMatchingService:
         except Exception as e:
             logger.error(f"1단계 매칭 실패: {e}")
             return []
+    
+    def _get_candidates_by_preference(self, preference, matching_queue: List[str], user_code: str) -> set:
+        """선호도 조건에 맞는 후보자들 조회"""
+        try:
+            # AGE 필드는 특별 처리 (Users 테이블의 birthdate에서 계산)
+            if preference.field_code == 'AGE':
+                return self._get_candidates_by_age(preference.desired_code, matching_queue, user_code)
+            
+            # 마스터 테이블 코드 → 실제 UserProfiles 컬럼명 매핑
+            profile_field = FIELD_CODE_TO_PROFILE_FIELD.get(preference.field_code, preference.field_code)
+            if hasattr(UserProfiles, profile_field):
+                candidates = self.db.query(UserProfiles.user_code).filter(
+                    getattr(UserProfiles, profile_field) == preference.desired_code,
+                    UserProfiles.user_code.in_(matching_queue)
+                ).all()
+                return set([c.user_code for c in candidates if c.user_code != user_code])
+            else:
+                logger.warning(f"Unknown field_code: {preference.field_code}")
+                return set()
+                
+        except Exception as e:
+            logger.error(f"선호도 매칭 실패: {e}")
+            return set()
+    
+    def _get_candidates_by_age(self, desired_age_range: str, matching_queue: List[str], user_code: str) -> set:
+        """나이 조건에 맞는 후보자들 조회"""
+        try:
+            # desired_age_range 파싱 (예: "25-35")
+            if '-' in desired_age_range:
+                min_age_str, max_age_str = desired_age_range.split('-')
+                min_age = int(min_age_str)
+                max_age = int(max_age_str)
+            else:
+                # 단일 나이인 경우 (예: "30")
+                age = int(desired_age_range)
+                min_age = age - 2  # ±2살 허용
+                max_age = age + 2
+            
+            matching_candidates = set()
+            
+            for candidate_code in matching_queue:
+                if candidate_code == user_code:
+                    continue
+                    
+                # 후보자 나이 계산
+                candidate = self.db.query(Users).filter(Users.user_code == candidate_code).first()
+                if candidate and candidate.birthdate:
+                    candidate_age = self._calculate_age(candidate.birthdate)
+                    if min_age <= candidate_age <= max_age:
+                        matching_candidates.add(candidate_code)
+            
+            return matching_candidates
+            
+        except Exception as e:
+            logger.error(f"나이 매칭 실패: {e}")
+            return set()
     
     def _stage2_basic_info_matching(self, user_code: str, candidates: List[str]) -> List[str]:
         """2단계: 기본 정보 매칭 (나이, 지역 등)"""
@@ -317,20 +376,33 @@ class OneOnOneMatchingService:
                 UserIdealPreferences.user_code == user_code
             ).all()
             
-            # 후보자의 프로필 정보
+            # 후보자의 정보 조회
+            candidate = self.db.query(Users).filter(Users.user_code == candidate_code).first()
             candidate_profile = self.db.query(UserProfiles).filter(
                 UserProfiles.user_code == candidate_code
             ).first()
             
-            if not candidate_profile:
+            if not candidate:
                 return 0.0
             
             bonus_score = 0.0
             
             for preference in user_preferences:
-                candidate_value = getattr(candidate_profile, preference.field_code, None)
+                is_match = False
                 
-                if candidate_value == preference.desired_code:
+                # AGE 필드는 특별 처리
+                if preference.field_code == 'AGE':
+                    if candidate.birthdate:
+                        candidate_age = self._calculate_age(candidate.birthdate)
+                        is_match = self._check_age_match(preference.desired_code, candidate_age)
+                else:
+                    # 마스터 테이블 코드 → 실제 UserProfiles 컬럼명 매핑
+                    profile_field = FIELD_CODE_TO_PROFILE_FIELD.get(preference.field_code, preference.field_code)
+                    if candidate_profile and hasattr(candidate_profile, profile_field):
+                        candidate_value = getattr(candidate_profile, profile_field, None)
+                        is_match = (candidate_value == preference.desired_code)
+                
+                if is_match:
                     # 1순위는 더 높은 보너스
                     if preference.priority_order == 1:
                         bonus_score += 0.2
@@ -342,6 +414,22 @@ class OneOnOneMatchingService:
         except Exception as e:
             logger.error(f"우선순위 보너스 계산 실패: {e}")
             return 0.0
+    
+    def _check_age_match(self, desired_age_range: str, candidate_age: int) -> bool:
+        """나이 조건 매칭 확인"""
+        try:
+            if '-' in desired_age_range:
+                min_age_str, max_age_str = desired_age_range.split('-')
+                min_age = int(min_age_str)
+                max_age = int(max_age_str)
+                return min_age <= candidate_age <= max_age
+            else:
+                # 단일 나이인 경우 ±2살 허용
+                target_age = int(desired_age_range)
+                return abs(candidate_age - target_age) <= 2
+        except Exception as e:
+            logger.error(f"나이 매칭 확인 실패: {e}")
+            return False
     
     def _get_psychological_breakdown(self, user_vector: UserPsychologicalVector, candidate_vector: UserPsychologicalVector) -> Dict[str, float]:
         """심리학적 매칭 세부 분석"""

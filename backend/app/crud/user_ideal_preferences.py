@@ -59,17 +59,6 @@ def delete_user_ideal_preferences(db: Session, preference_id: int) -> bool:
     return False
 
 
-def get_active_user_ideal_preferences(
-    db: Session, 
-    skip: int = 0, 
-    limit: int = 100
-) -> List[UserIdealPreferences]:
-    """활성 사용자 이상형 선호도 조회"""
-    return db.query(UserIdealPreferences).filter(
-        UserIdealPreferences.is_active == True
-    ).offset(skip).limit(limit).all()
-
-
 def get_preferences_by_location(
     db: Session, 
     location: str, 

@@ -8,10 +8,24 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# MariaDB 설정
+# MariaDB 설정 - 연결 풀링 강화
 SQLALCHEMY_DATABASE_URL = os.getenv("MARIADB_URL", "mysql://user:password@mariadb:3306/senior_dating")
 
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL,
+    pool_size=20,                    # 기본 연결 풀 크기
+    max_overflow=30,                 # 추가 연결 허용
+    pool_timeout=30,                 # 연결 대기 시간 (초)
+    pool_recycle=3600,              # 1시간마다 연결 재생성
+    pool_pre_ping=True,             # 연결 유효성 검사
+    echo=False,                     # SQL 로깅 (프로덕션에서는 False)
+    connect_args={
+        "charset": "utf8mb4",
+        "connect_timeout": 10,
+        "read_timeout": 30,
+        "write_timeout": 30
+    }
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

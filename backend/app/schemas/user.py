@@ -159,3 +159,10 @@ class UserIdCheckResponse(BaseModel):
     user_id: str
     exists: bool
     available: bool 
+
+class RandomCallConsentUpdateRequest(BaseModel):
+    consent: bool
+
+class RandomCallConsentUpdateResponse(BaseModel):
+    success: bool
+    message: str 

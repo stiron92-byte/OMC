@@ -7,6 +7,12 @@ from app.database import get_db, get_redis
 from app.websocket_manager import websocket_manager
 from app.services.janus_failover_service import janus_failover_service
 from app.services.redis_pubsub_service import redis_pubsub_service
+from app.services.daily_matching_scheduler import daily_matching_scheduler
+from app.services.call_timeout_manager import call_timeout_manager
+from app.services.call_duration_manager import call_duration_manager
+from app.services.realtime_stt_service import realtime_stt_service
+from app.services.call_quality_monitor import call_quality_monitor
+from app.services.circuit_breaker import circuit_breaker_registry
 
 router = APIRouter()
 
@@ -55,6 +61,45 @@ async def system_health_check():
         health_status["services"]["websocket"] = {"status": "unhealthy", "error": str(e)}
         health_status["status"] = "degraded"
     
+    # 스케줄러 상태
+    try:
+        scheduler_status = daily_matching_scheduler.get_scheduler_status()
+        health_status["services"]["scheduler"] = {
+            "status": "healthy" if scheduler_status["is_running"] else "unhealthy",
+            "details": scheduler_status
+        }
+        if not scheduler_status["is_running"]:
+            health_status["status"] = "degraded"
+    except Exception as e:
+        health_status["services"]["scheduler"] = {"status": "unhealthy", "error": str(e)}
+        health_status["status"] = "degraded"
+    
+    # STT 서비스 상태
+    try:
+        stt_status = realtime_stt_service.get_active_streams_status()
+        health_status["services"]["stt"] = {
+            "status": "healthy" if realtime_stt_service.stt_client else "unavailable",
+            "active_streams": stt_status["total_active"],
+            "details": stt_status
+        }
+    except Exception as e:
+        health_status["services"]["stt"] = {"status": "unhealthy", "error": str(e)}
+    
+    # Circuit Breaker 상태
+    try:
+        cb_status = circuit_breaker_registry.get_all_status()
+        open_breakers = [name for name, status in cb_status.items() if status["state"] == "open"]
+        health_status["services"]["circuit_breakers"] = {
+            "status": "healthy" if not open_breakers else "degraded",
+            "open_breakers": open_breakers,
+            "total_breakers": len(cb_status),
+            "details": cb_status
+        }
+        if open_breakers:
+            health_status["status"] = "degraded"
+    except Exception as e:
+        health_status["services"]["circuit_breakers"] = {"status": "unhealthy", "error": str(e)}
+
     return health_status
 
 @router.get("/janus/status")
@@ -209,4 +254,133 @@ async def clear_matching_queue():
             "cleared_users_count": len(user_ids)
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to clear queue: {str(e)}") 
+        raise HTTPException(status_code=500, detail=f"Failed to clear queue: {str(e)}")
+
+@router.get("/quality-monitoring")
+async def get_quality_monitoring_status():
+    """통화 품질 모니터링 상태 조회"""
+    try:
+        status = call_quality_monitor.get_active_monitors_status()
+        return {
+            "success": True,
+            "data": status
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get quality monitoring status: {str(e)}"
+        )
+
+@router.get("/quality-monitoring/{call_id}")
+async def get_live_quality_data(call_id: str):
+    """특정 통화의 실시간 품질 데이터 조회"""
+    try:
+        quality_data = await call_quality_monitor.get_live_quality_data(call_id)
+        if not quality_data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Call not found or quality monitoring not active"
+            )
+        
+        return {
+            "success": True,
+            "data": quality_data
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get live quality data: {str(e)}"
+        )
+
+@router.get("/timeouts")
+async def get_active_timeouts():
+    """활성 타임아웃 상태 조회"""
+    try:
+        timeout_status = call_timeout_manager.get_active_timeouts()
+        duration_status = call_duration_manager.get_active_timers()
+        
+        return {
+            "success": True,
+            "data": {
+                "call_timeouts": timeout_status,
+                "duration_timers": duration_status
+            }
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get timeout status: {str(e)}"
+        )
+
+@router.get("/stt-streams")
+async def get_stt_streams_status():
+    """STT 스트림 상태 조회"""
+    try:
+        stt_status = realtime_stt_service.get_active_streams_status()
+        return {
+            "success": True,
+            "data": stt_status
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get STT streams status: {str(e)}"
+        )
+
+@router.get("/stt-streams/{call_id}")
+async def get_live_transcript(call_id: str):
+    """특정 통화의 실시간 트랜스크립트 조회"""
+    try:
+        transcript = await realtime_stt_service.get_live_transcript(call_id)
+        if transcript is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Call not found or STT not active"
+            )
+        
+        return {
+            "success": True,
+            "data": {
+                "call_id": call_id,
+                "transcript": transcript
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get live transcript: {str(e)}"
+        )
+
+@router.get("/scheduler")
+async def get_scheduler_status():
+    """스케줄러 상태 상세 조회"""
+    try:
+        scheduler_status = daily_matching_scheduler.get_scheduler_status()
+        return {
+            "success": True,
+            "data": scheduler_status
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get scheduler status: {str(e)}"
+        )
+
+@router.get("/circuit-breakers")
+async def get_circuit_breaker_status():
+    """Circuit Breaker 상태 조회"""
+    try:
+        cb_status = circuit_breaker_registry.get_all_status()
+        return {
+            "success": True,
+            "data": cb_status
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get circuit breaker status: {str(e)}"
+        ) 

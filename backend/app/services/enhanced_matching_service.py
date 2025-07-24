@@ -33,70 +33,70 @@ class EnhancedMatchingService:
         db: Session
     ) -> Dict[str, Any]:
         """1:1 매칭 프로세스 시작"""
-        logger.info(f"[START] Enhanced matching process called with requester_code: {requester_code}")
+        logger.info(f"[ENHANCED_MATCHING] [START] API called with requester_code: {requester_code}")
         try:
-            # user_id를 user_code로 변환
-            logger.info(f"[STEP 1] Importing Users model...")
+            # 1. 사용자 조회
+            logger.info(f"[ENHANCED_MATCHING] [STEP 1] Querying Users table for user_code: {requester_code}")
             from app.models.users import Users
-            logger.info(f"[STEP 2] Querying user with user_id: {requester_code}")
-            user = db.query(Users).filter(Users.user_id == requester_code).first()
-            logger.info(f"[STEP 3] Query result: {user}")
+            user = db.query(Users).filter(Users.user_code == requester_code).first()
+            logger.info(f"[ENHANCED_MATCHING] [STEP 1] Query result: {user}")
             if not user:
-                logger.error(f"User not found: {requester_code}")
-                return {"success": False, "message": f"사용자를 찾을 수 없습니다: {requester_code}"}
-            
+                logger.error(f"[ENHANCED_MATCHING] [ERROR] User not found: {requester_code}")
+                return {"success": False, "detail": f"사용자를 찾을 수 없습니다: {requester_code}"}
             actual_user_code = user.user_code
-            logger.info(f"Converting user_id {requester_code} to user_code {actual_user_code}")
-            
-            # 1단계: 5명 후보 선정
+            logger.info(f"[ENHANCED_MATCHING] [STEP 1] Using user_code {actual_user_code} for matching")
+
+            # 2. 후보자 선정
+            logger.info(f"[ENHANCED_MATCHING] [STEP 2] Initializing OneOnOneMatchingService and finding candidates...")
             matching_service = OneOnOneMatchingService(db)
-            
-            # 이전에 매칭 시도한 사용자들 제외
             excluded_users = await self._get_excluded_users(actual_user_code)
-            logger.info(f"Excluded users for {actual_user_code}: {excluded_users}")
-            
-            candidates = matching_service.find_matches(
+            logger.info(f"[ENHANCED_MATCHING] [STEP 2] Excluded users: {excluded_users}")
+            match_result = matching_service.find_matches(
                 user_code=actual_user_code,
                 limit=5,
                 min_score=0.3,
                 excluded_users=excluded_users
             )
-            logger.info(f"Found {len(candidates)} candidates for {actual_user_code}")
-            
-            if not candidates:
-                # 매칭 대상이 없음
+            logger.info(f"[ENHANCED_MATCHING] [STEP 2] find_matches result: {match_result}")
+            if not match_result["success"]:
+                logger.warning(f"[ENHANCED_MATCHING] [STEP 2] No candidates found. Detail: {match_result.get('detail')}")
                 try:
-                    await push_notification_service.send_no_match_notification(
-                        db, actual_user_code
-                    )
+                    await push_notification_service.send_no_match_notification(db, actual_user_code)
                 except Exception as push_error:
-                    logger.warning(f"푸시 알림 발송 실패 (무시됨): {str(push_error)}")
-                return {"success": False, "message": "매칭 가능한 대상이 없습니다."}
-            
-            # 2단계: 매칭 세션 생성 및 푸시 발송
+                    logger.warning(f"[ENHANCED_MATCHING] [STEP 2] 푸시 알림 발송 실패 (무시됨): {str(push_error)}")
+                return {"success": False, "detail": match_result.get("detail", "매칭 가능한 대상이 없습니다.")}
+            candidates = match_result["candidates"]
+            logger.info(f"[ENHANCED_MATCHING] [STEP 2] Found {len(candidates)} candidates: {candidates}")
+
+            # 3. 세션 생성
             matching_id = f"MATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
             candidate_codes = [c['candidate_code'] for c in candidates]
-            
+            logger.info(f"[ENHANCED_MATCHING] [STEP 3] Creating enhanced matching session with matching_id: {matching_id}, candidates: {candidate_codes}")
             session_result = await self._create_enhanced_matching_session(
                 matching_id=matching_id,
                 requester_code=actual_user_code,
                 candidate_codes=candidate_codes,
                 db=db
             )
-            
-            # 후보들을 제외 목록에 추가
+            logger.info(f"[ENHANCED_MATCHING] [STEP 3] Session creation result: {session_result}")
+
+            # 4. 제외 목록 업데이트
+            logger.info(f"[ENHANCED_MATCHING] [STEP 4] Adding candidates to excluded users list...")
             await self._add_to_excluded_users(actual_user_code, candidate_codes)
-            
+            logger.info(f"[ENHANCED_MATCHING] [STEP 4] Excluded users updated.")
+
+            # 5. 최종 성공 반환
+            logger.info(f"[ENHANCED_MATCHING] [SUCCESS] Matching process completed successfully. matching_id: {matching_id}")
             return {
                 "success": True,
                 "matching_id": matching_id,
                 "candidates_count": len(candidate_codes),
                 "session_data": session_result
             }
-            
         except Exception as e:
-            logger.error(f"매칭 프로세스 시작 실패: {str(e)}")
-            return {"success": False, "message": f"매칭 프로세스 오류: {str(e)}"}
+            import traceback
+            logger.error(f"[ENHANCED_MATCHING] [EXCEPTION] 매칭 프로세스 시작 실패: {str(e)}\n{traceback.format_exc()}")
+            return {"success": False, "detail": f"매칭 프로세스 오류: {str(e)}"}
 
     async def _create_enhanced_matching_session(
         self,
@@ -331,14 +331,14 @@ class EnhancedMatchingService:
             excluded_users=excluded_users
         )
 
-        if not new_candidates:
+        if not new_candidates["success"]:
             # 더 이상 매칭 대상이 없음
             await self._handle_no_more_candidates(session_data, db)
             return
 
         # 새로운 라운드 시작
         session_data["round"] += 1
-        new_candidate_codes = [c['candidate_code'] for c in new_candidates]
+        new_candidate_codes = [c['candidate_code'] for c in new_candidates["candidates"]]
         session_data["candidate_codes"] = new_candidate_codes
         session_data["candidate_responses"] = {}
         session_data["accepted_queue"] = []

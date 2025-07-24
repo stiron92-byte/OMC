@@ -78,8 +78,11 @@ class DocumentVerificationService:
                 file_path=str(file_path),
                 file_size=str(file.size),
                 mime_type=file.content_type,
-                uploaded_at=datetime.utcnow(),
-                expires_at=datetime.utcnow() + timedelta(days=180)  # 6개월
+                uploaded_at=datetime.utcnow(),  # 업로드 시간 설정
+                expires_at=datetime.utcnow() + timedelta(days=180)  # 6개월 후 만료
+                # verification_at: 검증 완료 시 설정
+                # deleted_at: 삭제 요청 시 설정
+                # file_deleted_at: Celery 태스크에서 파일 삭제 시 설정
             )
             
             db.add(document_record)
@@ -193,7 +196,7 @@ class DocumentVerificationService:
                 # 검증 성공
                 document.document_status = DocumentStatus.VERIFIED
                 document.verification_result = json.dumps(verification_result)
-                document.verification_at = datetime.utcnow()
+                document.verification_at = datetime.utcnow()  # 검증 완료 시간 설정
                 
                 # 로그 기록
                 await self._log_action(
@@ -380,7 +383,7 @@ class DocumentVerificationService:
         """서류 거절 처리"""
         document.document_status = DocumentStatus.REJECTED
         document.rejection_reason = reason
-        document.verification_at = datetime.utcnow()
+        document.verification_at = datetime.utcnow()  # 검증 완료 시간 설정 (실패 시에도)
         
         # 사용자 상태에 거절 플래그 추가 (Users 테이블 확장 필요)
         # user = db.query(Users).filter(Users.user_code == document.user_code).first()

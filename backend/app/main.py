@@ -12,12 +12,17 @@ from fastapi.staticfiles import StaticFiles
 from app.database import get_db, engine, Base
 from app.models import *
 from app.services.matching_service import MatchingService
+from app.services.daily_matching_scheduler import daily_matching_scheduler
+from app.services.call_timeout_manager import call_timeout_manager
+from app.services.call_duration_manager import call_duration_manager
+from app.services.realtime_stt_service import realtime_stt_service
+from app.services.circuit_breaker import circuit_breaker_registry
 
 from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey,mypage
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
-    random_calls, call_reports, call_next_steps, matching_results,
+    call_reports, call_next_steps, matching_results,
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
     master_tables, mypage, faq
 )
@@ -34,6 +39,58 @@ app = FastAPI(
     docs_url=None,
     redoc_url=None
 )
+
+# 애플리케이션 시작 이벤트
+@app.on_event("startup")
+async def startup_event():
+    """애플리케이션 시작시 초기화"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    try:
+        # 일일 매칭 스케줄러 시작
+        await daily_matching_scheduler.start_scheduler()
+        logger.info("Daily matching scheduler started")
+        
+        # STT 서비스 초기화
+        if realtime_stt_service.stt_client:
+            logger.info("STT service initialized")
+        else:
+            logger.warning("STT service not available")
+        
+        logger.info("🚀 OMC API startup completed successfully")
+        
+    except Exception as e:
+        logger.error(f"Error during startup: {e}")
+
+# 애플리케이션 종료 이벤트
+@app.on_event("shutdown")
+async def shutdown_event():
+    """애플리케이션 종료시 정리"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    try:
+        # 스케줄러 중지
+        await daily_matching_scheduler.stop_scheduler()
+        logger.info("Daily matching scheduler stopped")
+        
+        # 활성 타임아웃 정리
+        for call_id in list(call_timeout_manager.active_timeouts.keys()):
+            await call_timeout_manager.cancel_call_timeout(call_id)
+        
+        # 활성 통화 타이머 정리
+        for call_id in list(call_duration_manager.active_call_timers.keys()):
+            await call_duration_manager.stop_call_duration_timer(call_id)
+        
+        # STT 스트림 정리
+        for call_id in list(realtime_stt_service.active_streams.keys()):
+            await realtime_stt_service.stop_stt_stream(call_id)
+        
+        logger.info("🛑 OMC API shutdown completed")
+        
+    except Exception as e:
+        logger.error(f"Error during shutdown: {e}")
 
 # 보안 미들웨어 추가
 app.add_middleware(
@@ -67,7 +124,7 @@ app.include_router(user_notifications.router, prefix="/api/v1")
 app.include_router(user_reviews.router, prefix="/api/v1")
 app.include_router(payments.router, prefix="/api/v1")
 app.include_router(support_tickets.router, prefix="/api/v1")
-app.include_router(random_calls.router, prefix="/api/v1")
+# app.include_router(random_calls.router, prefix="/api/v1")  # 새로운 API로 교체됨
 app.include_router(call_reports.router, prefix="/api/v1")
 app.include_router(call_next_steps.router, prefix="/api/v1")
 app.include_router(matching_results.router, prefix="/api/v1")
@@ -100,6 +157,10 @@ app.include_router(enhanced_matching.router, prefix="/api/v1/enhanced-matching",
 # Document Verification API (서류 검증)
 from app.api.v1 import document_verification
 app.include_router(document_verification.router, prefix="/api/v1", tags=["Document Verification"])
+
+# Random Calls API (새로운 랜덤전화)
+from app.api.v1 import random_calls as new_random_calls
+app.include_router(new_random_calls.router, prefix="/api/v1", tags=["Random Calls"])
 
 # 커스텀 Swagger UI 설정
 def custom_openapi():

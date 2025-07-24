@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from app.schemas.user import UserSignUp, UserSignUpResponse, UserInfoResponse, UserIdCheckRequest, UserIdCheckResponse
-from app.crud.users import create_user_signup, get_user_by_code, get_user_with_profile_and_preferences, check_user_id_exists, check_nickname_exists
+from app.schemas.user import UserSignUp, UserSignUpResponse, UserInfoResponse, UserIdCheckRequest, UserIdCheckResponse, RandomCallConsentUpdateRequest, RandomCallConsentUpdateResponse
+from app.crud.users import create_user_signup, get_user_by_code, get_user_with_profile_and_preferences, check_user_id_exists, check_nickname_exists, update_random_call_consent
 from app.database import get_db
 from app.services.auth_service import get_current_user
 from app.services.user_stage_service import user_stage_service
@@ -105,3 +105,18 @@ def get_user_info(user_code: str, db: Session = Depends(get_db), current_user = 
     }
     
     return response_data 
+
+@router.patch("/random-call-consent", response_model=RandomCallConsentUpdateResponse)
+def update_random_call_consent_api(
+    req: RandomCallConsentUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    """
+    랜덤전화 동의 상태를 변경합니다 (본인만 가능)
+    - consent: true/false
+    """
+    success = update_random_call_consent(db, current_user.user_code, req.consent)
+    if not success:
+        raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+    return RandomCallConsentUpdateResponse(success=True, message="랜덤전화 동의 상태가 변경되었습니다.") 
