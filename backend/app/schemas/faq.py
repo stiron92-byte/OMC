@@ -29,4 +29,12 @@ class FAQResponse(FAQBase):
 
 class FAQListResponse(BaseModel):
     total_count: int
-    faqs: List[FAQResponse] 
+    faqs: List[FAQResponse]
+
+class FAQCategoryResponse(BaseModel):
+    total_count: int
+    category: str
+    faqs: List[FAQResponse]
+
+class FAQCategoriesResponse(BaseModel):
+    categories: List[str] 
