@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List, Optional
 from app.models.faq import FAQ
 from app.schemas.faq import FAQCreate, FAQUpdate
@@ -13,6 +14,28 @@ def get_all_faqs(db: Session, skip: int = 0, limit: int = 100, include_inactive:
 def get_faq_by_id(db: Session, faq_id: int) -> Optional[FAQ]:
     """특정 FAQ 조회"""
     return db.query(FAQ).filter(FAQ.faq_id == faq_id).first()
+
+def get_faqs_by_category(db: Session, category: str, skip: int = 0, limit: int = 100) -> List[FAQ]:
+    """카테고리별 FAQ 조회 (사용자용 - 활성화된 것만)"""
+    return db.query(FAQ).filter(
+        FAQ.category == category,
+        FAQ.is_active == True
+    ).order_by(FAQ.sort_order.asc(), FAQ.created_at.desc()).offset(skip).limit(limit).all()
+
+def get_faqs_count_by_category(db: Session, category: str) -> int:
+    """카테고리별 FAQ 개수"""
+    return db.query(FAQ).filter(
+        FAQ.category == category,
+        FAQ.is_active == True
+    ).count()
+
+def get_faq_categories(db: Session) -> List[str]:
+    """FAQ 카테고리 목록 조회"""
+    categories = db.query(FAQ.category).filter(
+        FAQ.is_active == True,
+        FAQ.category.isnot(None)
+    ).distinct().all()
+    return [cat[0] for cat in categories if cat[0]]
 
 def create_faq(db: Session, faq: FAQCreate) -> FAQ:
     """FAQ 등록"""
