@@ -95,7 +95,7 @@ async def shutdown_event():
 # 보안 미들웨어 추가
 app.add_middleware(
     TrustedHostMiddleware, 
-    allowed_hosts=["localhost", "127.0.0.1", "*.omc.local"]
+    allowed_hosts=["localhost", "127.0.0.1", "*.omc.local", "omc249k.com", "*.omc249k.com"]
 )
 
 ##TODO
@@ -105,11 +105,21 @@ app.add_middleware(
 # CORS 설정 (프로덕션에서는 특정 도메인만 허용)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    # allow_origins=["https://localhost:3000", "https://127.0.0.1:3000"],  # HTTPS만 허용
+    allow_origins=[
+        "http://localhost:3000",
+        "https://localhost:3000", 
+        "http://127.0.0.1:3000",
+        "https://127.0.0.1:3000",
+        "https://omc249k.com",
+        "http://omc249k.com",
+        "https://www.omc249k.com",
+        "http://www.omc249k.com",
+        # Cloudflare IP ranges for origin validation
+        "https://*.omc249k.com",
+        "http://*.omc249k.com"
+    ],
     allow_credentials=True,
-    allow_methods=["*"],
-    # allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
