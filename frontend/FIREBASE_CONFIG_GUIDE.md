@@ -4,7 +4,7 @@ Firebase Console에서 `firebase-config.json` 파일에 필요한 각 설정값�
 
 ## 📍 Firebase Console 접속
 1. https://console.firebase.google.com/ 접속
-2. **omc-push-1491c** 프로젝트 선택
+2. **k-official** 프로젝트 선택
 3. 좌측 상단의 **⚙️ 설정** → **프로젝트 설정** 클릭
 
 ---

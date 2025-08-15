@@ -83,4 +83,9 @@ def delete_user_device(db: Session, device_id: int) -> bool:
         db.delete(db_user_device)
         db.commit()
         return True
-    return False 
+    return False
+
+def get_all_active_fcm_tokens(db: Session) -> List[str]:
+    """모든 활성 FCM 토큰 목록 조회 (테스트용)"""
+    devices = db.query(UserDevices).filter(UserDevices.is_active == 'Y').all()
+    return [device.fcm_token for device in devices if device.fcm_token] 

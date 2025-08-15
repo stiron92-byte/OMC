@@ -11,7 +11,7 @@
 ### ❌ 사용자가 직접 해야 할 작업:
 
 #### 1. Firebase Console에서 설정값 가져오기
-1. [Firebase Console](https://console.firebase.google.com/)에서 **omc-push-1491c** 프로젝트 선택
+1. [Firebase Console](https://console.firebase.google.com/)에서 **k-official** 프로젝트 선택
 2. 프로젝트 설정 → 일반 탭에서 다음 값들 복사:
    - `apiKey`: "AIzaSy..."로 시작하는 39자리 문자열
    - `messagingSenderId`: 12자리 숫자
@@ -96,7 +96,7 @@ NEXT_PUBLIC_FIREBASE_VAPID_KEY=실제_VAPID_공개키_입력
 ### 2.1 Firebase Console 설정
 
 1. **Firebase Console** 접속: https://console.firebase.google.com/
-2. **프로젝트 선택**: `omc-push-1491c`
+2. **프로젝트 선택**: `k-official`
 3. **프로젝트 설정** → **일반** 탭
 4. **내 앱** 섹션에서 **웹 앱** 추가 또는 기존 앱 선택
 

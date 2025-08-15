@@ -50,9 +50,9 @@ async function getFirebaseConfig() {
   
   // 4. 폴백 설정 (최소한의 설정)
   firebaseConfig = {
-    projectId: "omc-push-1491c",
-    authDomain: "omc-push-1491c.firebaseapp.com",
-    storageBucket: "omc-push-1491c.appspot.com",
+    projectId: "k-official",
+    authDomain: "k-official.firebaseapp.com",
+    storageBucket: "k-official.firebasestorage.app",
   };
   
   console.warn('⚠️ 폴백 설정 사용 - 일부 기능이 제한될 수 있습니다.');

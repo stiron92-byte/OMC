@@ -18,7 +18,7 @@ from app.services.call_duration_manager import call_duration_manager
 from app.services.realtime_stt_service import realtime_stt_service
 from app.services.circuit_breaker import circuit_breaker_registry
 
-from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey,mypage
+from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey, mypage, test_fcm
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
@@ -151,6 +151,7 @@ app.include_router(mypage.router, prefix="/api/v1", tags=["mypage"])
 app.include_router(oneonone_matching.router, prefix="/api/v1", tags=["OneOnOne Matching"])
 app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psychological Matching"])
 app.include_router(survey.router, prefix="/api/v1", tags=["survey"])
+app.include_router(test_fcm.router, prefix="/api/v1", tags=["FCM 테스트"])
 
 # User Devices API (정상 등록)
 from app.api.v1 import user_devices

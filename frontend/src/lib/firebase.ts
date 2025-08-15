@@ -8,6 +8,7 @@ import {
   isSupported,
   Messaging
 } from 'firebase/messaging';
+import { getAnalytics, Analytics } from 'firebase/analytics';
 
 // Firebase 설정 타입
 interface FirebaseConfig {
@@ -71,6 +72,7 @@ async function loadFirebaseConfig(): Promise<FirebaseConfig> {
 // Firebase 앱 초기화 (지연 로딩)
 let app: FirebaseApp | null = null;
 let messaging: Messaging | null = null;
+let analytics: Analytics | null = null;
 
 // Firebase 앱 초기화 함수
 export const initializeFirebaseApp = async (): Promise<FirebaseApp> => {
@@ -79,6 +81,17 @@ export const initializeFirebaseApp = async (): Promise<FirebaseApp> => {
   try {
     const config = await loadFirebaseConfig();
     app = initializeApp(config);
+    
+    // Analytics 초기화 (브라우저 환경에서만)
+    if (typeof window !== 'undefined') {
+      try {
+        analytics = getAnalytics(app);
+        console.log('📊 Firebase Analytics 초기화 완료');
+      } catch (error) {
+        console.warn('⚠️ Analytics 초기화 실패 (개발 환경일 수 있음):', error);
+      }
+    }
+    
     console.log('🔥 Firebase 앱 초기화 완료:', config.projectId);
     return app;
   } catch (error) {
@@ -251,6 +264,13 @@ export const setupForegroundMessageListener = async (
     const unsubscribe = onMessage(messagingInstance, (payload) => {
       console.log('📥 포그라운드 메시지 수신:', payload);
       
+      // Analytics 이벤트 기록
+      logFCMEvent('message_received', {
+        message_id: payload.messageId,
+        notification_title: payload.notification?.title,
+        data: payload.data
+      });
+      
       // 커스텀 알림 표시 (브라우저 알림 대신)
       if (payload.notification) {
         const { title, body } = payload.notification;
@@ -276,6 +296,32 @@ export const setupForegroundMessageListener = async (
     console.error('포그라운드 메시지 리스너 설정 실패:', error);
     return null;
   }
+};
+
+// Analytics 함수들
+export const getAnalyticsInstance = (): Analytics | null => {
+  return analytics;
+};
+
+export const logEvent = (eventName: string, eventParameters?: Record<string, any>) => {
+  if (analytics && typeof window !== 'undefined') {
+    try {
+      import('firebase/analytics').then(({ logEvent: firebaseLogEvent }) => {
+        firebaseLogEvent(analytics!, eventName, eventParameters);
+        console.log('📊 Analytics 이벤트 기록:', eventName, eventParameters);
+      });
+    } catch (error) {
+      console.warn('⚠️ Analytics 이벤트 기록 실패:', error);
+    }
+  }
+};
+
+// FCM 관련 Analytics 이벤트
+export const logFCMEvent = (eventType: 'message_received' | 'notification_opened', data?: any) => {
+  logEvent('fcm_' + eventType, {
+    timestamp: new Date().toISOString(),
+    ...data
+  });
 };
 
 // 토큰 새로고침
