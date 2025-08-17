@@ -153,6 +153,10 @@ app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psych
 app.include_router(survey.router, prefix="/api/v1", tags=["survey"])
 app.include_router(test_fcm.router, prefix="/api/v1", tags=["FCM 테스트"])
 
+# Log Viewer API
+from app.api.v1 import log_viewer
+app.include_router(log_viewer.router, prefix="/api/v1", tags=["로그 뷰어"])
+
 # User Devices API (정상 등록)
 from app.api.v1 import user_devices
 app.include_router(user_devices.router, prefix="/api/v1", tags=["User Devices"])

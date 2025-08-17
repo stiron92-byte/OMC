@@ -1,0 +1,102 @@
+=== Logs collected at 2025-08-17 00:00:49 KST ===
+
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:34788 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56370 - "POST /api/v1/users/signup HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56370 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56370 - "GET /api/v1/users/userinfo/U2500017 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56372 - "GET /api/v1/users/userinfo/U2500017 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56386 - "GET /api/v1/users/userinfo/U2500017 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56396 - "GET /api/v1/users/userinfo/U2500017 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56396 - "GET /api/v1/survey/questions HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] User U2500017 completed survey stage
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48494 - "POST /api/v1/survey/answers HTTP/1.1" 400 Bad Request
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48480 - "POST /api/v1/survey/answers HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48480 - "POST /api/v1/survey/answers HTTP/1.1" 400 Bad Request
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48480 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48480 - "GET /api/v1/users/userinfo/U2500017 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48510 - "GET /api/v1/users/userinfo/U2500017 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:37084 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:37084 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:35582 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:59598 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:58676 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:39274 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:35984 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:35502 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:33482 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56872 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:57518 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36454 - "GET / HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36454 - "GET / HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:59746 - "GET / HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:59746 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:55176 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:55436 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48080 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:52724 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:38300 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:52698 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:57184 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56294 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:42924 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:45386 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:41950 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:58730 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:60752 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:34860 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:59356 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:58180 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:43842 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:35570 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:38452 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:55760 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:33568 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:41138 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET / HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET / HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /xmlrpc.php?rsd HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET / HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /blog/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /web/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /wordpress/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /website/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /wp/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /news/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /2020/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /2019/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /shop/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /wp1/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /test/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /wp2/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /site/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /cms/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /sito/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36870 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:45674 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48964 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:48964 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:46042 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56144 - "GET /wordpress/wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56144 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:40212 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:49650 - "GET /wordpress/wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:51934 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36054 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:60328 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:46112 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36246 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:36838 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:43098 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:41504 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:42252 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:54136 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:40536 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:49308 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:42446 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:43498 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:33172 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:43666 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:56590 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:49848 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-17 00:00:49 KST] INFO:     172.18.0.1:41760 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
