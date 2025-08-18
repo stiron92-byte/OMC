@@ -13,8 +13,10 @@
 - `user_profiles` - 사용자 프로필 정보
 - `user_ideal_preferences` - 사용자 이상형 선호도
 - `user_survey_answer` - 20문 20답 설문 응답
-- `user_psychological_vector` - 성격 벡터 데이터
-- `comprehensive_matching_score` - 매칭 점수 데이터
+- `user_psychological_vectors` - 성격 벡터 데이터 
+- `comprehensive_matching_scores` - 매칭 점수 데이터 
+- `matching_rule_configs` - 매칭 규칙 설정 
+- `user_recommendation_cache` - 추천 결과 캐시 
 - `refresh_tokens` - 활성 사용자 토큰 (로그인 상태)
 - `user_devices` - FCM 토큰 정보
 - `user_decision` - 매칭 응답 기록
@@ -85,16 +87,24 @@ WHERE user_code IN (1단계_통과자)
 
 #### **1-6. 3단계 - 성격 매칭**
 ```sql
--- 성격 벡터 데이터 조회
+-- 성격 벡터 데이터 조회 (수정: 복수형 테이블명)
 SELECT upv.*, cms.total_score
-FROM user_psychological_vector upv
-LEFT JOIN comprehensive_matching_score cms 
+FROM user_psychological_vectors upv
+LEFT JOIN comprehensive_matching_scores cms 
   ON upv.user_code = cms.candidate_code 
-  AND cms.requester_code = '{requester_code}'
+  AND cms.user_code = '{requester_code}'
 WHERE upv.user_code IN (2단계_통과자)
 ```
 
-#### **1-7. FCM 토큰 조회 (푸시 발송용)**
+#### **1-7. 매칭 규칙 설정 조회 **
+```sql
+-- 활성화된 매칭 규칙 설정 조회
+SELECT * FROM matching_rule_configs 
+WHERE is_active = 1
+ORDER BY rule_name
+```
+
+#### **1-8. FCM 토큰 조회 (푸시 발송용)**
 ```sql
 -- 선정된 5명의 FCM 토큰 조회
 SELECT device_token FROM user_devices 
@@ -103,16 +113,22 @@ WHERE user_code = '{candidate_code}'
   AND device_token IS NOT NULL
 ```
 
-#### **1-8. Redis 세션 생성**
+#### **1-9. Redis 세션 생성**
 ```redis
 SETEX enhanced_matching_session:{matching_id} 259200 '{session_json_data}'
 ```
 - **TTL**: 3일 (259,200초)
 - **데이터**: 매칭 ID, 요청자, 후보자 목록, 상태 등
 
-#### **1-9. 제외 사용자 목록 업데이트**
+#### **1-10. 제외 사용자 목록 업데이트**
 ```redis
 SETEX excluded_users:{requester_code} 2592000 '{updated_excluded_list}'
+```
+
+#### **1-11. 매칭 실패 시 푸시 알림 발송 (추가)**
+```python
+# 매칭 대상이 없을 때 요청자에게 알림
+await push_notification_service.send_no_match_notification(db, requester_code)
 ```
 
 ---
@@ -193,7 +209,17 @@ INSERT INTO user_notifications (
   ('{matched_candidate}', 'matching', '🎉 매칭이 성사되었습니다!', '...', '...', NOW(), 0)
 ```
 
-#### **3-3. 거절 시 다음 후보 처리**
+#### **3-3. 매칭 성사 시 통계 업데이트 (추가)**
+```sql
+-- comprehensive_matching_scores 테이블 업데이트
+UPDATE comprehensive_matching_scores 
+SET was_matched = 1,
+    updated_at = NOW()
+WHERE user_code = '{requester_code}' 
+  AND candidate_code = '{matched_candidate}'
+```
+
+#### **3-4. 거절 시 다음 후보 처리**
 - **거절된 후보에게 알림**:
 ```sql
 INSERT INTO user_notifications (
@@ -204,7 +230,7 @@ INSERT INTO user_notifications (
 )
 ```
 
-#### **3-4. 새로운 라운드 시작 시**
+#### **3-5. 새로운 라운드 시작 시**
 - **기존 제외 목록 조회**:
 ```redis
 GET excluded_users:{requester_code}
@@ -244,6 +270,34 @@ GET excluded_users:{user_code}
 
 ---
 
+## 6단계: 추천 캐시 관리 
+
+### **API**: `GET /api/v1/enhanced-matching/recommendations`
+
+#### **6-1. 캐시된 추천 결과 조회**
+```sql
+SELECT recommendations, calculated_at, expires_at
+FROM user_recommendation_cache
+WHERE user_code = '{user_code}'
+  AND expires_at > NOW()
+```
+
+#### **6-2. 캐시 만료 시 새로운 추천 계산**
+```sql
+-- 기존 캐시 삭제
+DELETE FROM user_recommendation_cache
+WHERE user_code = '{user_code}'
+
+-- 새로운 추천 결과 저장
+INSERT INTO user_recommendation_cache (
+  user_code, recommendations, expires_at
+) VALUES (
+  '{user_code}', '{json_recommendations}', DATE_ADD(NOW(), INTERVAL 1 HOUR)
+)
+```
+
+---
+
 ## 🔄 백그라운드 작업
 
 ### **타임아웃 체크 (5분마다)**
@@ -271,6 +325,19 @@ INSERT INTO user_notifications (
 )
 ```
 
+### **매칭 통계 업데이트 **
+
+#### **통화 완료 후 통계 업데이트**
+```sql
+UPDATE comprehensive_matching_scores 
+SET call_duration = {duration_seconds},
+    user_rating = {rating_score},
+    updated_at = NOW()
+WHERE user_code = '{user_code}' 
+  AND candidate_code = '{candidate_code}'
+  AND was_matched = 1
+```
+
 ---
 
 ## 📊 데이터 흐름 다이어그램
@@ -282,9 +349,12 @@ INSERT INTO user_notifications (
    ├── Redis: excluded_users (제외 목록)
    ├── user_ideal_preferences (이상형)
    ├── user_profiles (기본 정보)
-   ├── user_psychological_vector (성격)
+   ├── user_psychological_vectors (성격)
+   ├── matching_rule_configs (매칭 규칙)
+   ├── comprehensive_matching_scores (매칭 점수)
    ├── user_devices (FCM 토큰)
-   └── Redis: enhanced_matching_session (세션 생성)
+   ├── Redis: enhanced_matching_session (세션 생성)
+   └── user_notifications (매칭 실패 알림)
 
 2. 후보자 응답
    ├── Redis: enhanced_matching_session (세션 조회/업데이트)
@@ -296,6 +366,7 @@ INSERT INTO user_notifications (
 3. 요청자 결정
    ├── Redis: enhanced_matching_session (세션 업데이트)
    ├── user_notifications (결과 알림)
+   ├── comprehensive_matching_scores (통계 업데이트)
    └── 새 라운드 시: 1단계 프로세스 반복
 
 4. 세션 상태
@@ -303,6 +374,10 @@ INSERT INTO user_notifications (
 
 5. 제외 목록
    └── Redis: excluded_users (조회만)
+
+6. 추천 캐시
+   ├── user_recommendation_cache (캐시 조회)
+   └── 캐시 만료 시: 새로운 추천 계산
 ```
 
 ---
@@ -323,6 +398,11 @@ INSERT INTO user_notifications (
 - Redis 세션 업데이트 시 Race Condition 주의
 - 트랜잭션 처리로 데이터 일관성 보장
 
+### **테이블명 주의사항 **
+- `user_psychological_vectors` (복수형)
+- `comprehensive_matching_scores` (복수형)
+- `matching_rule_configs` (복수형)
+
 ---
 
 ## 🔧 모니터링 포인트
@@ -338,5 +418,6 @@ INSERT INTO user_notifications (
 2. **응답률**: 3일 내 응답한 후보자 비율
 3. **라운드 평균 횟수**: 성사까지 걸리는 라운드
 4. **제외 사용자 증가율**: 풀 고갈 속도
+5. **매칭 실패율**: 매칭 대상 없음 비율 
 
 이제 각 단계별로 정확히 어떤 테이블에 어떻게 접근하는지 완전히 문서화되었습니다! 🎯 
