@@ -21,6 +21,7 @@ from app.models.heart_transactions import *
 from app.models.user_devices import *
 from app.models.user_likes import *
 from app.models.faq import *
+from app.models.user_contacts import UserContacts
 
 # Call sessions (Users 모델 이후에 로드)
 from .call_sessions import CallSession, CallLog

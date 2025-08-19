@@ -15,6 +15,7 @@ from app.models.user_ideal_preferences import UserIdealPreferences
 from app.models.flexible_survey import (
     UserSurveyAnswer, UserPsychologicalVector, ComprehensiveMatchingScore
 )
+from app.services.contact_matching_service import ContactMatchingService
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ class OneOnOneMatchingService:
     def __init__(self, db: Session):
         self.db = db
         self._cache_ttl = 3600  # 1시간 캐시
+        self.contact_service = ContactMatchingService(db)
         
     def find_matches(self, user_code: str, limit: int = 5, min_score: float = 0.3, excluded_users: set = None) -> dict:
         """1:1 매칭 실행 (성공시 {'success': True, 'candidates': [...]} 실패시 {'success': False, 'detail': ...})"""
@@ -57,6 +59,9 @@ class OneOnOneMatchingService:
             # 제외할 사용자들을 대기열에서 제거
             if excluded_users:
                 matching_queue = [code for code in matching_queue if code not in excluded_users]
+
+            # 지인 매칭 배제 적용
+            matching_queue = self.contact_service.exclude_known_contacts_from_matching(user_code, matching_queue)
 
             # 1단계: 우선순위 항목 매칭 (대기열 내에서만)
             stage1_candidates = self._stage1_priority_matching(user_code, matching_queue)

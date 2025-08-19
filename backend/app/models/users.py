@@ -34,4 +34,5 @@ class Users(Base):
     devices = relationship("UserDevices", back_populates="user")
     notifications = relationship("UserNotifications", back_populates="user")
     documents = relationship("UserDocuments", back_populates="user")
+    contacts = relationship("UserContacts", back_populates="user")
     # 다른 관계는 추후 추가 

@@ -177,6 +177,9 @@ app.include_router(document_verification.router, prefix="/api/v1", tags=["Docume
 from app.api.v1 import random_calls as new_random_calls
 app.include_router(new_random_calls.router, prefix="/api/v1", tags=["Random Calls"])
 
+# 정적 파일 서빙 설정 (업로드된 파일들)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
 # 커스텀 Swagger UI 설정
 def custom_openapi():
     if app.openapi_schema:

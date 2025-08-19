@@ -94,10 +94,152 @@ const handleLogin = async (credentials) => {
 };
 ```
 
+## 📱 연락처 관리 (지인 매칭 배제)
+
+### 연락처 업로드
+```javascript
+import { httpAuth } from '@/lib/httpClient';
+
+const uploadContacts = async (contacts) => {
+  try {
+    const response = await httpAuth.post('/api/v1/contacts/upload', {
+      contacts: contacts
+    });
+    
+    console.log('연락처 업로드 성공:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('연락처 업로드 실패:', error);
+  }
+};
+
+// 사용 예시
+const contacts = [
+  {
+    recordID: "1",
+    displayName: "홍길동",
+    phoneNumbers: [
+      {
+        label: "mobile",
+        number: "01012345678"
+      }
+    ]
+  }
+];
+
+await uploadContacts(contacts);
+```
+
+### 연락처 통계 조회
+```javascript
+const getContactStatistics = async () => {
+  try {
+    const response = await httpAuth.get('/api/v1/contacts/statistics');
+    console.log('연락처 통계:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('통계 조회 실패:', error);
+  }
+};
+```
+
+### 연락처 비활성화
+```javascript
+const deactivateContacts = async () => {
+  try {
+    const response = await httpAuth.delete('/api/v1/contacts/deactivate');
+    console.log('연락처 비활성화 완료:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('연락처 비활성화 실패:', error);
+  }
+};
+```
+
+## 📸 프로필 사진 관리
+
+### 프로필 사진 업로드
+```javascript
+const uploadProfilePhoto = async (file) => {
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const response = await httpAuth.postFile('/api/v1/profile-photos/upload', formData);
+    console.log('프로필 사진 업로드 성공:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('프로필 사진 업로드 실패:', error);
+  }
+};
+
+// 사용 예시
+const handlePhotoUpload = async (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    const result = await uploadProfilePhoto(file);
+    if (result.success) {
+      // 업로드 성공 처리
+      console.log('업로드된 파일 URL:', result.file_url);
+    }
+  }
+};
+```
+
+### 사용자별 사진 목록 조회
+```javascript
+const getUserPhotos = async () => {
+  try {
+    const response = await httpAuth.get('/api/v1/profile-photos/user-photos');
+    console.log('사용자 사진 목록:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('사진 목록 조회 실패:', error);
+  }
+};
+```
+
+### 프로필 사진 정보 조회
+```javascript
+const getProfilePhotoInfo = async () => {
+  try {
+    const response = await httpAuth.get('/api/v1/profile-photos/info');
+    console.log('프로필 사진 정보:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('프로필 사진 정보 조회 실패:', error);
+  }
+};
+```
+
+### 프로필 사진 삭제
+```javascript
+const deleteProfilePhoto = async () => {
+  try {
+    const response = await httpAuth.delete('/api/v1/profile-photos/delete');
+    console.log('프로필 사진 삭제 완료:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('프로필 사진 삭제 실패:', error);
+  }
+};
+```
+
 ## 📊 주요 API 엔드포인트
 
 ### 인증
 - `POST /api/v1/auth/login` - 로그인
+
+### 연락처 관리 (지인 매칭 배제)
+- `POST /api/v1/contacts/upload` - 연락처 업로드
+- `GET /api/v1/contacts/statistics` - 연락처 통계 조회
+- `DELETE /api/v1/contacts/deactivate` - 연락처 정보 비활성화
+
+### 프로필 사진 관리
+- `POST /api/v1/profile-photos/upload` - 프로필 사진 업로드
+- `GET /api/v1/profile-photos/user-photos` - 사용자별 사진 목록 조회
+- `GET /api/v1/profile-photos/info` - 프로필 사진 정보 조회
+- `DELETE /api/v1/profile-photos/delete` - 프로필 사진 삭제
 - `POST /api/v1/auth/refresh` - 토큰 갱신
 - `POST /api/v1/auth/verify` - 토큰 검증
 

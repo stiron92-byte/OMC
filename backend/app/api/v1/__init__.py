@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1 import auth, users, matching, user_reviews, payments, support_tickets, heart_transactions, user_heart_wallet, user_notifications, user_profiles, user_ideal_preferences, user_ideal_result, survey, random_calls
+from app.api.v1 import auth, users, matching, user_reviews, payments, support_tickets, heart_transactions, user_heart_wallet, user_notifications, user_profiles, user_ideal_preferences, user_ideal_result, survey, random_calls, contacts, profile_photos, test_matching, test_survey
 from . import webrtc
 from . import system_monitor
 
@@ -21,4 +21,8 @@ api_router.include_router(user_ideal_preferences.router, prefix="/user-ideal-pre
 api_router.include_router(user_ideal_result.router, prefix="/user-ideal-result", tags=["이상형 결과"])
 api_router.include_router(random_calls.router)
 api_router.include_router(webrtc.router, prefix="/webrtc", tags=["WebRTC"])
-api_router.include_router(system_monitor.router, prefix="/system-monitor", tags=["시스템 모니터링"]) 
+api_router.include_router(system_monitor.router, prefix="/system-monitor", tags=["시스템 모니터링"])
+api_router.include_router(contacts.router, prefix="/contacts", tags=["연락처"])
+api_router.include_router(profile_photos.router, prefix="/profile-photos", tags=["프로필 사진"])
+api_router.include_router(test_matching.router, prefix="/test-matching", tags=["테스트 매칭"])
+api_router.include_router(test_survey.router, prefix="/test-survey", tags=["테스트 설문"]) 
