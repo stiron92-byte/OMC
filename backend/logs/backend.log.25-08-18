@@ -1,0 +1,102 @@
+=== Logs collected at 2025-08-18 00:00:51 KST ===
+
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:52566 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:49068 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:43366 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:35204 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:52286 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:53260 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /xmlrpc.php?rsd HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /blog/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /web/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /wordpress/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /website/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /wp/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /news/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /2020/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /2019/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /shop/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /wp1/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /test/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /wp2/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /site/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /cms/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /sito/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:50214 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60532 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:36096 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:51746 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60808 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:58198 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:38040 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:41554 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:41554 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:34248 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:56366 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:33052 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:55578 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:57018 - "GET /wordpress/wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:55180 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /wordpress/wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /xmlrpc.php?rsd HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /blog/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /web/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /wordpress/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /website/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /wp/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /news/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /2018/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /2019/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /shop/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /wp1/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /test/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /media/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /wp2/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /site/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /cms/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:60850 - "GET /sito/wp-includes/wlwmanifest.xml HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:46828 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:34406 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:40458 - "GET / HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:55856 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:54216 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:44646 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:46264 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:57866 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:40840 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:48824 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-18 00:00:51 KST] Health check completed: 1/1 instances healthy
+[2025-08-18 00:00:51 KST] INFO:     172.18.0.1:40144 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK

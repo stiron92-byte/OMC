@@ -180,6 +180,33 @@ app.include_router(new_random_calls.router, prefix="/api/v1", tags=["Random Call
 # 정적 파일 서빙 설정 (업로드된 파일들)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
+# 헬스체크 엔드포인트
+@app.get("/health")
+async def health_check():
+    """애플리케이션 헬스체크"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    try:
+        # 데이터베이스 연결 확인
+        from sqlalchemy import text
+        db = next(get_db())
+        db.execute(text("SELECT 1"))
+        db.close()
+        
+        logger.info("Health check passed")
+        return {
+            "status": "healthy",
+            "timestamp": datetime.utcnow().isoformat(),
+            "version": "1.0.0"
+        }
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Service unhealthy: {str(e)}"
+        )
+
 # 커스텀 Swagger UI 설정
 def custom_openapi():
     if app.openapi_schema:

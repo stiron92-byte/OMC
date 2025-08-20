@@ -1,0 +1,102 @@
+=== Logs collected at 2025-08-19 00:00:50 KST ===
+
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:46474 - "GET /api/v1/logs/raw?service=backend&lines=100 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:37014 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:36070 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:42730 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:42658 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:37592 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:34602 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:55186 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:45976 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:36698 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:51024 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:59138 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:51698 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:38418 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:46012 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:55364 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:54598 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:39286 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:37606 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:55326 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:60244 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:60254 - "GET /wordpress/wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:33304 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:37964 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:35022 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:34958 - "GET /wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:34958 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:41062 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:54822 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:51074 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:48900 - "GET /wordpress/wp-admin/setup-config.php HTTP/1.1" 404 Not Found
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:48900 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:34780 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:50910 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:52368 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:54972 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] Health check completed: 2/2 instances healthy
+[2025-08-19 00:00:50 KST] INFO:     172.18.0.1:44832 - "GET /api/v1/logs/raw?service=backend&lines=50 HTTP/1.1" 200 OK

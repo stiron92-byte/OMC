@@ -118,6 +118,8 @@ class OneOnOneMatchingService:
     def _stage1_priority_matching(self, user_code: str, matching_queue: List[str]) -> List[str]:
         """1단계: 우선순위 항목 매칭 (대기열 내에서만)"""
         try:
+            logger.info(f"1단계 매칭 시작 - 사용자: {user_code}, 대기열: {matching_queue}")
+            
             # 사용자의 우선순위 항목 조회
             user_preferences = self.db.query(UserIdealPreferences).filter(
                 UserIdealPreferences.user_code == user_code
@@ -125,6 +127,8 @@ class OneOnOneMatchingService:
             if not user_preferences:
                 logger.warning(f"사용자 우선순위 항목 없음: {user_code}")
                 return []
+            
+            logger.info(f"사용자 우선순위 항목: {[(p.field_code, p.desired_code, p.priority_order) for p in user_preferences]}")
             # 1,2순위만 추출
             priority_1 = next((p for p in user_preferences if p.priority_order == 1), None)
             priority_2 = next((p for p in user_preferences if p.priority_order == 2), None)
@@ -134,6 +138,13 @@ class OneOnOneMatchingService:
                 codes_1 = self._get_candidates_by_preference(priority_1, matching_queue, user_code)
                 codes_2 = self._get_candidates_by_preference(priority_2, matching_queue, user_code)
                 matching_candidates = codes_1 & codes_2
+                logger.info(f"1단계 매칭 - 1순위({priority_1.field_code}={priority_1.desired_code}) 만족: {codes_1}")
+                logger.info(f"1단계 매칭 - 2순위({priority_2.field_code}={priority_2.desired_code}) 만족: {codes_2}")
+                logger.info(f"1단계 매칭 - 교집합: {matching_candidates}")
+                # 임시로 1순위만 만족하는 후보자도 반환 (디버깅용)
+                if not matching_candidates and codes_1:
+                    logger.info(f"1단계 매칭 - 1순위만 만족하는 후보자 반환: {codes_1}")
+                    return list(codes_1)
                 return list(matching_candidates)
             # 1순위만 있을 때
             elif priority_1:
@@ -160,11 +171,20 @@ class OneOnOneMatchingService:
             # 마스터 테이블 코드 → 실제 UserProfiles 컬럼명 매핑
             profile_field = FIELD_CODE_TO_PROFILE_FIELD.get(preference.field_code, preference.field_code)
             if hasattr(UserProfiles, profile_field):
-                candidates = self.db.query(UserProfiles.user_code).filter(
-                    getattr(UserProfiles, profile_field) == preference.desired_code,
-                    UserProfiles.user_code.in_(matching_queue)
-                ).all()
-                return set([c.user_code for c in candidates if c.user_code != user_code])
+                # location_types의 경우 location_code를 사용
+                if preference.field_code == 'location_types':
+                    candidates = self.db.query(UserProfiles.user_code).filter(
+                        UserProfiles.location == preference.desired_code,
+                        UserProfiles.user_code.in_(matching_queue)
+                    ).all()
+                else:
+                    candidates = self.db.query(UserProfiles.user_code).filter(
+                        getattr(UserProfiles, profile_field) == preference.desired_code,
+                        UserProfiles.user_code.in_(matching_queue)
+                    ).all()
+                result = set([c.user_code for c in candidates if c.user_code != user_code])
+                logger.info(f"선호도 매칭 결과 - {preference.field_code}={preference.desired_code}: {result}")
+                return result
             else:
                 logger.warning(f"Unknown field_code: {preference.field_code}")
                 return set()

@@ -141,6 +141,15 @@ async def delete_profile_photo(
             "success": True,
             "message": "프로필 사진이 삭제되었습니다."
         }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"프로필 사진 삭제 실패: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="프로필 사진 삭제 중 오류가 발생했습니다."
+        )
 
 @router.get("/user-photos")
 async def get_user_profile_photos(

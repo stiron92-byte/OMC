@@ -6,7 +6,7 @@ from app.database import Base
 class UserNotifications(Base):
     __tablename__ = "user_notifications"
 
-    id = Column(Integer, primary_key=True, index=True)
+    notification_id = Column(Integer, primary_key=True, index=True)
     user_code = Column(String(20), ForeignKey("users.user_code"), nullable=False)
     notification_type = Column(String(20), nullable=False)  # match, message, system, payment, call, survey
     title = Column(String(255), nullable=False)
@@ -18,7 +18,6 @@ class UserNotifications(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     # 기존 필드들 (하위 호환성을 위해 유지)
-    notification_id = Column(Integer, index=True)
     marketing_push = Column(Boolean, default=False)
     match_alerts = Column(Boolean, default=False)
     call_alerts = Column(Boolean, default=False)
@@ -26,4 +25,4 @@ class UserNotifications(Base):
     user = relationship("Users", back_populates="notifications")
 
     def __repr__(self):
-        return f"<UserNotifications(id={self.id}, user_code='{self.user_code}', type='{self.notification_type}')>" 
+        return f"<UserNotifications(notification_id={self.notification_id}, user_code='{self.user_code}', type='{self.notification_type}')>" 
