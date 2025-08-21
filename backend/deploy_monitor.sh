@@ -1,58 +1,39 @@
 #!/bin/bash
 
-# 자동 배포 시스템 모니터링 스크립트
+# OMC Backend Deployment Monitor
+# 이 스크립트는 배포 상태를 모니터링하고 로그를 기록합니다.
 
-echo "=== OMC 자동 배포 시스템 모니터링 ==="
-echo ""
+LOG_FILE="logs/deploy.log"
+DEPLOY_TIME=$(date '+%Y-%m-%d %H:%M:%S')
 
-# 자동 배포 프로세스 상태 확인
-echo "1. 자동 배포 프로세스 상태:"
-if ps aux | grep -q "auto_deploy.sh"; then
-    echo "   ✅ 자동 배포 프로세스 실행 중"
-    ps aux | grep auto_deploy | grep -v grep
+echo "[$DEPLOY_TIME] 🚀 Starting deployment monitoring..." | tee -a $LOG_FILE
+
+# 1. 컨테이너 상태 확인
+echo "[$DEPLOY_TIME] 📊 Checking container status..." | tee -a $LOG_FILE
+docker compose ps | tee -a $LOG_FILE
+
+# 2. 백엔드 서버 헬스체크
+echo "[$DEPLOY_TIME] 🏥 Performing health check..." | tee -a $LOG_FILE
+for i in {1..5}; do
+    if curl -f http://localhost:8000/health > /dev/null 2>&1; then
+        echo "[$DEPLOY_TIME] ✅ Health check passed on attempt $i!" | tee -a $LOG_FILE
+        break
+    else
+        echo "[$DEPLOY_TIME] ⏳ Health check attempt $i/5 failed, retrying..." | tee -a $LOG_FILE
+        sleep 5
+    fi
+done
+
+# 3. 최근 로그 확인
+echo "[$DEPLOY_TIME] 📋 Recent backend logs:" | tee -a $LOG_FILE
+docker compose logs --tail=10 backend | tee -a $LOG_FILE
+
+# 4. Cloudflare 터널 상태 확인
+echo "[$DEPLOY_TIME] 🌐 Checking Cloudflare tunnel status..." | tee -a $LOG_FILE
+if pgrep -f "cloudflared tunnel" > /dev/null; then
+    echo "[$DEPLOY_TIME] ✅ Cloudflare tunnel is running" | tee -a $LOG_FILE
 else
-    echo "   ❌ 자동 배포 프로세스 중지됨"
+    echo "[$DEPLOY_TIME] ⚠️ Cloudflare tunnel is not running" | tee -a $LOG_FILE
 fi
-echo ""
 
-# 로그 수집기 프로세스 상태 확인
-echo "2. 로그 수집기 프로세스 상태:"
-if ps aux | grep -q "host_log_collector.sh"; then
-    echo "   ✅ 로그 수집기 프로세스 실행 중"
-    ps aux | grep host_log_collector | grep -v grep
-else
-    echo "   ❌ 로그 수집기 프로세스 중지됨"
-fi
-echo ""
-
-# Docker 컨테이너 상태 확인
-echo "3. Docker 컨테이너 상태:"
-cd /home/omc/OMC/backend
-sudo docker compose ps
-echo ""
-
-# 최근 자동 배포 로그 확인
-echo "4. 최근 자동 배포 로그 (최근 10줄):"
-if [ -f "logs/auto_deploy.log" ]; then
-    tail -10 logs/auto_deploy.log
-else
-    echo "   자동 배포 로그 파일이 없습니다."
-fi
-echo ""
-
-# Git 상태 확인
-echo "5. Git 상태:"
-cd /home/omc/OMC
-echo "   현재 브랜치: $(git branch --show-current)"
-echo "   현재 커밋: $(git rev-parse --short HEAD)"
-echo "   원격 저장소: $(git remote get-url origin)"
-echo ""
-
-# 시스템 리소스 상태
-echo "6. 시스템 리소스 상태:"
-echo "   CPU 사용률: $(top -bn1 | grep "Cpu(s)" | awk '{print $2}' | cut -d'%' -f1)%"
-echo "   메모리 사용률: $(free | grep Mem | awk '{printf "%.1f%%", $3/$2 * 100.0}')"
-echo "   디스크 사용률: $(df / | tail -1 | awk '{print $5}')"
-echo ""
-
-echo "=== 모니터링 완료 ==="
+echo "[$DEPLOY_TIME] 🎉 Deployment monitoring completed!" | tee -a $LOG_FILE
