@@ -124,9 +124,10 @@ docker compose ps
 ## ⚠️ **주의사항**
 
 1. **SSH 키 보안**: SSH 개인키는 절대 공개하지 마세요
-2. **방화벽 설정**: 서버의 SSH 포트(22)가 열려있어야 합니다
-3. **권한 설정**: omc 사용자가 Docker 명령어를 실행할 수 있어야 합니다
-4. **네트워크 연결**: GitHub Actions에서 서버로 SSH 연결이 가능해야 합니다
+2. **SSH 포트**: 서버는 포트 2222에서 SSH를 실행합니다 (기본 22 포트는 차단됨)
+3. **방화벽 설정**: 서버의 SSH 포트(2222)가 열려있어야 합니다
+4. **권한 설정**: omc 사용자가 Docker 명령어를 실행할 수 있어야 합니다
+5. **네트워크 연결**: GitHub Actions에서 서버로 SSH 연결이 가능해야 합니다
 
 ---
 
@@ -134,8 +135,8 @@ docker compose ps
 
 ### **SSH 연결 실패 시**
 ```bash
-# SSH 연결 테스트
-ssh omc@192.168.219.100
+# SSH 연결 테스트 (포트 2222 사용)
+ssh -p 2222 omc@192.168.219.100
 
 # SSH 키 권한 확인
 ls -la ~/.ssh/
@@ -151,4 +152,16 @@ tail -f backend/logs/deploy.log
 # 수동 배포 테스트
 cd /home/omc/OMC/backend
 ./deploy.sh
+```
+
+### **Fail2ban 상태 확인**
+```bash
+# Fail2ban 상태 확인
+sudo fail2ban-client status
+
+# SSH jail 상태 확인
+sudo fail2ban-client status sshd
+
+# 차단된 IP 목록 확인
+sudo fail2ban-client banned
 ```
