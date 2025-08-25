@@ -64,4 +64,11 @@ class MatchingCandidatesResponse(BaseModel):
     user_code: str
     candidates: List[CandidateInfo]
     total_candidates: int
-    search_timestamp: str 
+    search_timestamp: str
+
+class MatchedProfileResponse(BaseModel):
+    """매칭 성사 시 상대방 프로필 응답"""
+    success: bool
+    matching_id: str
+    partner_profile: Dict[str, Any]
+    matched_at: Optional[str] = None 

@@ -293,7 +293,7 @@ class EnhancedPushNotificationMethods:
         candidate_code: str,
         matching_id: str
     ) -> Dict[str, Any]:
-        """프로필 전송 알림 발송"""
+        """프로필 전송 알림 발송 (상세 프로필 정보 포함)"""
         try:
             fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, requester_code)
             
@@ -301,22 +301,42 @@ class EnhancedPushNotificationMethods:
                 logger.warning(f"User {requester_code} has no active FCM tokens")
                 return {"success": False, "error": "No FCM tokens"}
 
-            # 후보자 프로필 정보 조회
-            from app.crud import user_profiles as profile_crud
-            candidate_profile = profile_crud.get_user_profile_by_code(db, candidate_code)
+            # 후보자 상세 프로필 정보 조회
+            from app.crud.user_profiles import get_user_profile_with_display_names
+            candidate_profile = get_user_profile_with_display_names(db, candidate_code)
+            
+            if not candidate_profile:
+                logger.error(f"Failed to get profile for candidate {candidate_code}")
+                return {"success": False, "error": "Candidate profile not found"}
             
             title = "✨ 매칭 수락자가 있습니다!"
-            body = f"{candidate_profile.name if candidate_profile else '누군가'}님이 매칭을 수락했습니다. 프로필을 확인해보세요!"
+            body = f"{candidate_profile['name']}님이 매칭을 수락했습니다. 프로필을 확인해보세요!"
             
             data_message = {
                 "type": "profile_notification",
                 "matching_id": matching_id,
                 "candidate_code": candidate_code,
                 "candidate_profile": {
-                    "name": candidate_profile.name if candidate_profile else "",
-                    "age": candidate_profile.age if candidate_profile else 0,
-                    "gender": candidate_profile.gender if candidate_profile else "",
-                    "location": candidate_profile.location if candidate_profile else ""
+                    "user_code": candidate_profile["user_code"],
+                    "name": candidate_profile["name"],
+                    "age": candidate_profile["age"],
+                    "gender": candidate_profile["gender"],
+                    "height": candidate_profile["height"],
+                    "weight": candidate_profile["weight"],
+                    "location": candidate_profile["location"],
+                    "financial_status": candidate_profile["financial_status"],
+                    "religion": candidate_profile["religion"],
+                    "drinking": candidate_profile["drinking"],
+                    "smoking": candidate_profile["smoking"],
+                    "marital_status": candidate_profile["marital_status"],
+                    "children": candidate_profile["children"],
+                    "education": candidate_profile["education"],
+                    "income": candidate_profile["income"],
+                    "job": candidate_profile["job"],
+                    "hobby": candidate_profile["hobby"],
+                    "profile_photo_url": candidate_profile["profile_photo_url"],
+                    "id_photo_url": candidate_profile["id_photo_url"],
+                    "photo_match_result": candidate_profile["photo_match_result"]
                 }
             }
 
@@ -330,11 +350,82 @@ class EnhancedPushNotificationMethods:
             # DB에 알림 기록 저장
             await push_notification_service._save_notification_to_db(db, requester_code, title, body, data_message)
 
-            logger.info(f"Profile notification sent to {requester_code}: {fcm_result}")
+            logger.info(f"Profile notification sent to {requester_code} with detailed profile data")
             return {"success": True, "fcm_result": fcm_result}
 
         except Exception as e:
             logger.error(f"Error sending profile notification: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+    @staticmethod
+    async def send_rejection_notification(
+        db: Session,
+        requester_code: str,
+        candidate_code: str,
+        matching_id: str
+    ) -> Dict[str, Any]:
+        """거절 알림 발송 (상세 프로필 정보 포함)"""
+        try:
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, requester_code)
+            
+            if not fcm_tokens:
+                logger.warning(f"User {requester_code} has no active FCM tokens")
+                return {"success": False, "error": "No FCM tokens"}
+
+            # 후보자 상세 프로필 정보 조회
+            from app.crud.user_profiles import get_user_profile_with_display_names
+            candidate_profile = get_user_profile_with_display_names(db, candidate_code)
+            
+            if not candidate_profile:
+                logger.error(f"Failed to get profile for candidate {candidate_code}")
+                return {"success": False, "error": "Candidate profile not found"}
+            
+            title = "💔 매칭이 거절되었습니다"
+            body = f"{candidate_profile['name']}님이 매칭을 거절했습니다."
+            
+            data_message = {
+                "type": "rejection_notification",
+                "matching_id": matching_id,
+                "candidate_code": candidate_code,
+                "candidate_profile": {
+                    "user_code": candidate_profile["user_code"],
+                    "name": candidate_profile["name"],
+                    "age": candidate_profile["age"],
+                    "gender": candidate_profile["gender"],
+                    "height": candidate_profile["height"],
+                    "weight": candidate_profile["weight"],
+                    "location": candidate_profile["location"],
+                    "financial_status": candidate_profile["financial_status"],
+                    "religion": candidate_profile["religion"],
+                    "drinking": candidate_profile["drinking"],
+                    "smoking": candidate_profile["smoking"],
+                    "marital_status": candidate_profile["marital_status"],
+                    "children": candidate_profile["children"],
+                    "education": candidate_profile["education"],
+                    "income": candidate_profile["income"],
+                    "job": candidate_profile["job"],
+                    "hobby": candidate_profile["hobby"],
+                    "profile_photo_url": candidate_profile["profile_photo_url"],
+                    "id_photo_url": candidate_profile["id_photo_url"],
+                    "photo_match_result": candidate_profile["photo_match_result"]
+                }
+            }
+
+            fcm_result = push_notification_service.fcm_service.send_push(
+                registration_ids=fcm_tokens,
+                title=title,
+                body=body,
+                data_message=data_message
+            )
+
+            # DB에 알림 기록 저장
+            await push_notification_service._save_notification_to_db(db, requester_code, title, body, data_message)
+
+            logger.info(f"Rejection notification sent to {requester_code} with detailed profile data")
+            return {"success": True, "fcm_result": fcm_result}
+
+        except Exception as e:
+            logger.error(f"Error sending rejection notification: {str(e)}")
             return {"success": False, "error": str(e)}
 
     @staticmethod
@@ -465,6 +556,7 @@ class EnhancedPushNotificationMethods:
 # 기존 push_notification_service에 새로운 메서드들 추가
 push_notification_service.send_matching_request_notification = EnhancedPushNotificationMethods.send_matching_request_notification
 push_notification_service.send_profile_notification = EnhancedPushNotificationMethods.send_profile_notification  
+push_notification_service.send_rejection_notification = EnhancedPushNotificationMethods.send_rejection_notification
 push_notification_service.send_matching_success_notification = EnhancedPushNotificationMethods.send_matching_success_notification
 push_notification_service.send_matching_cancelled_notification = EnhancedPushNotificationMethods.send_matching_cancelled_notification
 push_notification_service.send_no_match_notification = EnhancedPushNotificationMethods.send_no_match_notification 

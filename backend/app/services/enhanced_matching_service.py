@@ -185,6 +185,11 @@ class EnhancedMatchingService:
                 "accepted_at": datetime.now().isoformat()
             })
             
+            # 매칭 상태를 "waiting_requester_decision"으로 변경
+            if session_data["status"] == "pending":
+                session_data["status"] = "waiting_requester_decision"
+                logger.info(f"Matching status changed to waiting_requester_decision for {matching_id}")
+            
             # 요청자에게 수락 알림 및 프로필 전송
             await self._notify_requester_acceptance(
                 db, session_data["requester_code"], candidate_code, matching_id
@@ -193,6 +198,11 @@ class EnhancedMatchingService:
         else:  # reject
             # 거절 시 제외 목록에 추가
             session_data["excluded_candidates"].append(candidate_code)
+            
+            # 요청자에게 거절 알림 및 프로필 전송
+            await self._notify_requester_rejection(
+                db, session_data["requester_code"], candidate_code, matching_id
+            )
 
         # Redis 업데이트
         await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
@@ -430,6 +440,18 @@ class EnhancedMatchingService:
     ):
         """요청자에게 수락 알림 및 프로필 전송"""
         await push_notification_service.send_profile_notification(
+            db, requester_code, candidate_code, matching_id
+        )
+
+    async def _notify_requester_rejection(
+        self,
+        db: Session,
+        requester_code: str,
+        candidate_code: str,
+        matching_id: str
+    ):
+        """요청자에게 거절 알림 및 프로필 전송"""
+        await push_notification_service.send_rejection_notification(
             db, requester_code, candidate_code, matching_id
         )
 

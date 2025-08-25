@@ -13,7 +13,8 @@ from app.schemas.matching import (
     MatchingResponseSchema,
     RequesterDecisionSchema,
     SessionStatusResponse,
-    EnhancedMatchingStartResponse
+    EnhancedMatchingStartResponse,
+    MatchedProfileResponse
 )
 import logging
 
@@ -249,6 +250,77 @@ async def get_my_excluded_users(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"제외 사용자 목록 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
+@router.get("/matched-profile/{matching_id}", response_model=MatchedProfileResponse)
+async def get_matched_profile(
+    matching_id: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    매칭 성사 시 상대방 프로필 정보 조회
+    - 매칭이 성사된 경우에만 사용 가능
+    - 요청자 또는 매칭된 후보자만 조회 가능
+    """
+    try:
+        redis_client = await enhanced_matching_service.get_redis()
+        session_key = f"enhanced_matching_session:{matching_id}"
+        session_data_str = await redis_client.get(session_key)
+        
+        if not session_data_str:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="매칭 세션을 찾을 수 없습니다."
+            )
+        
+        import json
+        session_data = json.loads(session_data_str)
+        
+        # 매칭이 성사되지 않은 경우
+        if session_data["status"] != "completed":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="매칭이 아직 성사되지 않았습니다."
+            )
+        
+        # 권한 체크: 요청자 또는 매칭된 후보자만 조회 가능
+        requester_code = session_data["requester_code"]
+        matched_candidate_code = session_data["matched_candidate"]
+        
+        if current_user.user_code not in [requester_code, matched_candidate_code]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="이 매칭에 접근할 권한이 없습니다."
+            )
+        
+        # 상대방의 user_code 결정
+        partner_code = matched_candidate_code if current_user.user_code == requester_code else requester_code
+        
+        # 상대방 프로필 정보 조회
+        from app.crud.user_profiles import get_user_profile_with_display_names
+        partner_profile = get_user_profile_with_display_names(db, partner_code)
+        
+        if not partner_profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="상대방 프로필 정보를 찾을 수 없습니다."
+            )
+        
+        return {
+            "success": True,
+            "matching_id": matching_id,
+            "partner_profile": partner_profile,
+            "matched_at": session_data.get("completed_at")
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get matched profile error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"상대방 프로필 조회 중 오류가 발생했습니다: {str(e)}"
         )
 
 @router.post("/admin/check-timeouts")

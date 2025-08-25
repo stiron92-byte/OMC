@@ -8,12 +8,6 @@
 
 ### **2. 필요한 Secrets 추가**
 
-SSH_PRIVATE_KEY 추가
-"New repository secret" 버튼 클릭
-Name: SSH_PRIVATE_KEY
-Value: 아래 내용을 복사해서 붙여넣기
-
-
 #### **SSH_PRIVATE_KEY**
 ```
 -----BEGIN OPENSSH PRIVATE KEY-----
@@ -67,21 +61,9 @@ hIgreZTN6VUAAAAOb21jLWRlcGxveW1lbnQBAgMEBQ==
 -----END OPENSSH PRIVATE KEY-----
 ```
 
-"Add secret" 버튼 클릭
-1-3. SERVER_HOST 추가
-"New repository secret" 버튼 클릭
-Name: SERVER_HOST
-Value: 192.168.219.100
-"Add secret" 버튼 클릭
-1-4. SERVER_USER 추가
-"New repository secret" 버튼 클릭
-Name: SERVER_USER
-Value: omc
-"Add secret" 버튼 클릭
-
 #### **SERVER_HOST**
 ```
-192.168.219.100
+112.148.179.84
 ```
 
 #### **SERVER_USER**
@@ -124,8 +106,8 @@ docker compose ps
 ## ⚠️ **주의사항**
 
 1. **SSH 키 보안**: SSH 개인키는 절대 공개하지 마세요
-2. **SSH 포트**: 서버는 포트 2222에서 SSH를 실행합니다 (기본 22 포트는 차단됨)
-3. **방화벽 설정**: 서버의 SSH 포트(2222)가 열려있어야 합니다
+2. **SSH 포트**: 서버는 포트 22에서 SSH를 실행합니다 (표준 포트)
+3. **방화벽 설정**: 서버의 SSH 포트(22)가 열려있어야 합니다
 4. **권한 설정**: omc 사용자가 Docker 명령어를 실행할 수 있어야 합니다
 5. **네트워크 연결**: GitHub Actions에서 서버로 SSH 연결이 가능해야 합니다
 
@@ -135,8 +117,8 @@ docker compose ps
 
 ### **SSH 연결 실패 시**
 ```bash
-# SSH 연결 테스트 (포트 2222 사용)
-ssh -p 2222 omc@192.168.219.100
+# SSH 연결 테스트 (포트 22 사용)
+ssh omc@112.148.179.84
 
 # SSH 키 권한 확인
 ls -la ~/.ssh/
