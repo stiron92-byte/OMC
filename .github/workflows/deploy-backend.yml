@@ -65,38 +65,51 @@ jobs:
           echo "📁 Current directory: $(pwd)"
           cd /home/omc/OMC
 
-          echo "🔎 Capturing previous commit..."
-          PREV_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "")
+          echo "🔎 Reading previous deployment commit..."
+          PREV_COMMIT_FILE="/home/omc/OMC/.last_deploy_commit"
+          PREV_COMMIT=""
+          if [ -f "$PREV_COMMIT_FILE" ]; then
+            PREV_COMMIT=$(cat "$PREV_COMMIT_FILE")
+            echo "🔄 Previous deployment commit: $PREV_COMMIT"
+          else
+            echo "🔄 No previous deployment found"
+          fi
 
           echo "🔧 Pulling latest code..."
           git fetch origin main --quiet
           git checkout -q main
           git pull -q origin main
           NEW_COMMIT=$(git rev-parse HEAD)
-          echo "🔄 Previous: $PREV_COMMIT"
-          echo "🔄 Current : $NEW_COMMIT"
-
-          CHANGED_FILES=$(git diff --name-only "$PREV_COMMIT".."$NEW_COMMIT" || true)
-          echo "📝 Changed files since last deploy:\n$CHANGED_FILES"
-
-          echo "🐳 Deploying backend with Docker Compose..."
-          cd backend
-          echo "📁 Backend directory: $(pwd)"
-
-          REQUIREMENTS_CHANGED=false
-          if echo "$CHANGED_FILES" | grep -E '(^|/)requirements(\.txt|\.in)?$' >/dev/null 2>&1; then
-            REQUIREMENTS_CHANGED=true
-          fi
+          echo "🔄 Current commit: $NEW_COMMIT"
 
           if [ "$PREV_COMMIT" = "$NEW_COMMIT" ]; then
-            echo "ℹ️ No new commits. Skipping restart."
+            echo "ℹ️ No new commits since last deployment. Skipping restart."
           else
+            echo "📝 Checking for changes since last deployment..."
+            if [ -n "$PREV_COMMIT" ]; then
+              CHANGED_FILES=$(git diff --name-only "$PREV_COMMIT".."$NEW_COMMIT" || true)
+            else
+              CHANGED_FILES=$(git diff --name-only HEAD~1..HEAD || true)
+            fi
+            echo "📝 Changed files:\n$CHANGED_FILES"
+
+            echo "🐳 Deploying backend with Docker Compose..."
+            cd backend
+            echo "📁 Backend directory: $(pwd)"
+
+            REQUIREMENTS_CHANGED=false
+            if echo "$CHANGED_FILES" | grep -E '(^|/)requirements(\.txt|\.in)?$' >/dev/null 2>&1; then
+              REQUIREMENTS_CHANGED=true
+              echo "📦 Requirements files changed:"
+              echo "$CHANGED_FILES" | grep -E '(^|/)requirements(\.txt|\.in)?$'
+            fi
+
             if [ "$REQUIREMENTS_CHANGED" = true ]; then
-              echo "📦 requirements changed → rebuilding images"
+              echo "📦 Requirements changed → rebuilding images"
               docker compose build
               docker compose up -d
             else
-              echo "🔁 requirements unchanged → restart only"
+              echo "🔁 Requirements unchanged → restart only"
               docker compose restart
             fi
 
@@ -123,6 +136,10 @@ jobs:
                 fi
               fi
             done
+
+            # 배포 완료 후 현재 커밋 저장
+            echo "$NEW_COMMIT" > "$PREV_COMMIT_FILE"
+            echo "✅ Deployment commit saved: $NEW_COMMIT"
           fi
 
           echo "✅ Backend deployment step finished"
