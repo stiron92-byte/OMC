@@ -1,4 +1,4 @@
-name: Deploy Backend
+name: Deploy Backend (v2)
 
 on:
   push:
@@ -7,30 +7,83 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
-    - name: Deploy to server
-      uses: appleboy/ssh-action@v1.0.3
-      with:
-        host: ${{ secrets.SERVER_HOST }}
-        username: ${{ secrets.SERVER_USER }}
-        key: ${{ secrets.SSH_PRIVATE_KEY }}
-        proxy_command: cloudflared access ssh --hostname ${{ secrets.SERVER_HOST }}
-        script: |
+
+    - name: Install cloudflared
+      run: |
+        echo "🔧 Installing cloudflared..."
+        sudo curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared
+        sudo chmod +x /usr/local/bin/cloudflared
+        echo "✅ Cloudflared version:"
+        cloudflared --version
+
+    - name: Setup SSH agent and known_hosts
+      env:
+        SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      run: |
+        echo "🔧 Setting up SSH agent..."
+        eval "$(ssh-agent -s)"
+        mkdir -p ~/.ssh
+        echo "🔧 Adding SSH private key..."
+        echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add - >/dev/null
+        echo "✅ SSH keys loaded:"
+        ssh-add -l
+        echo "🔧 Adding known hosts..."
+        ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+        echo "✅ Known hosts:"
+        cat ~/.ssh/known_hosts
+
+    - name: Test SSH connection
+      env:
+        SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        SERVER_USER: ${{ secrets.SERVER_USER }}
+      run: |
+        echo "🔧 Testing SSH connection..."
+        echo "Host: $SERVER_HOST"
+        echo "User: $SERVER_USER"
+        ssh -o StrictHostKeyChecking=no \
+            -o ProxyCommand="cloudflared access ssh --hostname $SERVER_HOST" \
+            -o ConnectTimeout=30 \
+            -v \
+            "$SERVER_USER@$SERVER_HOST" "echo 'SSH connection test successful' && whoami && pwd"
+
+    - name: Deploy via SSH through Cloudflare Tunnel
+      env:
+        SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        SERVER_USER: ${{ secrets.SERVER_USER }}
+      run: |
+        echo "🚀 Starting deployment..."
+        ssh -o StrictHostKeyChecking=no \
+            -o ProxyCommand="cloudflared access ssh --hostname $SERVER_HOST" \
+            -o ConnectTimeout=30 \
+            "$SERVER_USER@$SERVER_HOST" <<'REMOTE'
+          set -e
+          echo "📁 Current directory: $(pwd)"
+          echo "🔧 Pulling latest code..."
           cd /home/omc/OMC
           git pull origin main
-          
-          # 백엔드 배포 (Docker Compose)
+          echo "✅ Git pull completed"
+
+          # Backend deploy (Docker Compose)
+          echo "🐳 Deploying backend with Docker Compose..."
           cd backend
+          echo "📁 Backend directory: $(pwd)"
+          echo "🔧 Stopping containers..."
           docker compose down
+          echo "🔧 Building containers..."
           docker compose build --no-cache
+          echo "🔧 Starting containers..."
           docker compose up -d
-          
-          # 서비스 상태 확인
+          echo "✅ Docker Compose completed"
+
+          # Health check
+          echo "🏥 Performing health check..."
           sleep 10
           curl -f http://localhost:8000/health || exit 1
-          
+          echo "✅ Health check passed!"
           echo "✅ Backend deployment completed successfully!"
+REMOTE
