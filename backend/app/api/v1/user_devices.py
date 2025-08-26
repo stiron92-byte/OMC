@@ -15,7 +15,7 @@ from app.models.users import Users
 
 router = APIRouter(prefix="/user-devices", tags=["user-devices"])
 
-@router.post("/register", response_model=DeviceRegistrationResponse, summary="등록된 디바이스 FCM 토큰 등록/갱신")
+@router.post("/register", response_model=DeviceRegistrationResponse, summary="[REGISTER] 등록된 디바이스 FCM 토큰 등록/갱신")
 def register_device(
     device_data: DeviceRegistrationRequest,
     current_user: Users = Depends(get_current_user),
