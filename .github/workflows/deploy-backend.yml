@@ -60,7 +60,7 @@ jobs:
         ssh -o StrictHostKeyChecking=no \
             -o ProxyCommand="cloudflared access ssh --hostname $SERVER_HOST" \
             -o ConnectTimeout=30 \
-            "$SERVER_USER@$SERVER_HOST" <<'REMOTE'
+            "$SERVER_USER@$SERVER_HOST" << 'REMOTE'
           set -e
           echo "📁 Current directory: $(pwd)"
           echo "🔧 Pulling latest code..."
@@ -86,4 +86,4 @@ jobs:
           curl -f http://localhost:8000/health || exit 1
           echo "✅ Health check passed!"
           echo "✅ Backend deployment completed successfully!"
-REMOTE
+        REMOTE
