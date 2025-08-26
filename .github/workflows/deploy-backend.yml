@@ -15,10 +15,10 @@ jobs:
     - name: Deploy to server
       uses: appleboy/ssh-action@v1.0.3
       with:
-        host: ssh2.omc249k.com
-        username: omc
+        host: ${{ secrets.SERVER_HOST }}
+        username: ${{ secrets.SERVER_USER }}
         key: ${{ secrets.SSH_PRIVATE_KEY }}
-        proxy_command: cloudflared access ssh --hostname ssh2.omc249k.com
+        proxy_command: cloudflared access ssh --hostname ${{ secrets.SERVER_HOST }}
         script: |
           cd /home/omc/OMC
           git pull origin main
