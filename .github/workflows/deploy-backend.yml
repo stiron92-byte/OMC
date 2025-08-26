@@ -65,16 +65,6 @@ jobs:
           echo "📁 Current directory: $(pwd)"
           cd /home/omc/OMC
 
-          echo "🔎 Reading previous deployment commit..."
-          PREV_COMMIT_FILE="/home/omc/OMC/.last_deploy_commit"
-          PREV_COMMIT=""
-          if [ -f "$PREV_COMMIT_FILE" ]; then
-            PREV_COMMIT=$(cat "$PREV_COMMIT_FILE")
-            echo "🔄 Previous deployment commit: $PREV_COMMIT"
-          else
-            echo "🔄 No previous deployment found"
-          fi
-
           echo "🔧 Pulling latest code..."
           git fetch origin main --quiet
           git checkout -q main
@@ -82,65 +72,36 @@ jobs:
           NEW_COMMIT=$(git rev-parse HEAD)
           echo "🔄 Current commit: $NEW_COMMIT"
 
-          if [ "$PREV_COMMIT" = "$NEW_COMMIT" ]; then
-            echo "ℹ️ No new commits since last deployment. Skipping restart."
-          else
-            echo "📝 Checking for changes since last deployment..."
-            if [ -n "$PREV_COMMIT" ]; then
-              CHANGED_FILES=$(git diff --name-only "$PREV_COMMIT".."$NEW_COMMIT" || true)
+          echo "🐳 Deploying backend with Docker Compose..."
+          cd backend
+          echo "📁 Backend directory: $(pwd)"
+
+          echo "🔁 Restarting containers..."
+          docker compose restart
+
+          echo "🏥 Performing health check..."
+          sleep 8
+          
+          # 헬스체크 재시도 로직
+          for i in {1..5}; do
+            echo "🔍 Health check attempt $i/5..."
+            if curl -fsS --max-time 10 http://localhost:8000/health >/dev/null 2>&1; then
+              echo "✅ Health check passed on attempt $i!"
+              break
             else
-              CHANGED_FILES=$(git diff --name-only HEAD~1..HEAD || true)
-            fi
-            echo "📝 Changed files:\n$CHANGED_FILES"
-
-            echo "🐳 Deploying backend with Docker Compose..."
-            cd backend
-            echo "📁 Backend directory: $(pwd)"
-
-            REQUIREMENTS_CHANGED=false
-            if echo "$CHANGED_FILES" | grep -E '(^|/)requirements(\.txt|\.in)?$' >/dev/null 2>&1; then
-              REQUIREMENTS_CHANGED=true
-              echo "📦 Requirements files changed:"
-              echo "$CHANGED_FILES" | grep -E '(^|/)requirements(\.txt|\.in)?$'
-            fi
-
-            if [ "$REQUIREMENTS_CHANGED" = true ]; then
-              echo "📦 Requirements changed → rebuilding images"
-              docker compose build
-              docker compose up -d
-            else
-              echo "🔁 Requirements unchanged → restart only"
-              docker compose restart
-            fi
-
-            echo "🏥 Performing health check..."
-            sleep 8
-            
-            # 헬스체크 재시도 로직
-            for i in {1..5}; do
-              echo "🔍 Health check attempt $i/5..."
-              if curl -fsS --max-time 10 http://localhost:8000/health >/dev/null 2>&1; then
-                echo "✅ Health check passed on attempt $i!"
-                break
+              echo "⚠️ Health check failed on attempt $i, waiting 5 seconds..."
+              if [ $i -lt 5 ]; then
+                sleep 5
               else
-                echo "⚠️ Health check failed on attempt $i, waiting 5 seconds..."
-                if [ $i -lt 5 ]; then
-                  sleep 5
-                else
-                  echo "❌ Health check failed after 5 attempts"
-                  echo "📊 Container status:"
-                  docker compose ps
-                  echo "📋 Container logs:"
-                  docker compose logs --tail=20
-                  exit 1
-                fi
+                echo "❌ Health check failed after 5 attempts"
+                echo "📊 Container status:"
+                docker compose ps
+                echo "📋 Container logs:"
+                docker compose logs --tail=20
+                exit 1
               fi
-            done
+            fi
+          done
 
-            # 배포 완료 후 현재 커밋 저장
-            echo "$NEW_COMMIT" > "$PREV_COMMIT_FILE"
-            echo "✅ Deployment commit saved: $NEW_COMMIT"
-          fi
-
-          echo "✅ Backend deployment step finished"
+          echo "✅ Backend deployment completed successfully!"
         REMOTE
