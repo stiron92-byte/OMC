@@ -39,4 +39,4 @@ class DeviceRegistrationRequest(BaseModel):
 class DeviceRegistrationResponse(BaseModel):
     success: bool = Field(..., description="등록 성공 여부")
     message: str = Field(..., description="응답 메시지")
-    device_id: Optional[int] = Field(None, description="등록된 디바이스 ID") 
+    device_id: Optional[str] = Field(None, description="등록된 디바이스 ID")  # 문자열로 변경 

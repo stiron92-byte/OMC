@@ -16,6 +16,10 @@ def get_user_device(db: Session, device_id: int) -> Optional[UserDevices]:
     """디바이스 ID로 디바이스 조회"""
     return db.query(UserDevices).filter(UserDevices.id == device_id).first()
 
+def get_user_device_by_device_id(db: Session, device_id: str) -> Optional[UserDevices]:
+    """문자열 device_id로 디바이스 조회"""
+    return db.query(UserDevices).filter(UserDevices.device_id == device_id).first()
+
 def get_user_devices_by_user_code(db: Session, user_code: str, skip: int = 0, limit: int = 100) -> List[UserDevices]:
     """사용자 코드로 디바이스 목록 조회"""
     return db.query(UserDevices).filter(
@@ -36,7 +40,7 @@ def get_device_by_fcm_token(db: Session, fcm_token: str) -> Optional[UserDevices
     ).first()
 
 def update_user_device(db: Session, device_id: int, user_device: UserDeviceUpdate) -> Optional[UserDevices]:
-    """디바이스 정보 업데이트"""
+    """디바이스 정보 업데이트 (정수 ID 사용)"""
     db_user_device = get_user_device(db, device_id)
     if db_user_device:
         update_data = user_device.model_dump(exclude_unset=True)
@@ -46,9 +50,29 @@ def update_user_device(db: Session, device_id: int, user_device: UserDeviceUpdat
         db.refresh(db_user_device)
     return db_user_device
 
+def update_user_device_by_device_id(db: Session, device_id: str, user_device: UserDeviceUpdate) -> Optional[UserDevices]:
+    """디바이스 정보 업데이트 (문자열 device_id 사용)"""
+    db_user_device = get_user_device_by_device_id(db, device_id)
+    if db_user_device:
+        update_data = user_device.model_dump(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(db_user_device, field, value)
+        db.commit()
+        db.refresh(db_user_device)
+    return db_user_device
+
 def deactivate_user_device(db: Session, device_id: int) -> bool:
-    """디바이스 비활성화"""
+    """디바이스 비활성화 (정수 ID 사용)"""
     db_user_device = get_user_device(db, device_id)
+    if db_user_device:
+        db_user_device.is_active = 'N'
+        db.commit()
+        return True
+    return False
+
+def deactivate_user_device_by_device_id(db: Session, device_id: str) -> bool:
+    """디바이스 비활성화 (문자열 device_id 사용)"""
+    db_user_device = get_user_device_by_device_id(db, device_id)
     if db_user_device:
         db_user_device.is_active = 'N'
         db.commit()
@@ -68,17 +92,26 @@ def register_or_update_device(db: Session, user_code: str, device_data: dict) ->
             existing_device = None
     
     if existing_device:
-        # 기존 디바이스 업데이트
+        # 기존 디바이스 업데이트 - 문자열 device_id 사용
         update_data = UserDeviceUpdate(**device_data)
-        return update_user_device(db, existing_device.id, update_data)
+        return update_user_device_by_device_id(db, existing_device.device_id, update_data)
     else:
         # 새 디바이스 생성
         create_data = UserDeviceCreate(user_code=user_code, **device_data)
         return create_user_device(db, create_data)
 
 def delete_user_device(db: Session, device_id: int) -> bool:
-    """디바이스 삭제"""
+    """디바이스 삭제 (정수 ID 사용)"""
     db_user_device = get_user_device(db, device_id)
+    if db_user_device:
+        db.delete(db_user_device)
+        db.commit()
+        return True
+    return False
+
+def delete_user_device_by_device_id(db: Session, device_id: str) -> bool:
+    """디바이스 삭제 (문자열 device_id 사용)"""
+    db_user_device = get_user_device_by_device_id(db, device_id)
     if db_user_device:
         db.delete(db_user_device)
         db.commit()
