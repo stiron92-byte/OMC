@@ -33,7 +33,7 @@ Base.metadata.create_all(bind=engine)
 
 # FastAPI 애플리케이션 생성
 app = FastAPI(
-    title="OMC API",
+    title="OMC API - Senior Matching Platform",
     description="OMC 백엔드 API",
     version="1.0.0",
     docs_url=None,
