@@ -192,6 +192,39 @@ sudo systemctl start cloudflared
 sudo systemctl status cloudflared
 ```
 
+## 🚀 Git Actions 설정 확인
+
+### 1단계: SSH 연결 테스트
+
+```bash
+# 로컬에서 SSH 연결 테스트
+ssh -o ProxyCommand="cloudflared access ssh --hostname ssh2.omc249k.com" -o StrictHostKeyChecking=no omc@ssh2.omc249k.com "echo 'SSH connection test successful' && whoami && pwd"
+```
+
+### 2단계: GitHub Secrets 확인
+
+GitHub 저장소에서 다음 Secrets가 올바르게 설정되어 있는지 확인:
+
+- **SSH_PRIVATE_KEY**: `~/.ssh/omc_deploy_key` 파일의 내용
+- **SERVER_HOST**: `ssh2.omc249k.com`
+- **SERVER_USER**: `omc`
+
+### 3단계: Git Actions 워크플로우 테스트
+
+```bash
+# 테스트 커밋 생성
+echo "test git actions $(date)" > test_git_actions.txt
+git add test_git_actions.txt
+git commit -m "test: verify git actions after migration"
+git push origin main
+```
+
+### 4단계: 워크플로우 실행 확인
+
+1. GitHub 저장소의 **Actions** 탭 확인
+2. **Deploy Backend (v2)** 워크플로우가 실행되는지 확인
+3. 모든 단계가 성공적으로 완료되는지 확인
+
 ## 🧪 테스트 및 검증
 
 ### 1. 로컬 테스트
@@ -212,6 +245,19 @@ curl -I https://omc249k.com
 
 # SSH 외부 접속 테스트
 ssh -o ProxyCommand="cloudflared access ssh --hostname ssh2.omc249k.com" -o StrictHostKeyChecking=no omc@ssh2.omc249k.com "echo 'External SSH test successful'"
+```
+
+### 3. Git Actions 테스트
+
+```bash
+# API 코드 수정 테스트
+cd /home/omc/OMC/backend/app
+# main.py 파일의 description 수정
+echo "test git actions deployment" > test_deployment.txt
+cd /home/omc/OMC
+git add .
+git commit -m "test: git actions deployment verification"
+git push origin main
 ```
 
 ## 🔍 문제 해결
@@ -259,6 +305,18 @@ sudo netstat -tlnp | grep :2222
 sudo kill -9 [PID]
 ```
 
+#### 5. Git Actions 실패
+```bash
+# SSH 연결 수동 테스트
+ssh -o ProxyCommand="cloudflared access ssh --hostname ssh2.omc249k.com" -o StrictHostKeyChecking=no omc@ssh2.omc249k.com "echo 'test'"
+
+# GitHub Secrets 재확인
+# SSH_PRIVATE_KEY, SERVER_HOST, SERVER_USER 값 확인
+
+# 워크플로우 파일 확인
+cat .github/workflows/deploy-backend.yml
+```
+
 ## 📞 지원 및 연락처
 
 문제가 발생하면 다음 정보와 함께 문의하세요:
@@ -282,6 +340,9 @@ sudo kill -9 [PID]
    docker compose logs --tail=50
    ```
 
+4. **Git Actions 로그**
+   - GitHub Actions 탭에서 실패한 워크플로우의 로그 캡처
+
 ## ✅ 체크리스트
 
 - [ ] Cloudflared 설치 완료
@@ -293,8 +354,11 @@ sudo kill -9 [PID]
 - [ ] 로컬 테스트 통과
 - [ ] 외부 접속 테스트 통과
 - [ ] 시스템 서비스 등록 완료
+- [ ] SSH 연결 테스트 통과
+- [ ] GitHub Secrets 설정 확인
+- [ ] Git Actions 워크플로우 테스트 통과
 
 ---
 
 **마지막 업데이트**: 2024년 8월 26일
-**버전**: 1.0
+**버전**: 1.1
