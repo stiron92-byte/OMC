@@ -169,6 +169,10 @@ app.include_router(matching_responses.router, prefix="/api/v1", tags=["Matching 
 from app.api.v1 import enhanced_matching
 app.include_router(enhanced_matching.router, prefix="/api/v1/enhanced-matching", tags=["Enhanced Matching"])
 
+# Matching V2 API (새로운 매칭 시스템)
+from app.api.v1 import matching_v2
+app.include_router(matching_v2.router, prefix="/api/v1", tags=["Matching V2"])
+
 # Document Verification API (서류 검증)
 from app.api.v1 import document_verification
 app.include_router(document_verification.router, prefix="/api/v1", tags=["Document Verification"])

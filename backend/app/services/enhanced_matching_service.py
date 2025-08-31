@@ -5,6 +5,7 @@
 import asyncio
 import json
 import uuid
+import os
 from typing import Dict, Any, Optional, List, Set
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
@@ -13,6 +14,10 @@ from app.services.push_notification_service import push_notification_service
 from app.services.oneonone_matching_service import OneOnOneMatchingService
 from app.crud import user_decision as decision_crud
 from app.models.user_decision import UserDecision
+from app.models.matching_meeting_places import MatchingMeetingPlaces
+from app.models.matching_history import MatchingHistory
+from app.models.user_heart_wallet import UserHeartWallet
+import aiohttp
 import logging
 
 logger = logging.getLogger(__name__)
@@ -21,6 +26,8 @@ class EnhancedMatchingService:
     def __init__(self):
         self.redis_client = None
         self.response_timeout = 72 * 60 * 60  # 3일 (72시간)
+        self.naver_client_id = os.getenv("NAVER_CLIENT_ID", "")
+        self.naver_client_secret = os.getenv("NAVER_CLIENT_SECRET", "")
         
     async def get_redis(self):
         if not self.redis_client:
@@ -60,11 +67,9 @@ class EnhancedMatchingService:
             logger.info(f"[ENHANCED_MATCHING] [STEP 2] find_matches result: {match_result}")
             if not match_result["success"]:
                 logger.warning(f"[ENHANCED_MATCHING] [STEP 2] No candidates found. Detail: {match_result.get('detail')}")
-                try:
-                    await push_notification_service.send_no_match_notification(db, actual_user_code)
-                except Exception as push_error:
-                    logger.warning(f"[ENHANCED_MATCHING] [STEP 2] 푸시 알림 발송 실패 (무시됨): {str(push_error)}")
-                return {"success": False, "detail": match_result.get("detail", "매칭 가능한 대상이 없습니다.")}
+                # 매칭 대상이 없을 때 요청자에게 알림
+                await self._send_no_candidates_notification(db, actual_user_code)
+                return {"success": False, "detail": "현재는 원하는 상대가 없어요. 새로운 상대가 나타날 때까지 같이 조금만 기다려봐요."}
             candidates = match_result["candidates"]
             logger.info(f"[ENHANCED_MATCHING] [STEP 2] Found {len(candidates)} candidates: {candidates}")
 
@@ -85,7 +90,11 @@ class EnhancedMatchingService:
             await self._add_to_excluded_users(actual_user_code, candidate_codes)
             logger.info(f"[ENHANCED_MATCHING] [STEP 4] Excluded users updated.")
 
-            # 5. 최종 성공 반환
+            # 5. 후보자들에게 푸시 알림 발송
+            logger.info(f"[ENHANCED_MATCHING] [STEP 5] Sending push notifications to candidates...")
+            await self._send_candidate_notifications(db, candidate_codes, matching_id)
+
+            # 6. 최종 성공 반환
             logger.info(f"[ENHANCED_MATCHING] [SUCCESS] Matching process completed successfully. matching_id: {matching_id}")
             return {
                 "success": True,
@@ -98,455 +107,556 @@ class EnhancedMatchingService:
             logger.error(f"[ENHANCED_MATCHING] [EXCEPTION] 매칭 프로세스 시작 실패: {str(e)}\n{traceback.format_exc()}")
             return {"success": False, "detail": f"매칭 프로세스 오류: {str(e)}"}
 
-    async def _create_enhanced_matching_session(
-        self,
-        matching_id: str,
-        requester_code: str,
-        candidate_codes: List[str],
-        db: Session
-    ) -> Dict[str, Any]:
-        """향상된 매칭 세션 생성"""
-        redis_client = await self.get_redis()
-        
-        session_data = {
-            "matching_id": matching_id,
-            "requester_code": requester_code,
-            "candidate_codes": candidate_codes,
-            "created_at": datetime.now().isoformat(),
-            "expires_at": (datetime.now() + timedelta(hours=72)).isoformat(),
-            "status": "pending",  # pending, waiting_requester_decision, completed, timeout, failed
-            "candidate_responses": {},
-            "accepted_queue": [],  # 수락한 순서대로 저장
-            "current_match_candidate": None,  # 현재 매칭 진행 중인 후보
-            "round": 1,
-            "excluded_candidates": []  # 이미 처리된 후보들
-        }
-
-        # Redis에 세션 저장
-        session_key = f"enhanced_matching_session:{matching_id}"
-        await redis_client.setex(
-            session_key, 
-            self.response_timeout, 
-            json.dumps(session_data)
-        )
-
-        # 후보들에게 매칭 요청 푸시 발송
-        await self._send_matching_request_push(
-            db, candidate_codes, requester_code, matching_id
-        )
-
-        logger.info(f"Enhanced matching session created: {matching_id}")
-        return session_data
-
     async def handle_candidate_response(
         self,
         matching_id: str,
         candidate_code: str,
-        response: str,  # "accept" or "reject"
+        response: str,
         db: Session
     ) -> Dict[str, Any]:
         """후보자 응답 처리 (개선된 로직)"""
-        redis_client = await self.get_redis()
-        
-        # 세션 데이터 조회
-        session_key = f"enhanced_matching_session:{matching_id}"
-        session_data_str = await redis_client.get(session_key)
-        
-        if not session_data_str:
-            # 세션이 만료된 경우에도 응답 기록
-            logger.warning(f"세션 {matching_id}이 만료되었지만 응답을 기록합니다.")
-            await self._record_expired_session_response(
-                matching_id, candidate_code, response, db
-            )
-            return {
-                "success": False, 
-                "error": "매칭 세션이 만료되었습니다. 응답이 기록되었지만 매칭에 반영되지 않습니다."
+        try:
+            redis_client = await self.get_redis()
+            session_key = f"enhanced_matching_session:{matching_id}"
+            session_data_str = await redis_client.get(session_key)
+            
+            if not session_data_str:
+                return {"success": False, "error": "매칭 세션이 만료되었습니다."}
+            
+            session_data = json.loads(session_data_str)
+            
+            # 응답 기록
+            session_data["candidate_responses"][candidate_code] = {
+                "response": response,
+                "responded_at": datetime.now().isoformat()
             }
-
-        session_data = json.loads(session_data_str)
-        
-        # 이미 응답한 사용자인지 확인
-        if candidate_code in session_data["candidate_responses"]:
-            return {"success": False, "error": "이미 응답하셨습니다."}
-
-        # 응답 기록
-        session_data["candidate_responses"][candidate_code] = {
-            "response": response,
-            "timestamp": datetime.now().isoformat()
-        }
-
-        # DB에 응답 기록
-        await self._save_response_to_db(matching_id, candidate_code, response, db)
-
-        if response == "accept":
-            # 수락 시 대기열에 추가 (순서 중요)
-            session_data["accepted_queue"].append({
-                "candidate_code": candidate_code,
-                "accepted_at": datetime.now().isoformat()
-            })
             
-            # 매칭 상태를 "waiting_requester_decision"으로 변경
-            if session_data["status"] == "pending":
-                session_data["status"] = "waiting_requester_decision"
-                logger.info(f"Matching status changed to waiting_requester_decision for {matching_id}")
+            # 수락한 경우 accepted_queue에 추가
+            if response == "accept":
+                session_data["accepted_queue"].append(candidate_code)
+                
+                # 첫 번째 수락자와 자동 매칭 성사
+                if len(session_data["accepted_queue"]) == 1:
+                    session_data["status"] = "matched"
+                    session_data["matched_user_code"] = candidate_code
+                    session_data["matched_at"] = datetime.now().isoformat()
+                    
+                    # 요청자에게 매칭 성사 알림
+                    await self._send_matching_success_notification(db, session_data["requester_code"], matching_id, candidate_code)
+                    
+                    # 거절한 후보자들을 히스토리에 기록
+                    for candidate, response_data in session_data["candidate_responses"].items():
+                        if response_data["response"] == "reject":
+                            await self._record_matching_history(db, matching_id, candidate, session_data["requester_code"], "rejected")
             
-            # 요청자에게 수락 알림 및 프로필 전송
-            await self._notify_requester_acceptance(
-                db, session_data["requester_code"], candidate_code, matching_id
-            )
+            # 세션 업데이트
+            await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
             
-        else:  # reject
-            # 거절 시 제외 목록에 추가
-            session_data["excluded_candidates"].append(candidate_code)
+            return {"success": True, "response": response}
             
-            # 요청자에게 거절 알림 및 프로필 전송
-            await self._notify_requester_rejection(
-                db, session_data["requester_code"], candidate_code, matching_id
-            )
-
-        # Redis 업데이트
-        await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
-        
-        logger.info(f"Candidate {candidate_code} responded {response} to matching {matching_id}")
-        return {"success": True, "response": response}
+        except Exception as e:
+            logger.error(f"후보자 응답 처리 중 오류: {str(e)}")
+            return {"success": False, "error": f"응답 처리 중 오류가 발생했습니다: {str(e)}"}
 
     async def handle_requester_decision(
         self,
         matching_id: str,
         requester_code: str,
         target_candidate_code: str,
-        decision: str,  # "accept" or "reject"
+        decision: str,
         db: Session
     ) -> Dict[str, Any]:
-        """요청자의 후보 선택 결정 처리"""
-        redis_client = await self.get_redis()
-        
-        session_key = f"enhanced_matching_session:{matching_id}"
-        session_data_str = await redis_client.get(session_key)
-        
-        if not session_data_str:
-            return {"success": False, "error": "매칭 세션을 찾을 수 없습니다."}
-
-        session_data = json.loads(session_data_str)
-
-        if decision == "accept":
-            # 매칭 성사
-            await self._finalize_successful_match(
-                session_data, requester_code, target_candidate_code, db
-            )
-            
-        else:  # reject
-            # 거절 시 다음 수락자로 진행
-            await self._handle_requester_rejection(
-                session_data, target_candidate_code, db
-            )
-
-        # Redis 업데이트
-        await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
-        
-        return {"success": True, "decision": decision}
-
-    async def _finalize_successful_match(
-        self,
-        session_data: Dict[str, Any],
-        requester_code: str,
-        matched_candidate_code: str,
-        db: Session
-    ):
-        """매칭 성사 최종 처리"""
-        # 상태 업데이트
-        session_data["status"] = "completed"
-        session_data["matched_candidate"] = matched_candidate_code
-        session_data["completed_at"] = datetime.now().isoformat()
-
-        # 양쪽에게 매칭 성공 알림
-        await push_notification_service.send_matching_success_notification(
-            db, requester_code, matched_candidate_code
-        )
-
-        # 나머지 후보들에게 매칭 취소 알림
-        remaining_candidates = [
-            code for code in session_data["candidate_codes"] 
-            if code != matched_candidate_code
-        ]
-        
-        for candidate_code in remaining_candidates:
-            await push_notification_service.send_matching_cancelled_notification(
-                db, candidate_code, "다른 사용자와 매칭이 성사되었습니다."
-            )
-
-        logger.info(f"Matching {session_data['matching_id']} successfully completed")
-
-    async def _handle_requester_rejection(
-        self,
-        session_data: Dict[str, Any],
-        rejected_candidate_code: str,
-        db: Session
-    ):
-        """요청자 거절 시 처리"""
-        # 거절된 후보에게 알림
-        await push_notification_service.send_matching_cancelled_notification(
-            db, rejected_candidate_code, "매칭 요청자가 매칭을 거절했습니다."
-        )
-
-        # 거절된 후보를 제외 목록에 추가
-        session_data["excluded_candidates"].append(rejected_candidate_code)
-
-        # 다음 수락자 확인
-        next_candidate = await self._get_next_accepted_candidate(session_data)
-        
-        if next_candidate:
-            # 다음 수락자에게 프로필 전송
-            await self._notify_requester_acceptance(
-                db, session_data["requester_code"], 
-                next_candidate["candidate_code"], 
-                session_data["matching_id"]
-            )
-            
-            session_data["current_match_candidate"] = next_candidate["candidate_code"]
-            
-        else:
-            # 더 이상 수락한 후보가 없으면 새로운 라운드 시작
-            await self._start_new_matching_round(session_data, db)
-
-    async def _start_new_matching_round(
-        self,
-        session_data: Dict[str, Any],
-        db: Session
-    ):
-        """새로운 매칭 라운드 시작"""
-        # 기존 후보들 중 응답하지 않은 사람들이 있는지 확인
-        pending_candidates = [
-            code for code in session_data["candidate_codes"]
-            if (code not in session_data["candidate_responses"] and 
-                code not in session_data["excluded_candidates"])
-        ]
-
-        if len(pending_candidates) > 0:
-            # 아직 응답 안 한 후보들 대기
-            session_data["status"] = "waiting_responses"
-            logger.info(f"Waiting for {len(pending_candidates)} candidates to respond")
-            return
-
-        # 모든 후보가 처리됨 - 새로운 5명 선정
-        matching_service = OneOnOneMatchingService(db)
-        
-        # 기존 후보들을 제외한 새로운 후보 선정
-        excluded_users = await self._get_excluded_users(session_data["requester_code"])
-        
-        new_candidates = matching_service.find_matches(
-            user_code=session_data["requester_code"],
-            limit=5,
-            min_score=0.3,
-            excluded_users=excluded_users
-        )
-
-        if not new_candidates["success"]:
-            # 더 이상 매칭 대상이 없음
-            await self._handle_no_more_candidates(session_data, db)
-            return
-
-        # 새로운 라운드 시작
-        session_data["round"] += 1
-        new_candidate_codes = [c['candidate_code'] for c in new_candidates["candidates"]]
-        session_data["candidate_codes"] = new_candidate_codes
-        session_data["candidate_responses"] = {}
-        session_data["accepted_queue"] = []
-
-        # 새로운 후보들에게 푸시 발송
-        await self._send_matching_request_push(
-            db, new_candidate_codes, 
-            session_data["requester_code"], 
-            session_data["matching_id"]
-        )
-
-        # 제외 목록에 추가
-        await self._add_to_excluded_users(
-            session_data["requester_code"], new_candidate_codes
-        )
-
-        logger.info(f"Started new matching round {session_data['round']} with {len(new_candidate_codes)} candidates")
-
-    async def _handle_no_more_candidates(
-        self,
-        session_data: Dict[str, Any],
-        db: Session
-    ):
-        """더 이상 매칭 대상이 없을 때 처리"""
-        session_data["status"] = "failed"
-        session_data["failed_reason"] = "no_more_candidates"
-        session_data["failed_at"] = datetime.now().isoformat()
-
-        # 요청자에게 매칭 실패 알림
-        await push_notification_service.send_no_match_notification(
-            db, session_data["requester_code"]
-        )
-
-        logger.info(f"Matching {session_data['matching_id']} failed - no more candidates available")
-
-    async def _get_next_accepted_candidate(
-        self,
-        session_data: Dict[str, Any]
-    ) -> Optional[Dict[str, Any]]:
-        """다음 수락한 후보 조회"""
-        for accepted in session_data["accepted_queue"]:
-            if accepted["candidate_code"] not in session_data["excluded_candidates"]:
-                return accepted
-        return None
-
-    async def _record_expired_session_response(
-        self,
-        matching_id: str,
-        candidate_code: str,
-        response: str,
-        db: Session
-    ):
-        """만료된 세션에 대한 응답 기록 (통계용)"""
+        """요청자 결정 처리 (개선된 로직)"""
         try:
-            decision_data = UserDecision(
-                user_code=candidate_code,
-                matched_user_code="EXPIRED_SESSION",
-                decision=f"{response}_expired",
-                decided_at=datetime.now(),
-                notes=f"Response to expired session {matching_id}"
-            )
-            db.add(decision_data)
-            db.commit()
-            
-            logger.info(f"Recorded expired session response: {candidate_code} -> {response}")
-            
-        except Exception as e:
-            logger.error(f"Failed to record expired session response: {str(e)}")
-
-    async def _send_matching_request_push(
-        self,
-        db: Session,
-        candidate_codes: List[str],
-        requester_code: str,
-        matching_id: str
-    ):
-        """후보들에게 매칭 요청 푸시 발송"""
-        for candidate_code in candidate_codes:
-            await push_notification_service.send_matching_request_notification(
-                db, candidate_code, requester_code, matching_id
-            )
-
-    async def _notify_requester_acceptance(
-        self,
-        db: Session,
-        requester_code: str,
-        candidate_code: str,
-        matching_id: str
-    ):
-        """요청자에게 수락 알림 및 프로필 전송"""
-        await push_notification_service.send_profile_notification(
-            db, requester_code, candidate_code, matching_id
-        )
-
-    async def _notify_requester_rejection(
-        self,
-        db: Session,
-        requester_code: str,
-        candidate_code: str,
-        matching_id: str
-    ):
-        """요청자에게 거절 알림 및 프로필 전송"""
-        await push_notification_service.send_rejection_notification(
-            db, requester_code, candidate_code, matching_id
-        )
-
-    async def _save_response_to_db(
-        self,
-        matching_id: str,
-        candidate_code: str,
-        response: str,
-        db: Session
-    ):
-        """응답을 DB에 저장"""
-        try:
-            decision_data = UserDecision(
-                user_code=candidate_code,
-                matched_user_code=matching_id,  # 매칭 ID를 저장
-                decision=response,
-                decided_at=datetime.now()
-            )
-            db.add(decision_data)
-            db.commit()
-            
-        except Exception as e:
-            logger.error(f"Failed to save response to DB: {str(e)}")
-            db.rollback()
-
-    async def _get_excluded_users(self, requester_code: str) -> Set[str]:
-        """제외할 사용자 목록 조회"""
-        redis_client = await self.get_redis()
-        
-        excluded_key = f"excluded_users:{requester_code}"
-        excluded_data = await redis_client.get(excluded_key)
-        
-        if excluded_data:
-            return set(json.loads(excluded_data))
-        return set()
-
-    async def _add_to_excluded_users(
-        self,
-        requester_code: str,
-        candidate_codes: List[str]
-    ):
-        """제외 사용자 목록에 추가"""
-        redis_client = await self.get_redis()
-        
-        excluded_key = f"excluded_users:{requester_code}"
-        current_excluded = await self._get_excluded_users(requester_code)
-        
-        current_excluded.update(candidate_codes)
-        
-        # 30일 보관
-        await redis_client.setex(
-            excluded_key, 
-            30 * 24 * 60 * 60,  # 30일
-            json.dumps(list(current_excluded))
-        )
-
-    async def check_timeouts(self, db: Session):
-        """타임아웃 체크 및 처리"""
-        redis_client = await self.get_redis()
-        
-        session_keys = await redis_client.keys("enhanced_matching_session:*")
-        
-        for session_key in session_keys:
+            redis_client = await self.get_redis()
+            session_key = f"enhanced_matching_session:{matching_id}"
             session_data_str = await redis_client.get(session_key)
+            
             if not session_data_str:
-                continue
-                
+                return {"success": False, "error": "매칭 세션을 찾을 수 없습니다."}
+            
             session_data = json.loads(session_data_str)
             
-            # 만료 시간 확인
-            expires_at = datetime.fromisoformat(session_data["expires_at"])
-            if datetime.now() > expires_at and session_data["status"] in ["pending", "waiting_responses"]:
-                # 타임아웃 처리
-                await self._handle_session_timeout(session_data, db)
+            if decision == "accept":
+                # 매칭 성사 처리
+                session_data["status"] = "matched"
+                session_data["matched_user_code"] = target_candidate_code
+                session_data["matched_at"] = datetime.now().isoformat()
                 
-                # Redis 업데이트
-                session_data["status"] = "timeout"
-                session_data["timeout_at"] = datetime.now().isoformat()
-                await redis_client.setex(session_key, 86400, json.dumps(session_data))  # 1일 보관
+                # 매칭된 상대방에게 알림
+                await self._send_matched_notification(db, target_candidate_code, matching_id)
+                
+            elif decision == "reject":
+                # 거절 처리 - 다음 수락자로 진행
+                if target_candidate_code in session_data["accepted_queue"]:
+                    session_data["accepted_queue"].remove(target_candidate_code)
+                
+                # 히스토리에 기록
+                await self._record_matching_history(db, matching_id, target_candidate_code, requester_code, "rejected")
+                
+                # 더 이상 수락자가 없으면 매칭 실패
+                if not session_data["accepted_queue"]:
+                    session_data["status"] = "failed"
+                    session_data["failed_at"] = datetime.now().isoformat()
+                    
+                    # 요청자에게 실패 알림
+                    await self._send_matching_failed_notification(db, requester_code, matching_id)
+            
+            # 세션 업데이트
+            await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
+            
+            return {"success": True, "decision": decision}
+            
+        except Exception as e:
+            logger.error(f"요청자 결정 처리 중 오류: {str(e)}")
+            return {"success": False, "error": f"결정 처리 중 오류가 발생했습니다: {str(e)}"}
 
-    async def _handle_session_timeout(
+    async def propose_meeting_places(
         self,
-        session_data: Dict[str, Any],
+        matching_id: str,
+        user_code: str,
+        places: List[Dict[str, Any]],
+        available_dates: List[str],
         db: Session
-    ):
-        """세션 타임아웃 처리"""
-        # 모든 관련자에게 타임아웃 알림
-        all_users = [session_data["requester_code"]] + session_data["candidate_codes"]
-        
-        for user_code in all_users:
-            await push_notification_service.send_timeout_notification(
-                db, user_code, session_data
-            )
-        
-        logger.info(f"Session {session_data['matching_id']} timed out")
+    ) -> Dict[str, Any]:
+        """만남 장소 제안 (새로운 기능)"""
+        try:
+            # 매칭 세션 확인
+            redis_client = await self.get_redis()
+            session_key = f"enhanced_matching_session:{matching_id}"
+            session_data_str = await redis_client.get(session_key)
+            
+            if not session_data_str:
+                return {"success": False, "error": "매칭 세션을 찾을 수 없습니다."}
+            
+            session_data = json.loads(session_data_str)
+            
+            # 매칭이 성사된 상태인지 확인
+            if session_data["status"] != "matched":
+                return {"success": False, "error": "매칭이 아직 성사되지 않았습니다."}
+            
+            # 사용자가 매칭된 상대방인지 확인
+            if session_data["matched_user_code"] != user_code:
+                return {"success": False, "error": "장소를 제안할 권한이 없습니다."}
+            
+            # 장소 정보 저장
+            for place_data in places:
+                meeting_place = MatchingMeetingPlaces(
+                    matching_id=matching_id,
+                    place_name=place_data["place_name"],
+                    place_address=place_data["place_address"],
+                    place_type=place_data.get("place_type", "naver_place"),
+                    place_id_naver=place_data.get("place_id_naver"),
+                    place_phone=place_data.get("place_phone"),
+                    place_url=place_data.get("place_url"),
+                    latitude=place_data.get("latitude"),
+                    longitude=place_data.get("longitude")
+                )
+                db.add(meeting_place)
+            
+            db.commit()
+            
+            # 요청자에게 장소 제안 알림
+            await self._send_place_proposal_notification(db, session_data["requester_code"], matching_id)
+            
+            return {
+                "success": True,
+                "message": "장소 제안이 성공적으로 저장되었습니다.",
+                "places_count": len(places)
+            }
+            
+        except Exception as e:
+            logger.error(f"장소 제안 중 오류: {str(e)}")
+            return {"success": False, "error": f"장소 제안 중 오류가 발생했습니다: {str(e)}"}
 
-# 싱글톤 인스턴스
+    async def complete_matching(
+        self,
+        matching_id: str,
+        requester_code: str,
+        final_place_id: Optional[int] = None,
+        final_date: Optional[str] = None,
+        final_time: Optional[str] = None,
+        coordination_message: Optional[str] = None,
+        db: Session
+    ) -> Dict[str, Any]:
+        """매칭 완료 처리 (새로운 기능)"""
+        try:
+            # 매칭 세션 확인
+            redis_client = await self.get_redis()
+            session_key = f"enhanced_matching_session:{matching_id}"
+            session_data_str = await redis_client.get(session_key)
+            
+            if not session_data_str:
+                return {"success": False, "error": "매칭 세션을 찾을 수 없습니다."}
+            
+            session_data = json.loads(session_data_str)
+            
+            # 요청자만 매칭을 완료할 수 있음
+            if session_data["requester_code"] != requester_code:
+                return {"success": False, "error": "매칭을 완료할 권한이 없습니다."}
+            
+            # 매칭 상태를 완료로 변경
+            session_data["status"] = "completed"
+            session_data["completed_at"] = datetime.now().isoformat()
+            
+            # 최종 장소 정보 업데이트
+            if final_place_id and final_date and final_time:
+                place = db.query(MatchingMeetingPlaces).filter(
+                    MatchingMeetingPlaces.place_id == final_place_id
+                ).first()
+                if place:
+                    place.final_date = final_date
+                    place.final_time = final_time
+                    place.status = "confirmed"
+            
+            # 요청자의 하트 차감
+            wallet = db.query(UserHeartWallet).filter(
+                UserHeartWallet.user_code == requester_code
+            ).first()
+            if wallet and wallet.heart_balance >= 1:
+                wallet.heart_balance -= 1
+                wallet.updated_at = datetime.now()
+            
+            db.commit()
+            
+            # 세션 업데이트
+            await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
+            
+            # 상대방에게 매칭 완료 알림
+            if session_data["matched_user_code"]:
+                await self._send_matching_complete_notification(
+                    db, session_data["matched_user_code"], matching_id
+                )
+            
+            return {
+                "success": True,
+                "message": "매칭이 성공적으로 완료되었습니다."
+            }
+            
+        except Exception as e:
+            logger.error(f"매칭 완료 중 오류: {str(e)}")
+            return {"success": False, "error": f"매칭 완료 중 오류가 발생했습니다: {str(e)}"}
+
+    async def search_naver_places(
+        self,
+        query: str,
+        location: str,
+        limit: int = 3
+    ) -> List[Dict[str, Any]]:
+        """네이버 플레이스 API 검색 (새로운 기능)"""
+        try:
+            if not self.naver_client_id or not self.naver_client_secret:
+                logger.warning("네이버 API 키가 설정되지 않았습니다.")
+                return []
+            
+            # 시니어 친화적인 키워드들
+            senior_friendly_keywords = [
+                "카페","공원"
+            ]
+            
+            places = []
+            
+            # 각 키워드로 검색
+            for keyword in senior_friendly_keywords[:3]:
+                search_query = f"{location} {keyword}"
+                
+                async with aiohttp.ClientSession() as session:
+                    headers = {
+                        "X-NCP-APIGW-API-KEY-ID": self.naver_client_id,
+                        "X-NCP-APIGW-API-KEY": self.naver_client_secret
+                    }
+                    
+                    params = {
+                        "query": search_query,
+                        "display": 5,
+                        "start": 1,
+                        "sort": "random"
+                    }
+                    
+                    async with session.get(
+                        "https://naveropenapi.apigw.ntruss.com/map-place/v1/search",
+                        headers=headers,
+                        params=params
+                    ) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            
+                            for item in data.get("items", []):
+                                if len(places) >= limit:
+                                    break
+                                    
+                                place_info = self._parse_naver_place_item(item)
+                                if place_info and self._is_senior_friendly(place_info):
+                                    places.append(place_info)
+                        else:
+                            logger.warning(f"네이버 API 호출 실패: {response.status}")
+                            
+                if len(places) >= limit:
+                    break
+                    
+                await asyncio.sleep(0.1)
+            
+            return places[:limit]
+            
+        except Exception as e:
+            logger.error(f"네이버 플레이스 검색 중 오류: {str(e)}")
+            return []
+
+    def _parse_naver_place_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """네이버 API 응답 파싱 (NCP API Gateway 형식)"""
+        try:
+            title = item.get("title", "").replace("<b>", "").replace("</b>", "")
+            address = item.get("address", "").replace("<b>", "").replace("</b>", "")
+            road_address = item.get("roadAddress", "").replace("<b>", "").replace("</b>", "")
+            
+            return {
+                "place_name": title,
+                "place_address": road_address if road_address else address,
+                "place_type": "naver_place",
+                "place_id_naver": item.get("link", ""),
+                "place_phone": item.get("telephone", ""),
+                "place_url": item.get("link", ""),
+                "latitude": item.get("mapx", ""),
+                "longitude": item.get("mapy", "")
+            }
+        except Exception as e:
+            logger.error(f"장소 정보 파싱 오류: {str(e)}")
+            return None
+
+    def _is_senior_friendly(self, place_info: Dict[str, Any]) -> bool:
+        """시니어 친화적인 장소인지 판단"""
+        place_name = place_info.get("place_name", "").lower()
+        place_address = place_info.get("place_address", "").lower()
+        
+        # 부적절한 키워드 필터링
+        inappropriate_keywords = [
+            "술집", "바", "클럽", "노래방", "게임", "당구", "볼링",
+            "헬스", "피트니스", "골프", "스키", "등산", "캠핑"
+        ]
+        
+        for keyword in inappropriate_keywords:
+            if keyword in place_name or keyword in place_address:
+                return False
+        
+        # 적절한 키워드 확인
+        appropriate_keywords = [
+            "카페", "레스토랑", "식당", "한식", "중식", "일식", "양식",
+            "공원", "문화", "도서관", "박물관", "전시", "갤러리",
+            "센터", "복지", "시니어", "실버"
+        ]
+        
+        for keyword in appropriate_keywords:
+            if keyword in place_name or keyword in place_address:
+                return True
+        
+        return True
+
+    async def _send_no_candidates_notification(self, db: Session, user_code: str):
+        """매칭 대상이 없을 때 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, user_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 알림",
+                    body="현재는 원하는 상대가 없어요. 새로운 상대가 나타날 때까지 같이 조금만 기다려봐요.",
+                    data={
+                        "type": "matching_no_candidates",
+                        "message": "매칭 대상이 없습니다."
+                    }
+                )
+        except Exception as e:
+            logger.error(f"매칭 대상 없음 알림 발송 실패: {str(e)}")
+
+    async def _send_candidate_notifications(self, db: Session, candidate_codes: List[str], matching_id: str):
+        """후보자들에게 매칭 요청 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            
+            for candidate_code in candidate_codes:
+                fcm_tokens = device_crud.get_active_fcm_tokens(db, candidate_code)
+                
+                if fcm_tokens:
+                    await push_notification_service.send_notification(
+                        tokens=fcm_tokens,
+                        title="새로운 매칭 요청",
+                        body="새로운 매칭 요청이 도착했습니다. 확인해보세요!",
+                        data={
+                            "type": "matching_request",
+                            "matching_id": matching_id
+                        }
+                    )
+        except Exception as e:
+            logger.error(f"후보자 알림 발송 실패: {str(e)}")
+
+    async def _send_matching_success_notification(self, db: Session, requester_code: str, matching_id: str, candidate_code: str):
+        """매칭 성사 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 성사!",
+                    body="매칭 요청이 수락되었습니다!",
+                    data={
+                        "type": "matching_accepted",
+                        "matching_id": matching_id
+                    }
+                )
+        except Exception as e:
+            logger.error(f"매칭 성사 알림 발송 실패: {str(e)}")
+
+    async def _send_matched_notification(self, db: Session, candidate_code: str, matching_id: str):
+        """매칭된 상대방에게 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, candidate_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 성사!",
+                    body="매칭이 성사되었습니다!",
+                    data={
+                        "type": "matching_matched",
+                        "matching_id": matching_id
+                    }
+                )
+        except Exception as e:
+            logger.error(f"매칭된 상대방 알림 발송 실패: {str(e)}")
+
+    async def _send_matching_failed_notification(self, db: Session, requester_code: str, matching_id: str):
+        """매칭 실패 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 실패",
+                    body="모든 후보자가 매칭을 거절했습니다.",
+                    data={
+                        "type": "matching_failed",
+                        "matching_id": matching_id
+                    }
+                )
+        except Exception as e:
+            logger.error(f"매칭 실패 알림 발송 실패: {str(e)}")
+
+    async def _send_place_proposal_notification(self, db: Session, requester_code: str, matching_id: str):
+        """장소 제안 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="장소 제안",
+                    body="매칭된 상대방이 만남 장소를 제안했습니다.",
+                    data={
+                        "type": "place_proposal",
+                        "matching_id": matching_id
+                    }
+                )
+        except Exception as e:
+            logger.error(f"장소 제안 알림 발송 실패: {str(e)}")
+
+    async def _send_matching_complete_notification(self, db: Session, matched_user_code: str, matching_id: str):
+        """매칭 완료 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, matched_user_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 완료",
+                    body="매칭이 완료되었습니다. 만남을 준비해보세요!",
+                    data={
+                        "type": "matching_completed",
+                        "matching_id": matching_id
+                    }
+                )
+        except Exception as e:
+            logger.error(f"매칭 완료 알림 발송 실패: {str(e)}")
+
+    async def _record_matching_history(self, db: Session, matching_id: str, user_code: str, other_user_code: str, result: str):
+        """매칭 히스토리 기록"""
+        try:
+            history = MatchingHistory(
+                matching_id=matching_id,
+                user_code=user_code,
+                other_user_code=other_user_code,
+                result=result,
+                attempted_at=datetime.now()
+            )
+            db.add(history)
+            db.commit()
+        except Exception as e:
+            logger.error(f"매칭 히스토리 기록 실패: {str(e)}")
+
+    # 기존 메서드들...
+    async def _create_enhanced_matching_session(self, matching_id: str, requester_code: str, candidate_codes: List[str], db: Session) -> Dict[str, Any]:
+        """향상된 매칭 세션 생성"""
+        try:
+            redis_client = await self.get_redis()
+            session_data = {
+                "matching_id": matching_id,
+                "requester_code": requester_code,
+                "candidate_codes": candidate_codes,
+                "status": "pending",
+                "round": 1,
+                "candidate_responses": {},
+                "accepted_queue": [],
+                "current_match_candidate": None,
+                "created_at": datetime.now().isoformat(),
+                "expires_at": (datetime.now() + timedelta(hours=72)).isoformat()
+            }
+            
+            session_key = f"enhanced_matching_session:{matching_id}"
+            await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
+            
+            return session_data
+        except Exception as e:
+            logger.error(f"세션 생성 중 오류: {str(e)}")
+            raise
+
+    async def _get_excluded_users(self, user_code: str) -> Set[str]:
+        """제외할 사용자 목록 조회"""
+        try:
+            redis_client = await self.get_redis()
+            excluded_key = f"excluded_users:{user_code}"
+            excluded_data = await redis_client.get(excluded_key)
+            
+            if excluded_data:
+                return set(json.loads(excluded_data))
+            return set()
+        except Exception as e:
+            logger.error(f"제외 사용자 조회 중 오류: {str(e)}")
+            return set()
+
+    async def _add_to_excluded_users(self, user_code: str, candidate_codes: List[str]):
+        """제외 사용자 목록에 추가"""
+        try:
+            redis_client = await self.get_redis()
+            excluded_key = f"excluded_users:{user_code}"
+            
+            # 기존 제외 목록 조회
+            existing_excluded = await self._get_excluded_users(user_code)
+            
+            # 새로운 후보자들 추가
+            updated_excluded = existing_excluded.union(set(candidate_codes))
+            
+            # 30일간 저장
+            await redis_client.setex(excluded_key, 30 * 24 * 60 * 60, json.dumps(list(updated_excluded)))
+        except Exception as e:
+            logger.error(f"제외 사용자 추가 중 오류: {str(e)}")
+
+# 전역 인스턴스
 enhanced_matching_service = EnhancedMatchingService() 

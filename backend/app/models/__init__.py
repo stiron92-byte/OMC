@@ -23,6 +23,11 @@ from app.models.user_likes import *
 from app.models.faq import *
 from app.models.user_contacts import UserContacts
 
+# New matching models
+from app.models.matching_sessions import MatchingSessions
+from app.models.matching_meeting_places import MatchingMeetingPlaces
+from app.models.matching_history import MatchingHistory
+
 # Call sessions (Users 모델 이후에 로드)
 from .call_sessions import CallSession, CallLog
 

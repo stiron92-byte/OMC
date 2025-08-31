@@ -259,11 +259,12 @@ async def get_matched_profile(
     db: Session = Depends(get_db)
 ):
     """
-    매칭 성사 시 상대방 프로필 정보 조회
-    - 매칭이 성사된 경우에만 사용 가능
-    - 요청자 또는 매칭된 후보자만 조회 가능
+    매칭된 상대방 프로필 조회
+    - 매칭이 성사된 상태에서만 조회 가능
+    - 요청자와 매칭된 상대방만 접근 가능
     """
     try:
+        # 매칭 세션 확인
         redis_client = await enhanced_matching_service.get_redis()
         session_key = f"enhanced_matching_session:{matching_id}"
         session_data_str = await redis_client.get(session_key)
@@ -277,186 +278,326 @@ async def get_matched_profile(
         import json
         session_data = json.loads(session_data_str)
         
-        # 매칭이 성사되지 않은 경우
-        if session_data["status"] != "completed":
+        # 매칭이 성사된 상태인지 확인
+        if session_data["status"] != "matched":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="매칭이 아직 성사되지 않았습니다."
             )
         
-        # 권한 체크: 요청자 또는 매칭된 후보자만 조회 가능
-        requester_code = session_data["requester_code"]
-        matched_candidate_code = session_data["matched_candidate"]
-        
-        if current_user.user_code not in [requester_code, matched_candidate_code]:
+        # 사용자가 해당 매칭과 관련이 있는지 확인
+        if (current_user.user_code != session_data["requester_code"] and 
+            current_user.user_code != session_data["matched_user_code"]):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="이 매칭에 접근할 권한이 없습니다."
+                detail="해당 매칭에 접근할 권한이 없습니다."
             )
         
-        # 상대방의 user_code 결정
-        partner_code = matched_candidate_code if current_user.user_code == requester_code else requester_code
+        # 매칭된 상대방 코드 결정
+        matched_user_code = None
+        if current_user.user_code == session_data["requester_code"]:
+            matched_user_code = session_data["matched_user_code"]
+        else:
+            matched_user_code = session_data["requester_code"]
         
-        # 상대방 프로필 정보 조회
-        from app.crud.user_profiles import get_user_profile_with_display_names
-        partner_profile = get_user_profile_with_display_names(db, partner_code)
-        
-        if not partner_profile:
+        if not matched_user_code:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="상대방 프로필 정보를 찾을 수 없습니다."
+                detail="매칭된 상대방 정보를 찾을 수 없습니다."
+            )
+        
+        # 상대방 프로필 조회
+        from app.models.users import Users
+        from app.models.user_profiles import UserProfiles
+        
+        user = db.query(Users).filter(Users.user_code == matched_user_code).first()
+        profile = db.query(UserProfiles).filter(UserProfiles.user_code == matched_user_code).first()
+        
+        if not user or not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="상대방 프로필을 찾을 수 없습니다."
+            )
+        
+        return MatchedProfileResponse(
+            success=True,
+            matched_user={
+                "user_code": user.user_code,
+                "name": profile.name,
+                "age": profile.age,
+                "gender": profile.gender,
+                "location": profile.location,
+                "has_profile_image": bool(profile.profile_image_url),
+                "profile_image_url": profile.profile_image_url
+            },
+            message="매칭된 상대방 프로필을 성공적으로 조회했습니다."
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Matched profile error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"매칭된 상대방 프로필 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
+# 새로운 기능들 추가
+
+@router.post("/propose-places")
+async def propose_meeting_places(
+    request: dict,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    만남 장소 제안
+    - 매칭이 성사된 상태에서만 가능
+    - 매칭된 상대방만 장소를 제안할 수 있음
+    - 최대 4개의 장소를 제안할 수 있음
+    """
+    try:
+        result = await enhanced_matching_service.propose_meeting_places(
+            matching_id=request["matching_id"],
+            user_code=current_user.user_code,
+            places=request["places"],
+            available_dates=request.get("available_dates", []),
+            db=db
+        )
+        
+        if not result["success"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=result["error"]
             )
         
         return {
             "success": True,
-            "matching_id": matching_id,
-            "partner_profile": partner_profile,
-            "matched_at": session_data.get("completed_at")
+            "message": result["message"],
+            "places_count": result["places_count"]
         }
         
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Get matched profile error: {str(e)}")
+        logger.error(f"Place proposal error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"상대방 프로필 조회 중 오류가 발생했습니다: {str(e)}"
+            detail=f"장소 제안 중 오류가 발생했습니다: {str(e)}"
         )
 
-@router.post("/admin/check-timeouts")
-async def admin_check_timeouts(
+@router.get("/meeting-places/{matching_id}")
+async def get_meeting_places(
+    matching_id: str,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    관리자용: 타임아웃 세션 수동 체크 및 처리
+    제안된 만남 장소들 조회
+    - 매칭과 관련된 사용자만 접근 가능
+    - 제안된 장소들과 가능한 날짜들을 반환
     """
     try:
-        # TODO: 관리자 권한 체크 추가
-        await enhanced_matching_service.check_timeouts(db)
+        # 매칭 세션 확인
+        redis_client = await enhanced_matching_service.get_redis()
+        session_key = f"enhanced_matching_session:{matching_id}"
+        session_data_str = await redis_client.get(session_key)
+        
+        if not session_data_str:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="매칭 세션을 찾을 수 없습니다."
+            )
+        
+        import json
+        session_data = json.loads(session_data_str)
+        
+        # 사용자가 해당 매칭과 관련이 있는지 확인
+        if (current_user.user_code != session_data["requester_code"] and 
+            current_user.user_code != session_data["matched_user_code"]):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="해당 매칭에 접근할 권한이 없습니다."
+            )
+        
+        # 장소 정보 조회
+        from app.models.matching_meeting_places import MatchingMeetingPlaces
+        places = db.query(MatchingMeetingPlaces).filter(
+            MatchingMeetingPlaces.matching_id == matching_id
+        ).all()
+        
+        # 장소 정보를 스키마 형식으로 변환
+        place_info_list = []
+        for place in places:
+            place_info_list.append({
+                "place_name": place.place_name,
+                "place_address": place.place_address,
+                "place_type": place.place_type,
+                "place_id_naver": place.place_id_naver,
+                "place_phone": place.place_phone,
+                "place_url": place.place_url,
+                "latitude": place.latitude,
+                "longitude": place.longitude
+            })
         
         return {
             "success": True,
-            "message": "타임아웃 체크가 완료되었습니다."
+            "places": place_info_list,
+            "available_dates": [],  # TODO: 사용자 선호 일정에서 가져오기
+            "message": "만남 장소 정보를 성공적으로 조회했습니다."
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Admin timeout check error: {str(e)}")
+        logger.error(f"Meeting places error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"타임아웃 체크 중 오류가 발생했습니다: {str(e)}"
+            detail=f"만남 장소 조회 중 오류가 발생했습니다: {str(e)}"
         )
 
-@router.delete("/admin/clear-excluded/{user_code}")
-async def admin_clear_excluded_users(
-    user_code: str,
+@router.post("/complete")
+async def complete_matching(
+    request: dict,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    매칭 완료
+    - 요청자만 매칭을 완료할 수 있음
+    - 최종 장소와 일정을 선택하거나 조율 메시지를 남김
+    - 요청자의 하트가 차감됨
+    """
+    try:
+        result = await enhanced_matching_service.complete_matching(
+            matching_id=request["matching_id"],
+            requester_code=current_user.user_code,
+            final_place_id=request.get("final_place_id"),
+            final_date=request.get("final_date"),
+            final_time=request.get("final_time"),
+            coordination_message=request.get("coordination_message"),
+            db=db
+        )
+        
+        if not result["success"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=result["error"]
+            )
+        
+        return {
+            "success": True,
+            "message": result["message"]
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Matching completion error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"매칭 완료 중 오류가 발생했습니다: {str(e)}"
+        )
+
+@router.get("/naver-places")
+async def search_naver_places(
+    query: str,
+    location: str,
     current_user = Depends(get_current_user)
 ):
     """
-    관리자용: 특정 사용자의 제외 목록 초기화
+    네이버 플레이스 API를 사용하여 장소를 검색
+    - 시니어 친화적인 장소들을 검색
+    - 매칭을 위한 장소 추천에 사용
     """
     try:
-        # TODO: 관리자 권한 체크 추가
-        redis_client = await enhanced_matching_service.get_redis()
-        excluded_key = f"excluded_users:{user_code}"
-        await redis_client.delete(excluded_key)
+        places = await enhanced_matching_service.search_naver_places(
+            query=query,
+            location=location,
+            limit=3
+        )
         
         return {
             "success": True,
-            "message": f"사용자 {user_code}의 제외 목록이 초기화되었습니다."
+            "places": places,
+            "message": "장소 검색이 완료되었습니다."
         }
         
     except Exception as e:
-        logger.error(f"Admin clear excluded error: {str(e)}")
+        logger.error(f"Naver places search error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"제외 목록 초기화 중 오류가 발생했습니다: {str(e)}"
-        ) 
+            detail=f"장소 검색 중 오류가 발생했습니다: {str(e)}"
+        )
 
-# ============================================================================
-# 테스트용 API 엔드포인트
-# ============================================================================
+# 기존 테스트 API들...
 
 @router.get("/test/get-matching-id/{user_code}")
 async def get_matching_id_by_user_code(
     user_code: str,
     current_user = Depends(get_current_user)
 ):
-    """
-    테스트용: user_code로 현재 활성 매칭 ID 조회
-    - 해당 사용자가 요청자이거나 후보자인 활성 세션 찾기
-    - 가장 최근에 생성된 세션 반환
-    """
+    """사용자 코드로 활성 매칭 ID 조회 (테스트용)"""
     try:
         redis_client = await enhanced_matching_service.get_redis()
         
-        # 모든 매칭 세션 조회
-        session_keys = await redis_client.keys(f"enhanced_matching_session:*")
-        matching_sessions = []
+        # 모든 매칭 세션 키 조회
+        session_keys = await redis_client.keys("enhanced_matching_session:*")
         
+        active_sessions = []
         for session_key in session_keys:
             session_data_str = await redis_client.get(session_key)
             if session_data_str:
                 import json
                 session_data = json.loads(session_data_str)
                 
-                # 사용자가 요청자이거나 후보자인지 확인
-                if (session_data.get("requester_code") == user_code or 
-                    user_code in session_data.get("candidate_codes", [])):
-                    
-                    # 세션이 만료되지 않았는지 확인
-                    from datetime import datetime
-                    expires_at = datetime.fromisoformat(session_data["expires_at"])
-                    if datetime.now() < expires_at:
-                        matching_sessions.append({
-                            "matching_id": session_data["matching_id"],
-                            "created_at": session_data["created_at"],
-                            "expires_at": session_data["expires_at"],
-                            "status": session_data["status"],
-                            "role": "requester" if session_data.get("requester_code") == user_code else "candidate"
-                        })
+                # 사용자가 요청자이거나 후보자인 세션 찾기
+                if (session_data["requester_code"] == user_code or 
+                    user_code in session_data["candidate_codes"]):
+                    active_sessions.append({
+                        "matching_id": session_data["matching_id"],
+                        "created_at": session_data["created_at"],
+                        "expires_at": session_data["expires_at"],
+                        "status": session_data["status"],
+                        "role": "requester" if session_data["requester_code"] == user_code else "candidate"
+                    })
         
-        if not matching_sessions:
+        if not active_sessions:
             return {
                 "success": False,
                 "message": f"사용자 {user_code}의 활성 매칭 세션을 찾을 수 없습니다.",
                 "user_code": user_code
             }
         
-        # 가장 최근에 생성된 세션 반환
-        latest_session = max(matching_sessions, key=lambda x: x["created_at"])
+        # 가장 최근 세션 반환
+        latest_session = max(active_sessions, key=lambda x: x["created_at"])
         
         return {
             "success": True,
             "matching_id": latest_session["matching_id"],
             "session_info": latest_session,
-            "total_active_sessions": len(matching_sessions),
+            "total_active_sessions": len(active_sessions),
             "user_code": user_code
         }
         
     except Exception as e:
-        logger.error(f"Get matching ID by user code error: {str(e)}")
+        logger.error(f"Get matching ID error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"매칭 ID 조회 중 오류가 발생했습니다: {str(e)}"
         )
 
 @router.post("/test/reset-matching-data/{user_code}")
-async def reset_matching_data_by_user_code(
+async def reset_matching_data(
     user_code: str,
     current_user = Depends(get_current_user)
 ):
-    """
-    테스트용: 특정 user_code의 매칭 데이터 완전 초기화
-    - 해당 사용자의 모든 매칭 세션 삭제
-    - 제외 사용자 목록 초기화
-    - Redis에서 관련 데이터 모두 삭제
-    """
+    """사용자의 매칭 데이터 완전 초기화 (테스트용)"""
     try:
         redis_client = await enhanced_matching_service.get_redis()
         
-        # 1. 해당 사용자의 모든 매칭 세션 찾기 및 삭제
-        session_keys = await redis_client.keys(f"enhanced_matching_session:*")
+        # 1. Redis 세션 삭제
+        session_keys = await redis_client.keys("enhanced_matching_session:*")
         deleted_sessions = 0
         
         for session_key in session_keys:
@@ -465,9 +606,8 @@ async def reset_matching_data_by_user_code(
                 import json
                 session_data = json.loads(session_data_str)
                 
-                # 해당 사용자가 요청자이거나 후보자인 세션 삭제
-                if (session_data.get("requester_code") == user_code or 
-                    user_code in session_data.get("candidate_codes", [])):
+                if (session_data["requester_code"] == user_code or 
+                    user_code in session_data["candidate_codes"]):
                     await redis_client.delete(session_key)
                     deleted_sessions += 1
         
@@ -475,27 +615,26 @@ async def reset_matching_data_by_user_code(
         excluded_key = f"excluded_users:{user_code}"
         excluded_deleted = await redis_client.delete(excluded_key)
         
-        # 3. 개별 응답 데이터 삭제 (해당 사용자가 관련된 모든 세션)
+        # 3. 응답 데이터 삭제
         response_keys = await redis_client.keys(f"user_response:*:{user_code}")
         deleted_responses = 0
+        
         for response_key in response_keys:
             await redis_client.delete(response_key)
             deleted_responses += 1
         
-        # 4. DB에서 해당 사용자의 매칭 관련 데이터 삭제
+        # 4. DB 결정 데이터 삭제
         from app.models.user_decision import UserDecision
-        db = next(get_db())
+        from app.database import SessionLocal
+        
+        db = SessionLocal()
         try:
-            # user_decision 테이블에서 해당 사용자 관련 데이터 삭제
             deleted_decisions = db.query(UserDecision).filter(
-                (UserDecision.user_code == user_code) |
-                (UserDecision.matched_user_code.like(f"%{user_code}%"))
+                UserDecision.user_code == user_code
             ).delete()
             db.commit()
-        except Exception as db_error:
-            logger.warning(f"DB cleanup failed: {str(db_error)}")
-            db.rollback()
-            deleted_decisions = 0
+        finally:
+            db.close()
         
         return {
             "success": True,
@@ -510,7 +649,7 @@ async def reset_matching_data_by_user_code(
         }
         
     except Exception as e:
-        logger.error(f"Reset matching data by user code error: {str(e)}")
+        logger.error(f"Reset matching data error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"매칭 데이터 초기화 중 오류가 발생했습니다: {str(e)}"

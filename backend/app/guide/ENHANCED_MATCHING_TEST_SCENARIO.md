@@ -2,7 +2,7 @@
 
 ## 📋 개요
 
-이 문서는 Enhanced Matching 시스템의 전체 테스트 시나리오를 단계별로 설명합니다.
+이 문서는 Enhanced Matching 시스템의 전체 테스트 시나리오를 단계별로 설명합니다. 요구사항에 따라 개선된 기능들을 포함합니다.
 
 ---
 
@@ -109,6 +109,15 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/respond" \
   }'
 ```
 
+**응답 예시**:
+```json
+{
+  "success": true,
+  "message": "'accept' 응답이 성공적으로 기록되었습니다.",
+  "response": "accept"
+}
+```
+
 #### **3-2. 후보자 2 응답 (거절)**
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/respond" \
@@ -122,17 +131,105 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/respond" \
 
 ---
 
-### **4단계: 요청자 결정**
+### **4단계: 매칭된 상대방 프로필 조회**
 
-#### **4-1. 요청자 결정 (수락)**
+#### **4-1. 매칭된 상대방 프로필 조회**
 ```bash
-curl -X POST "https://omc249k.com/api/v1/enhanced-matching/requester-decision" \
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/matched-profile/{matching_id}" \
+  -H "Authorization: Bearer {access_token}"
+```
+
+**응답 예시**:
+```json
+{
+  "success": true,
+  "matched_user": {
+    "user_code": "U2500012",
+    "name": "김철수",
+    "age": 65,
+    "gender": "M",
+    "location": "서울 강남구",
+    "has_profile_image": true,
+    "profile_image_url": "/uploads/profiles/U2500012.jpg"
+  },
+  "message": "매칭된 상대방 프로필을 성공적으로 조회했습니다."
+}
+```
+
+---
+
+### **5단계: 네이버 플레이스 검색**
+
+#### **5-1. 네이버 플레이스 검색**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/naver-places?query=카페&location=서울 강남구" \
+  -H "Authorization: Bearer {access_token}"
+```
+
+**응답 예시**:
+```json
+{
+  "success": true,
+  "places": [
+    {
+      "place_name": "스타벅스 강남점",
+      "place_address": "서울 강남구 강남대로 123",
+      "place_type": "naver_place",
+      "place_id_naver": "12345678",
+      "place_phone": "",
+      "place_url": "https://map.naver.com/...",
+      "latitude": "",
+      "longitude": ""
+    },
+    {
+      "place_name": "투썸플레이스 강남점",
+      "place_address": "서울 강남구 강남대로 456",
+      "place_type": "naver_place",
+      "place_id_naver": "87654321",
+      "place_phone": "",
+      "place_url": "https://map.naver.com/...",
+      "latitude": "",
+      "longitude": ""
+    }
+  ],
+  "message": "장소 검색이 완료되었습니다."
+}
+```
+
+---
+
+### **6단계: 장소 제안**
+
+#### **6-1. 장소 제안**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer {requester_token}" \
+  -H "Authorization: Bearer {matched_user_token}" \
   -d '{
     "matching_id": "MATCH_20250820_141413_492501b8",
-    "decision": "accept",
-    "selected_candidate": "U2500012"
+    "places": [
+      {
+        "place_name": "스타벅스 강남점",
+        "place_address": "서울 강남구 강남대로 123",
+        "place_type": "naver_place",
+        "place_id_naver": "12345678",
+        "place_phone": "",
+        "place_url": "https://map.naver.com/...",
+        "latitude": "",
+        "longitude": ""
+      },
+      {
+        "place_name": "투썸플레이스 강남점",
+        "place_address": "서울 강남구 강남대로 456",
+        "place_type": "naver_place",
+        "place_id_naver": "87654321",
+        "place_phone": "",
+        "place_url": "https://map.naver.com/...",
+        "latitude": "",
+        "longitude": ""
+      }
+    ],
+    "available_dates": ["2024-01-25", "2024-01-26", "2024-01-27"]
   }'
 ```
 
@@ -140,17 +237,83 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/requester-decision" \
 ```json
 {
   "success": true,
-  "message": "매칭이 성사되었습니다!",
-  "matched_user": "U2500012",
-  "matching_id": "MATCH_20250820_141413_492501b8"
+  "message": "장소 제안이 성공적으로 저장되었습니다.",
+  "places_count": 2
 }
 ```
 
 ---
 
-### **5단계: 테스트 API 검증**
+### **7단계: 장소 조회**
 
-#### **5-1. user_code로 matching_id 조회**
+#### **7-1. 제안된 장소 조회**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/meeting-places/{matching_id}" \
+  -H "Authorization: Bearer {access_token}"
+```
+
+**응답 예시**:
+```json
+{
+  "success": true,
+  "places": [
+    {
+      "place_name": "스타벅스 강남점",
+      "place_address": "서울 강남구 강남대로 123",
+      "place_type": "naver_place",
+      "place_id_naver": "12345678",
+      "place_phone": "",
+      "place_url": "https://map.naver.com/...",
+      "latitude": "",
+      "longitude": ""
+    },
+    {
+      "place_name": "투썸플레이스 강남점",
+      "place_address": "서울 강남구 강남대로 456",
+      "place_type": "naver_place",
+      "place_id_naver": "87654321",
+      "place_phone": "",
+      "place_url": "https://map.naver.com/...",
+      "latitude": "",
+      "longitude": ""
+    }
+  ],
+  "available_dates": ["2024-01-25", "2024-01-26", "2024-01-27"],
+  "message": "만남 장소 정보를 성공적으로 조회했습니다."
+}
+```
+
+---
+
+### **8단계: 매칭 완료**
+
+#### **8-1. 매칭 완료**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/complete" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer {requester_token}" \
+  -d '{
+    "matching_id": "MATCH_20250820_141413_492501b8",
+    "final_place_id": 1,
+    "final_date": "2024-01-25",
+    "final_time": "14:00",
+    "coordination_message": "만나서 이야기 나누고 싶어요!"
+  }'
+```
+
+**응답 예시**:
+```json
+{
+  "success": true,
+  "message": "매칭이 성공적으로 완료되었습니다."
+}
+```
+
+---
+
+### **9단계: 테스트 API 검증**
+
+#### **9-1. user_code로 matching_id 조회**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/test/get-matching-id/U2500011" \
   -H "Authorization: Bearer {access_token}"
@@ -165,7 +328,7 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/test/get-matching-id/U
     "matching_id": "MATCH_20250820_141413_492501b8",
     "created_at": "2025-08-20T14:14:13.627143",
     "expires_at": "2025-08-23T14:14:13.627161",
-    "status": "pending",
+    "status": "completed",
     "role": "requester"
   },
   "total_active_sessions": 1,
@@ -173,7 +336,7 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/test/get-matching-id/U
 }
 ```
 
-#### **5-2. 제외 사용자 목록 조회**
+#### **9-2. 제외 사용자 목록 조회**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/my-excluded-users" \
   -H "Authorization: Bearer {access_token}"
@@ -191,9 +354,9 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/my-excluded-users" \
 
 ---
 
-### **6단계: 매칭 데이터 초기화**
+### **10단계: 매칭 데이터 초기화**
 
-#### **6-1. 매칭 데이터 완전 초기화**
+#### **10-1. 매칭 데이터 완전 초기화**
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/test/reset-matching-data/U2500011" \
   -H "Authorization: Bearer {access_token}"
@@ -214,7 +377,7 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/test/reset-matching-d
 }
 ```
 
-#### **6-2. 초기화 확인**
+#### **10-2. 초기화 확인**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/test/get-matching-id/U2500011" \
   -H "Authorization: Bearer {access_token}"
@@ -263,6 +426,12 @@ VALUES
   ('U2500015', '[0.8,0.7,0.9,0.8,0.2]', '[0.7,0.6,0.8,0.7,0.3]', '[0.9,0.8,0.7,0.8,0.1]', '[0.8,0.7,0.9,0.8,0.2]', '[0.8,0.7,0.9,0.8,0.2]');
 ```
 
+### **새로운 매칭 테이블 생성**
+```sql
+-- 마이그레이션 스크립트 실행
+source /path/to/backend/migration/create_matching_v2_tables.sql
+```
+
 ---
 
 ## 📊 매칭 로직 단계별 설명
@@ -281,6 +450,21 @@ VALUES
 - **조건**: 심리 벡터 데이터 기반 점수 계산
 - **필터링**: 2단계 통과자 중에서 심리 점수 기준 필터링
 - **결과**: U2500012, U2500015 (2명)
+
+### **4단계: 후보자 응답 처리**
+- **첫 번째 수락자와 자동 매칭 성사**
+- **거절한 후보자들을 히스토리에 기록**
+- **요청자에게 매칭 성사 알림**
+
+### **5단계: 장소 제안 및 선택**
+- **네이버 플레이스 API를 통한 시니어 친화적 장소 검색**
+- **매칭된 상대방이 장소 제안**
+- **요청자가 최종 장소와 일정 선택**
+
+### **6단계: 매칭 완료**
+- **요청자의 하트 차감**
+- **매칭 상태를 완료로 변경**
+- **상대방에게 매칭 완료 알림**
 
 ---
 
@@ -301,6 +485,18 @@ VALUES
 - 만료된 세션은 응답 불가
 - 초기화 시 모든 관련 데이터 삭제
 
+### **환경 변수 설정**
+```bash
+# 네이버 플레이스 API (NCP API Gateway)
+NAVER_CLIENT_ID=a7hmfyms8i
+NAVER_CLIENT_SECRET=JrVmx9dykovF2DMSRCm9xz0qHQgLCnANqq78lzTZ
+
+# 서비스 환경 정보
+WEB_SERVICE_URL=https://omc249k.com
+ANDROID_PACKAGE_NAME=com.omc.myapp
+IOS_BUNDLE_ID=com.omc.myapp
+```
+
 ---
 
 ## 🔍 문제 해결
@@ -309,6 +505,8 @@ VALUES
 1. **1단계 실패**: 이상형 선호도 설정 확인
 2. **2단계 실패**: 기본 프로필 정보 확인
 3. **3단계 실패**: 심리 벡터 데이터 확인
+4. **4단계 실패**: 후보자 응답 확인
+5. **5단계 실패**: 네이버 API 키 설정 확인
 
 ### **데이터베이스 확인 명령어**
 ```sql
@@ -320,6 +518,12 @@ SELECT * FROM user_profiles WHERE user_code IN ('U2500012', 'U2500015');
 
 -- 심리 벡터 데이터 확인
 SELECT * FROM user_psychological_vectors WHERE user_code IN ('U2500011', 'U2500012', 'U2500015');
+
+-- 매칭 히스토리 확인
+SELECT * FROM matching_history WHERE user_code = 'U2500011';
+
+-- 만남 장소 확인
+SELECT * FROM matching_meeting_places WHERE matching_id = 'MATCH_20250820_141413_492501b8';
 ```
 
 ---
@@ -330,11 +534,35 @@ SELECT * FROM user_psychological_vectors WHERE user_code IN ('U2500011', 'U25000
 - [ ] Enhanced Matching 시작 성공
 - [ ] 매칭 세션 생성 확인
 - [ ] 후보자 응답 시뮬레이션
-- [ ] 요청자 결정 처리
-- [ ] 매칭 성사 확인
+- [ ] 매칭된 상대방 프로필 조회
+- [ ] 네이버 플레이스 검색
+- [ ] 장소 제안 및 저장
+- [ ] 장소 조회 및 선택
+- [ ] 매칭 완료 처리
+- [ ] 하트 차감 확인
 - [ ] 테스트 API 동작 확인
 - [ ] 매칭 데이터 초기화
 - [ ] 초기화 완료 확인
+
+---
+
+## 🆚 개선된 기능들
+
+### **기존 기능**
+- ✅ 5명 후보 선정
+- ✅ 후보자 응답 처리
+- ✅ 요청자 결정 처리
+- ✅ 매칭 세션 관리
+
+### **새로 추가된 기능**
+- ✅ 첫 번째 수락자와 자동 매칭 성사
+- ✅ 매칭된 상대방 프로필 조회
+- ✅ 네이버 플레이스 API 연동
+- ✅ 시니어 친화적 장소 검색
+- ✅ 장소 제안 및 저장
+- ✅ 매칭 완료 시 하트 차감
+- ✅ 매칭 히스토리 기록
+- ✅ 매칭 대상 없을 때 알림
 
 ---
 
