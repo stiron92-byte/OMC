@@ -25,29 +25,60 @@ fi
 echo "🔄 Pulling latest changes..."
 git pull origin main
 
-# 3. 기존 컨테이너 중지
+# 3. 핵심 파일 변경 확인
+echo "🔍 Checking for critical file changes..."
+REBUILD_REQUIRED=false
+
+# Git diff로 핵심 파일 변경 확인
+CHANGED_FILES=$(git diff HEAD~1 HEAD --name-only)
+echo "📋 Changed files:"
+echo "$CHANGED_FILES"
+
+# 다음 파일들이 변경되면 빌드 필요
+CRITICAL_FILES=("requirements.txt" "Dockerfile" "docker-compose.yml" "docker-compose.yaml")
+
+for file in "${CRITICAL_FILES[@]}"; do
+    if echo "$CHANGED_FILES" | grep -q "$file"; then
+        echo "📦 $file has changed - rebuild required"
+        REBUILD_REQUIRED=true
+        break
+    fi
+done
+
+# backend/app 디렉토리 변경 확인 (코드 변경)
+if echo "$CHANGED_FILES" | grep -q "^backend/app/"; then
+    echo "📦 Backend code has changed - rebuild required"
+    REBUILD_REQUIRED=true
+fi
+
+# 4. 기존 컨테이너 중지
 echo "🛑 Stopping existing containers..."
 docker compose down
 
-# 4. 이미지 정리 (선택사항)
+# 5. 이미지 정리 (선택사항)
 if [ "$1" = "--clean" ]; then
     echo "🧹 Cleaning up old images..."
     docker system prune -f
 fi
 
-# 5. 새 이미지 빌드
-echo "🔨 Building new backend image..."
-docker compose build --no-cache backend
+# 6. 조건부 빌드
+if [ "$REBUILD_REQUIRED" = true ] || [ "$1" = "--force-build" ]; then
+    echo "🔨 Building new backend image (requirements changed or forced)..."
+    docker compose build --no-cache backend
+else
+    echo "✅ No requirements.txt changes detected - skipping build"
+    echo "🔄 Restarting existing containers..."
+fi
 
-# 6. 컨테이너 시작
+# 7. 컨테이너 시작
 echo "🚀 Starting containers..."
 docker compose up -d
 
-# 7. 서비스 준비 대기
+# 8. 서비스 준비 대기
 echo "⏳ Waiting for services to be ready..."
 sleep 30
 
-# 8. 헬스체크
+# 9. 헬스체크
 echo "🏥 Performing health check..."
 HEALTH_CHECK_RETRIES=10
 HEALTH_CHECK_INTERVAL=10
@@ -72,21 +103,21 @@ if [ "$HEALTH_CHECK_PASSED" != "true" ]; then
     exit 1
 fi
 
-# 9. 컨테이너 상태 확인
+# 10. 컨테이너 상태 확인
 echo "📊 Container status:"
 docker compose ps
 
-# 10. 최근 로그 확인
+# 11. 최근 로그 확인
 echo "📋 Recent backend logs:"
 docker compose logs --tail=20 backend
 
-# 11. 배포 완료 메시지
+# 12. 배포 완료 메시지
 echo "🎉 Deployment completed successfully!"
 echo "📅 Deployment finished at: $(date '+%Y-%m-%d %H:%M:%S')"
 echo "🌐 Backend is available at: http://localhost:8000"
 echo "📚 API Documentation: http://localhost:8000/docs"
 
-# 12. 성능 모니터링 시작 (선택사항)
+# 13. 성능 모니터링 시작 (선택사항)
 if [ "$2" = "--monitor" ]; then
     echo "📈 Starting performance monitoring..."
     ./deploy_monitor.sh &
