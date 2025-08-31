@@ -84,6 +84,9 @@ class EnhancedMatchingService:
                 db=db
             )
             logger.info(f"[ENHANCED_MATCHING] [STEP 3] Session creation result: {session_result}")
+            
+            # 3-1. 데이터베이스에도 세션 저장
+            await self._save_session_to_database(matching_id, actual_user_code, candidate_codes, db)
 
             # 4. 제외 목록 업데이트
             logger.info(f"[ENHANCED_MATCHING] [STEP 4] Adding candidates to excluded users list...")
@@ -140,6 +143,9 @@ class EnhancedMatchingService:
                     session_data["status"] = "waiting_place_selection"  # 장소 선택 대기 상태
                     session_data["matched_user_code"] = candidate_code
                     session_data["matched_at"] = datetime.now().isoformat()
+                    
+                    # 데이터베이스 상태 업데이트
+                    await self._update_session_status_in_database(matching_id, "waiting_place_selection", candidate_code, db)
                     
                     # 요청자에게 매칭 성사 알림 (대기 상태 안내)
                     await self._send_matching_success_notification(db, session_data["requester_code"], matching_id, candidate_code)
@@ -667,6 +673,57 @@ class EnhancedMatchingService:
         except Exception as e:
             logger.error(f"제외 사용자 조회 중 오류: {str(e)}")
             return set()
+
+    async def _save_session_to_database(self, matching_id: str, requester_code: str, candidate_codes: List[str], db: Session):
+        """Redis 세션을 데이터베이스에도 저장"""
+        try:
+            from app.models.matching_sessions import MatchingSessions
+            
+            # 기존 세션이 있으면 삭제
+            existing_session = db.query(MatchingSessions).filter(
+                MatchingSessions.matching_id == matching_id
+            ).first()
+            if existing_session:
+                db.delete(existing_session)
+            
+            # 새 세션 생성
+            session = MatchingSessions(
+                matching_id=matching_id,
+                requester_code=requester_code,
+                status="pending",
+                candidates=json.dumps(candidate_codes),
+                expires_at=datetime.now() + timedelta(hours=72)
+            )
+            db.add(session)
+            db.commit()
+            logger.info(f"데이터베이스에 세션 저장 완료: {matching_id}")
+        except Exception as e:
+            logger.error(f"데이터베이스 세션 저장 중 오류: {str(e)}")
+            db.rollback()
+
+    async def _update_session_status_in_database(self, matching_id: str, status: str, matched_user_code: str = None, db: Session = None):
+        """데이터베이스의 세션 상태 업데이트"""
+        try:
+            from app.models.matching_sessions import MatchingSessions
+            
+            session = db.query(MatchingSessions).filter(
+                MatchingSessions.matching_id == matching_id
+            ).first()
+            
+            if session:
+                session.status = status
+                if matched_user_code:
+                    session.matched_user_code = matched_user_code
+                    session.matched_at = datetime.now()
+                if status == "completed":
+                    session.completed_at = datetime.now()
+                
+                db.commit()
+                logger.info(f"데이터베이스 세션 상태 업데이트 완료: {matching_id} -> {status}")
+        except Exception as e:
+            logger.error(f"데이터베이스 세션 상태 업데이트 중 오류: {str(e)}")
+            if db:
+                db.rollback()
 
     async def _add_to_excluded_users(self, user_code: str, candidate_codes: List[str]):
         """제외 사용자 목록에 추가"""

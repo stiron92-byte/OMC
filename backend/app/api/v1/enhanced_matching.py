@@ -323,12 +323,12 @@ async def get_matched_profile(
             success=True,
             matched_user={
                 "user_code": user.user_code,
-                "name": profile.name,
-                "age": profile.age,
-                "gender": profile.gender,
+                "name": user.name,  # Users 테이블에서 가져오기
+                "age": getattr(profile, 'age', None),  # UserProfiles에 age 필드가 없을 수 있음
+                "gender": getattr(user, 'gender', None),  # Users 테이블에서 가져오기
                 "location": profile.location,
-                "has_profile_image": bool(profile.profile_image_url),
-                "profile_image_url": profile.profile_image_url
+                "has_profile_image": bool(profile.profile_photo_url),  # profile_photo_url로 수정
+                "profile_image_url": profile.profile_photo_url  # profile_photo_url로 수정
             },
             message="매칭된 상대방 프로필을 성공적으로 조회했습니다."
         )

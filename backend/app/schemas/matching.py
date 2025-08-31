@@ -48,7 +48,7 @@ class SessionStatusResponse(BaseModel):
     created_at: str
     expires_at: str
     candidate_responses: Dict[str, Any]
-    accepted_queue: List[Dict[str, Any]]
+    accepted_queue: List[str]  # 후보자 코드 리스트
 
 class CandidateInfo(BaseModel):
     """후보자 정보"""
@@ -69,6 +69,5 @@ class MatchingCandidatesResponse(BaseModel):
 class MatchedProfileResponse(BaseModel):
     """매칭 성사 시 상대방 프로필 응답"""
     success: bool
-    matching_id: str
-    partner_profile: Dict[str, Any]
-    matched_at: Optional[str] = None 
+    matched_user: Dict[str, Any]
+    message: str 
