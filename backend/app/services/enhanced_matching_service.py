@@ -273,11 +273,11 @@ class EnhancedMatchingService:
         self,
         matching_id: str,
         requester_code: str,
+        db: Session,
         final_place_id: Optional[int] = None,
         final_date: Optional[str] = None,
         final_time: Optional[str] = None,
-        coordination_message: Optional[str] = None,
-        db: Session
+        coordination_message: Optional[str] = None
     ) -> Dict[str, Any]:
         """매칭 완료 처리 (새로운 기능)"""
         try:
