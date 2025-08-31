@@ -79,6 +79,8 @@ class OneOnOneMatchingService:
             stage3_candidates = self._stage3_personality_matching(user_code, stage2_candidates, limit, min_score)
             if not stage3_candidates:
                 logger.info(f"3단계 매칭 결과 없음: {user_code}")
+                logger.info(f"[MATCHING_DEBUG] stage2_candidates: {stage2_candidates}")
+                logger.info(f"[MATCHING_DEBUG] limit: {limit}, min_score: {min_score}")
                 return {"success": False, "detail": "3단계(심리매칭): 심리 점수 조건을 만족하는 후보자가 없습니다."}
 
             return {"success": True, "candidates": stage3_candidates}
@@ -299,9 +301,11 @@ class OneOnOneMatchingService:
                 
                 # 우선순위 항목 추가 점수
                 priority_bonus = self._calculate_priority_bonus(user_code, candidate_vector.user_code)
+                logger.info(f"[MATCHING_SCORE] 우선순위 보너스: {priority_bonus}")
                 
                 # 최종 점수 (심리학적 점수 70%, 우선순위 보너스 30%)
                 total_score = (psychological_score * 0.7) + (priority_bonus * 0.3)
+                logger.info(f"[MATCHING_SCORE] 최종 총점: {total_score} (min_score: {min_score})")
                 
                 if total_score >= min_score:
                     matching_scores.append({
@@ -362,15 +366,19 @@ class OneOnOneMatchingService:
             
             # 1. 유사성 점수 (코사인 유사도)
             similarity_score = self._calculate_cosine_similarity(user_similarity, candidate_similarity)
+            logger.info(f"[MATCHING_SCORE] 유사성 점수: {similarity_score}")
             
             # 2. 상보성 점수 (절대값 차이 기반)
             complementarity_score = self._calculate_complementarity_score(user_complementarity, candidate_complementarity)
+            logger.info(f"[MATCHING_SCORE] 상보성 점수: {complementarity_score}")
             
             # 3. 중간선호 점수 (가우시안 함수 기반)
             balance_score = self._calculate_balance_score(user_balance, candidate_balance)
+            logger.info(f"[MATCHING_SCORE] 중간선호 점수: {balance_score}")
             
             # 4. 라이프스타일 점수 (역함수 기반)
             lifestyle_score = self._calculate_lifestyle_score(user_lifestyle, candidate_lifestyle)
+            logger.info(f"[MATCHING_SCORE] 라이프스타일 점수: {lifestyle_score}")
             
             # 가중치 적용 (기본값)
             weights = {
@@ -387,6 +395,7 @@ class OneOnOneMatchingService:
                 lifestyle_score * weights['lifestyle']
             )
             
+            logger.info(f"[MATCHING_SCORE] 최종 심리학적 점수: {total_score}")
             return total_score
             
         except Exception as e:
@@ -517,14 +526,16 @@ class OneOnOneMatchingService:
             diff = np.abs(a - b)
             
             # 차이가 클수록 높은 상보성 (0-1 스케일로 정규화)
-            max_possible_diff = 2.0  # 1-3점 스케일에서 최대 차이
+            # 수정: max_possible_diff를 1.0으로 변경 (0-1 스케일 기준)
+            max_possible_diff = 1.0  # 0-1 스케일에서 최대 차이
             complementarity = np.mean(diff) / max_possible_diff
             
-            return min(complementarity, 1.0)
+            # 최소 점수 보장 (차이가 없어도 0.3점)
+            return max(complementarity, 0.3)
             
         except Exception as e:
             logger.error(f"상보성 점수 계산 실패: {e}")
-            return 0.0
+            return 0.3  # 기본값
     
     def _calculate_balance_score(self, vector_a: List[float], vector_b: List[float]) -> float:
         """중간선호 점수 계산 (가우시안 함수 기반)"""
@@ -535,23 +546,24 @@ class OneOnOneMatchingService:
             sum_a = sum(vector_a)
             sum_b = sum(vector_b)
             
-            # 목표 합계 (예: 10.0)
-            target_sum = 10.0
+            # 목표 합계를 현재 데이터에 맞게 조정 (0-1 스케일, 5개 요소)
+            target_sum = 2.5  # 0.5 * 5개 요소
             
-            # 허용 오차
-            tolerance = 2.0
+            # 허용 오차 증가
+            tolerance = 5.0
             
             # 가우시안 함수로 점수 계산
             sigma = tolerance / 3  # 표준편차
             score_a = np.exp(-((sum_a - target_sum) ** 2) / (2 * sigma ** 2))
             score_b = np.exp(-((sum_b - target_sum) ** 2) / (2 * sigma ** 2))
             
-            # 평균 점수
-            return (score_a + score_b) / 2
+            # 평균 점수 (최소 0.3점 보장)
+            score = (score_a + score_b) / 2
+            return max(score, 0.3)
             
         except Exception as e:
             logger.error(f"중간선호 점수 계산 실패: {e}")
-            return 0.0
+            return 0.3  # 기본값
     
     def _calculate_lifestyle_score(self, vector_a: List[float], vector_b: List[float]) -> float:
         """라이프스타일 점수 계산 (역함수 기반)"""
@@ -564,14 +576,15 @@ class OneOnOneMatchingService:
             distance = np.linalg.norm(a - b)
             
             # 역함수로 변환 (거리가 작을수록 높은 점수)
-            max_distance = np.sqrt(len(a) * 4)  # 최대 가능한 거리
+            max_distance = np.sqrt(len(a) * 1)  # 0-1 스케일 기준으로 수정
             score = 1.0 / (1.0 + distance / max_distance)
             
-            return score
+            # 최소 점수 보장
+            return max(score, 0.3)
             
         except Exception as e:
             logger.error(f"라이프스타일 점수 계산 실패: {e}")
-            return 0.0
+            return 0.3  # 기본값
     
     def _save_comprehensive_scores(self, user_code: str, matching_results: List[Dict]):
         """종합 매칭 점수 DB에 저장"""
