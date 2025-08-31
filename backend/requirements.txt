@@ -40,4 +40,4 @@ pytest-asyncio==0.21.1
 pytest-cov==4.1.0
 
 # 새로운 매칭 시스템 v2 의존성
-uuid==1.30 uuid==1.30
+uuid==1.30
