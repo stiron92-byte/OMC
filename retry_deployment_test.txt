@@ -1,1 +1,2 @@
 Retry deployment test - Sun Aug 31 22:06:34 KST 2025 - Enhanced Matching v2 with Naver API
+Force backend deployment with build - Sun Aug 31 22:11:12 KST 2025
