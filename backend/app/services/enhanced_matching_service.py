@@ -137,12 +137,15 @@ class EnhancedMatchingService:
                 
                 # 첫 번째 수락자와 자동 매칭 성사
                 if len(session_data["accepted_queue"]) == 1:
-                    session_data["status"] = "matched"
+                    session_data["status"] = "waiting_place_selection"  # 장소 선택 대기 상태
                     session_data["matched_user_code"] = candidate_code
                     session_data["matched_at"] = datetime.now().isoformat()
                     
-                    # 요청자에게 매칭 성사 알림
+                    # 요청자에게 매칭 성사 알림 (대기 상태 안내)
                     await self._send_matching_success_notification(db, session_data["requester_code"], matching_id, candidate_code)
+                    
+                    # 매칭된 상대방에게 장소 선택 요청 알림
+                    await self._send_place_selection_request_notification(db, candidate_code, matching_id)
                     
                     # 거절한 후보자들을 히스토리에 기록
                     for candidate, response_data in session_data["candidate_responses"].items():
@@ -231,8 +234,8 @@ class EnhancedMatchingService:
             
             session_data = json.loads(session_data_str)
             
-            # 매칭이 성사된 상태인지 확인
-            if session_data["status"] != "matched":
+            # 매칭이 성사되어 장소 선택 대기 상태인지 확인
+            if session_data["status"] != "waiting_place_selection":
                 return {"success": False, "error": "매칭이 아직 성사되지 않았습니다."}
             
             # 사용자가 매칭된 상대방인지 확인
@@ -255,6 +258,11 @@ class EnhancedMatchingService:
                 db.add(meeting_place)
             
             db.commit()
+            
+            # 상태를 장소 제안 완료로 변경
+            session_data["status"] = "waiting_final_selection"  # 최종 선택 대기 상태
+            session_data["places_proposed_at"] = datetime.now().isoformat()
+            await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
             
             # 요청자에게 장소 제안 알림
             await self._send_place_proposal_notification(db, session_data["requester_code"], matching_id)
@@ -547,6 +555,25 @@ class EnhancedMatchingService:
                 )
         except Exception as e:
             logger.error(f"매칭 실패 알림 발송 실패: {str(e)}")
+
+    async def _send_place_selection_request_notification(self, db: Session, matched_user_code: str, matching_id: str):
+        """장소 선택 요청 알림 (매칭된 상대방에게)"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, matched_user_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 성사!",
+                    body="매칭이 성사되었습니다. 만남 장소를 선택해주세요!",
+                    data={
+                        "type": "place_selection_request",
+                        "matching_id": matching_id
+                    }
+                )
+        except Exception as e:
+            logger.error(f"장소 선택 요청 알림 발송 실패: {str(e)}")
 
     async def _send_place_proposal_notification(self, db: Session, requester_code: str, matching_id: str):
         """장소 제안 알림"""

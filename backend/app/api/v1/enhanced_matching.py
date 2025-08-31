@@ -278,8 +278,8 @@ async def get_matched_profile(
         import json
         session_data = json.loads(session_data_str)
         
-        # 매칭이 성사된 상태인지 확인
-        if session_data["status"] != "matched":
+        # 매칭이 성사되어 장소 선택 대기 상태이거나 최종 선택 대기 상태인지 확인
+        if session_data["status"] not in ["waiting_place_selection", "waiting_final_selection"]:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="매칭이 아직 성사되지 않았습니다."

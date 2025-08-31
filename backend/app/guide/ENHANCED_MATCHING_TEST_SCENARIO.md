@@ -131,9 +131,14 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/respond" \
 
 ---
 
-### **4단계: 매칭된 상대방 프로필 조회**
+### **4단계: 매칭 상태 확인 및 프로필 조회**
 
-#### **4-1. 매칭된 상대방 프로필 조회**
+#### **4-1. 매칭 상태 확인**
+매칭이 성사되면 상태가 다음과 같이 변경됩니다:
+- **요청자**: `waiting_place_selection` (장소 선택 대기)
+- **피요청자**: 장소 선택 요청 알림을 받고 장소 선택 화면으로 이동
+
+#### **4-2. 매칭된 상대방 프로필 조회**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/matched-profile/{matching_id}" \
   -H "Authorization: Bearer {access_token}"
@@ -198,9 +203,10 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/naver-places?query=카
 
 ---
 
-### **6단계: 장소 제안**
+### **6단계: 장소 제안 (피요청자)**
 
 #### **6-1. 장소 제안**
+**상태**: `waiting_place_selection` → `waiting_final_selection`
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
   -H "Content-Type: application/json" \
@@ -244,9 +250,10 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
 
 ---
 
-### **7단계: 장소 조회**
+### **7단계: 장소 조회 (요청자)**
 
 #### **7-1. 제안된 장소 조회**
+**상태**: `waiting_final_selection` (최종 선택 대기)
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/meeting-places/{matching_id}" \
   -H "Authorization: Bearer {access_token}"
@@ -285,9 +292,10 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/meeting-places/{matchi
 
 ---
 
-### **8단계: 매칭 완료**
+### **8단계: 매칭 완료 (요청자)**
 
 #### **8-1. 매칭 완료**
+**상태**: `waiting_final_selection` → `completed`
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/complete" \
   -H "Content-Type: application/json" \
@@ -453,13 +461,15 @@ source /path/to/backend/migration/create_matching_v2_tables.sql
 
 ### **4단계: 후보자 응답 처리**
 - **첫 번째 수락자와 자동 매칭 성사**
+- **상태 변경**: `pending` → `waiting_place_selection`
+- **요청자**: 대기 화면으로 이동
+- **피요청자**: 장소 선택 요청 알림 + 장소 선택 화면으로 이동
 - **거절한 후보자들을 히스토리에 기록**
-- **요청자에게 매칭 성사 알림**
 
 ### **5단계: 장소 제안 및 선택**
-- **네이버 플레이스 API를 통한 시니어 친화적 장소 검색**
-- **매칭된 상대방이 장소 제안**
-- **요청자가 최종 장소와 일정 선택**
+- **피요청자가 장소 제안**: `waiting_place_selection` → `waiting_final_selection`
+- **요청자에게 장소 제안 알림**
+- **요청자가 최종 장소와 일정 선택**: `waiting_final_selection` → `completed`
 
 ### **6단계: 매칭 완료**
 - **요청자의 하트 차감**
@@ -534,11 +544,15 @@ SELECT * FROM matching_meeting_places WHERE matching_id = 'MATCH_20250820_141413
 - [ ] Enhanced Matching 시작 성공
 - [ ] 매칭 세션 생성 확인
 - [ ] 후보자 응답 시뮬레이션
+- [ ] **매칭 상태 확인**: `waiting_place_selection`
+- [ ] **요청자 대기 화면**: 매칭 성사 알림 확인
+- [ ] **피요청자 장소 선택 화면**: 장소 선택 요청 알림 확인
 - [ ] 매칭된 상대방 프로필 조회
 - [ ] 네이버 플레이스 검색
-- [ ] 장소 제안 및 저장
+- [ ] **장소 제안 및 저장**: 상태 → `waiting_final_selection`
+- [ ] **요청자 장소 제안 알림**: 장소 제안 완료 알림 확인
 - [ ] 장소 조회 및 선택
-- [ ] 매칭 완료 처리
+- [ ] **매칭 완료 처리**: 상태 → `completed`
 - [ ] 하트 차감 확인
 - [ ] 테스트 API 동작 확인
 - [ ] 매칭 데이터 초기화
@@ -556,10 +570,13 @@ SELECT * FROM matching_meeting_places WHERE matching_id = 'MATCH_20250820_141413
 
 ### **새로 추가된 기능**
 - ✅ 첫 번째 수락자와 자동 매칭 성사
+- ✅ **상태값 세분화**: `waiting_place_selection`, `waiting_final_selection`, `completed`
+- ✅ **요청자/피요청자 역할 구분**: 대기 화면 vs 장소 선택 화면
 - ✅ 매칭된 상대방 프로필 조회
 - ✅ 네이버 플레이스 API 연동
 - ✅ 시니어 친화적 장소 검색
 - ✅ 장소 제안 및 저장
+- ✅ **상태별 알림 시스템**: 매칭 성사, 장소 선택 요청, 장소 제안, 매칭 완료
 - ✅ 매칭 완료 시 하트 차감
 - ✅ 매칭 히스토리 기록
 - ✅ 매칭 대상 없을 때 알림
