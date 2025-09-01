@@ -6,7 +6,7 @@ class MyPageResponse(BaseModel):
     name: str
     age: int 
     job: str
-    profile_photo_url: str
+    profile_photo_url: Optional[str] = None
     location: str
     heart_balance: int 
     like_count: int

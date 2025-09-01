@@ -26,7 +26,11 @@ class FileUploadService:
         """
         self.storage_type = storage_type
         self.base_path = Path(base_path)
+        
+        # 기본 디렉토리와 하위 디렉토리들 생성
         self.base_path.mkdir(parents=True, exist_ok=True)
+        (self.base_path / "profile_photos").mkdir(parents=True, exist_ok=True)
+        (self.base_path / "documents").mkdir(parents=True, exist_ok=True)
         
         # 허용된 이미지 타입
         self.allowed_image_types = {
@@ -80,8 +84,24 @@ class FileUploadService:
     
     def _get_mime_type(self, filename: str) -> str:
         """파일의 MIME 타입 반환"""
-        mime_type, _ = mimetypes.guess_type(filename)
-        return mime_type or 'application/octet-stream'
+        # 파일 확장자 기반 MIME 타입 매핑
+        extension_to_mime = {
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.gif': 'image/gif',
+            '.webp': 'image/webp'
+        }
+        
+        file_extension = Path(filename).suffix.lower()
+        mime_type = extension_to_mime.get(file_extension)
+        
+        if not mime_type:
+            # fallback to mimetypes library
+            mime_type, _ = mimetypes.guess_type(filename)
+            mime_type = mime_type or 'application/octet-stream'
+        
+        return mime_type
     
     def _process_image(self, image_data: bytes) -> bytes:
         """이미지 처리 및 최적화"""
@@ -205,13 +225,14 @@ class FileUploadService:
         try:
             user_photo_dir = self.base_path / "profile_photos" / user_code
             if user_photo_dir.exists():
-                # 기존 프로필 사진들 삭제
-                for photo_file in user_photo_dir.glob("profile_*.jpg"):
-                    try:
-                        photo_file.unlink()
-                        logger.info(f"기존 프로필 사진 삭제: {photo_file}")
-                    except Exception as e:
-                        logger.warning(f"기존 프로필 사진 삭제 실패: {photo_file}, {e}")
+                # 기존 프로필 사진들 삭제 (모든 이미지 확장자)
+                for pattern in ["profile_*.jpg", "profile_*.jpeg", "profile_*.png", "profile_*.gif", "profile_*.webp"]:
+                    for photo_file in user_photo_dir.glob(pattern):
+                        try:
+                            photo_file.unlink()
+                            logger.info(f"기존 프로필 사진 삭제: {photo_file}")
+                        except Exception as e:
+                            logger.warning(f"기존 프로필 사진 삭제 실패: {photo_file}, {e}")
         except Exception as e:
             logger.error(f"기존 프로필 사진 정리 실패: {user_code}, {e}")
     
@@ -222,17 +243,19 @@ class FileUploadService:
             photos = []
             
             if user_photo_dir.exists():
-                for photo_file in user_photo_dir.glob("profile_*.jpg"):
-                    file_info = self.get_file_info(str(photo_file))
-                    if file_info and file_info.get("exists"):
-                        photos.append({
-                            "filename": photo_file.name,
-                            "file_path": str(photo_file),
-                            "file_url": f"/uploads/profile_photos/{user_code}/{photo_file.name}",
-                            "file_size": file_info.get("file_size", 0),
-                            "created_at": file_info.get("created_at"),
-                            "modified_at": file_info.get("modified_at")
-                        })
+                # 모든 이미지 확장자 검색
+                for pattern in ["profile_*.jpg", "profile_*.jpeg", "profile_*.png", "profile_*.gif", "profile_*.webp"]:
+                    for photo_file in user_photo_dir.glob(pattern):
+                        file_info = self.get_file_info(str(photo_file))
+                        if file_info and file_info.get("exists"):
+                            photos.append({
+                                "filename": photo_file.name,
+                                "file_path": str(photo_file),
+                                "file_url": f"/uploads/profile_photos/{user_code}/{photo_file.name}",
+                                "file_size": file_info.get("file_size", 0),
+                                "created_at": file_info.get("created_at"),
+                                "modified_at": file_info.get("modified_at")
+                            })
             
             return photos
         except Exception as e:
