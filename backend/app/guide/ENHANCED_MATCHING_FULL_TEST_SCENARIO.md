@@ -15,6 +15,9 @@
 
 ### **후보자 (Candidates)**
 - **U2500012**: 서울, 대학 4년 졸업
+- **user_id**: `zxcv12`
+- **password**: `qwerqwer4!`
+
 - **U2500015**: 서울, 대학 4년 졸업
 - **U2500020**: 서울, 고등학교 (매칭 조건 불만족)
 - **U2500022**: 서울, 대학원 (매칭 조건 불만족)
@@ -163,6 +166,31 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATC
 
 # 예상 응답: 404 에러
 # {"detail": "해당 후보자를 찾을 수 없습니다."}
+```
+
+#### **3.3 피요청자(후보자)가 요청자 프로필 조회 (신규 API)**
+```bash
+# 후보자 계정으로 로그인 (U2500012)
+export CANDIDATE_TOKEN="candidate_access_token_here"
+
+# 피요청자가 요청자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/requester-profile/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $CANDIDATE_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "matched_user": {
+#     "user_code": "U2500011",
+#     "name": "장원영",
+#     "age": 65,
+#     "gender": "female",
+#     "location": "서울",
+#     "has_profile_image": true,
+#     "profile_image_url": "/uploads/profile/..."
+#   },
+#   "message": "요청자 프로필을 성공적으로 조회했습니다."
+# }
 ```
 
 ### **Phase 4: 후보자 응답 시뮬레이션**
@@ -397,7 +425,9 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 
 ### **신규 API 테스트**
 - [ ] `candidate-profile/{matching_id}/{candidate_code}` API 정상 작동
+- [ ] `requester-profile/{matching_id}` API 정상 작동 (신규)
 - [ ] pending 상태에서 후보자 프로필 조회 가능
+- [ ] pending 상태에서 요청자 프로필 조회 가능 (후보자 관점)
 - [ ] candidate_accepted 상태에서 수락한 후보자 프로필 조회 가능
 - [ ] 잘못된 후보자 코드에 대한 에러 처리
 - [ ] 권한 없는 사용자 접근 차단
@@ -408,7 +438,8 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 - [ ] Redis와 RDB 동기화 정상 작동
 
 ### **프로필 조회 테스트**
-- [ ] pending 상태에서 모든 후보자 프로필 조회
+- [ ] pending 상태에서 모든 후보자 프로필 조회 (요청자 관점)
+- [ ] pending 상태에서 요청자 프로필 조회 (후보자 관점)
 - [ ] candidate_accepted 상태에서 수락한 후보자 프로필 조회
 - [ ] waiting_place_selection 이후 기존 matched-profile API 정상 작동
 
@@ -427,6 +458,7 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 ## 🎯 **테스트 목표**
 
 - [ ] 새로운 candidate-profile API 정상 작동
+- [ ] 새로운 requester-profile API 정상 작동
 - [ ] 전체 매칭 플로우 정상 진행
 - [ ] 상태 변화 및 알림 정상 작동
 - [ ] Redis와 RDB 동기화 정상 작동

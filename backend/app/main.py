@@ -18,7 +18,7 @@ from app.services.call_duration_manager import call_duration_manager
 from app.services.realtime_stt_service import realtime_stt_service
 from app.services.circuit_breaker import circuit_breaker_registry
 
-from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey, mypage, test_fcm
+from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey, mypage, test_fcm, profile_photos, contacts
 from .routers import (
     user_ideal_preferences,
     user_notifications, user_reviews, payments, support_tickets,
@@ -181,6 +181,12 @@ app.include_router(document_verification.router, prefix="/api/v1", tags=["Docume
 from app.api.v1 import random_calls as new_random_calls
 app.include_router(new_random_calls.router, prefix="/api/v1", tags=["Random Calls"])
 
+# Profile Photos API (프로필 사진 업로드)
+app.include_router(profile_photos.router, prefix="/api/v1", tags=["프로필 사진"])
+
+# Contacts API (연락처 업로드 및 지인 배제)
+app.include_router(contacts.router, prefix="/api/v1", tags=["연락처"])
+
 # 정적 파일 서빙 설정 (업로드된 파일들)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
@@ -251,6 +257,8 @@ def custom_openapi():
         {"name": "마스터 데이터", "description": "마스터 데이터 관리 API"},
         {"name": "mypage", "description": "마이페이지 API"},
         {"name": "관리자 FAQ", "description": "관리자 FAQ 관리 API"},
+        {"name": "프로필 사진", "description": "프로필 사진 업로드 및 관리 API"},
+        {"name": "연락처", "description": "연락처 업로드 및 지인 매칭 배제 API"},
     ]
     
     # 보안 스키마 추가

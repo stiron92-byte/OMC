@@ -605,6 +605,83 @@ async def get_candidate_profile(
             detail=f"후보자 프로필 조회 중 오류가 발생했습니다: {str(e)}"
         )
 
+@router.get("/requester-profile/{matching_id}", response_model=MatchedProfileResponse)
+async def get_requester_profile(
+    matching_id: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    피요청자(후보자)가 요청자 프로필 조회
+    - pending, candidate_accepted 상태에서 조회 가능
+    - 후보자만 접근 가능
+    """
+    try:
+        # 매칭 세션 확인
+        redis_client = await enhanced_matching_service.get_redis()
+        session_key = f"enhanced_matching_session:{matching_id}"
+        session_data_str = await redis_client.get(session_key)
+        
+        if not session_data_str:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="매칭 세션을 찾을 수 없습니다."
+            )
+        
+        import json
+        session_data = json.loads(session_data_str)
+        
+        # pending 또는 candidate_accepted 상태에서만 조회 가능
+        if session_data["status"] not in ["pending", "candidate_accepted"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="현재 상태에서는 요청자 프로필을 조회할 수 없습니다."
+            )
+        
+        # 후보자만 접근 가능 (현재 사용자가 후보자 목록에 있는지 확인)
+        if current_user.user_code not in session_data["candidate_codes"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="요청자 프로필을 조회할 권한이 없습니다."
+            )
+        
+        # 요청자 프로필 조회
+        from app.models.users import Users
+        from app.models.user_profiles import UserProfiles
+        
+        requester_code = session_data["requester_code"]
+        user = db.query(Users).filter(Users.user_code == requester_code).first()
+        profile = db.query(UserProfiles).filter(UserProfiles.user_code == requester_code).first()
+        
+        if not user or not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="요청자 프로필을 찾을 수 없습니다."
+            )
+        
+        return MatchedProfileResponse(
+            success=True,
+            matched_user={
+                "user_code": user.user_code,
+                "name": user.name,
+                "age": getattr(profile, 'age', None),
+                "gender": getattr(user, 'gender', None),
+                "location": profile.location,
+                "has_profile_image": bool(profile.profile_photo_url),
+                "profile_image_url": profile.profile_photo_url
+            },
+            message="요청자 프로필을 성공적으로 조회했습니다."
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Requester profile error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"요청자 프로필 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
 # 새로운 기능들 추가
 
 @router.post("/propose-places")
