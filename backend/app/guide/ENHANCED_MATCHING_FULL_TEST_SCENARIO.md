@@ -1,0 +1,436 @@
+# Enhanced Matching Full Test Scenario (신규 API 반영)
+
+## 📋 **테스트 개요**
+
+이 문서는 Enhanced Matching 시스템의 전체 플로우를 테스트하기 위한 시나리오입니다.
+새로 추가된 API들을 포함하여 완전한 매칭 프로세스를 검증합니다.
+
+## 👥 **테스트 사용자 정보**
+
+### **요청자 (Requester)**
+- **user_code**: `U2500011`
+- **user_id**: `zxcv11`
+- **password**: `qwerqwer4!`
+- **이름**: 장원영
+
+### **후보자 (Candidates)**
+- **U2500012**: 서울, 대학 4년 졸업
+- **U2500015**: 서울, 대학 4년 졸업
+- **U2500020**: 서울, 고등학교 (매칭 조건 불만족)
+- **U2500022**: 서울, 대학원 (매칭 조건 불만족)
+
+## 🚀 **테스트 시나리오**
+
+### **Phase 1: 사전 준비 및 초기화**
+
+#### **1.1 로그인 및 토큰 획득**
+```bash
+# 요청자 로그인
+curl -X POST "https://omc249k.com/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "user_id": "zxcv11",
+    "password": "qwerqwer4!"
+  }'
+
+# 응답에서 access_token 추출하여 환경변수 설정
+export ACCESS_TOKEN="your_access_token_here"
+```
+
+#### **1.2 기존 매칭 데이터 완전 초기화**
+```bash
+# 새로운 완전 초기화 API 사용
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/test/complete-reset-matching-data/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "message": "사용자 U2500011의 매칭 데이터가 Redis와 RDB에서 완전히 초기화되었습니다.",
+#   "deleted_data": {
+#     "redis_sessions": 0,
+#     "redis_excluded_list": false,
+#     "db_sessions": 0,
+#     "db_history": 0
+#   }
+# }
+```
+
+#### **1.3 초기 상태 확인**
+```bash
+# 통합 상태 조회 API로 초기 상태 확인
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "user_code": "U2500011",
+#   "sessions": [],
+#   "active_sessions_count": 0,
+#   "completed_sessions_count": 0,
+#   "excluded_users": {"users": [], "count": 0, "retention_days": 30},
+#   "summary": {
+#     "total_sessions": 0,
+#     "current_active_session": null,
+#     "current_role": null,
+#     "current_status": null,
+#     "has_active_matching": false
+#   }
+# }
+```
+
+### **Phase 2: Enhanced Matching 시작**
+
+#### **2.1 Enhanced Matching 시작**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/start" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "matching_id": "MATCH_20250901_123456_abc123",
+#   "candidates_count": 2,
+#   "session_data": {
+#     "status": "pending",
+#     "candidate_codes": ["U2500012", "U2500015"]
+#   }
+# }
+```
+
+#### **2.2 매칭 시작 후 상태 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "user_code": "U2500011",
+#   "sessions": [
+#     {
+#       "matching_id": "MATCH_20250901_123456_abc123",
+#       "role": "requester",
+#       "status": "pending",
+#       "total_candidates": 2,
+#       "responded_count": 0,
+#       "accepted_count": 0,
+#       "data_source": "redis"
+#     }
+#   ],
+#   "summary": {
+#     "has_active_matching": true,
+#     "current_role": "requester",
+#     "current_status": "pending"
+#   }
+# }
+```
+
+### **Phase 3: 후보자 프로필 조회 (신규 API 테스트)**
+
+#### **3.1 pending 상태에서 후보자 프로필 조회**
+```bash
+# 첫 번째 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "matched_user": {
+#     "user_code": "U2500012",
+#     "name": "후보자1",
+#     "age": 65,
+#     "gender": "female",
+#     "location": "서울",
+#     "has_profile_image": true,
+#     "profile_image_url": "/uploads/profile/..."
+#   },
+#   "message": "후보자 프로필을 성공적으로 조회했습니다."
+# }
+
+# 두 번째 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500015" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+#### **3.2 잘못된 후보자 코드로 테스트 (에러 케이스)**
+```bash
+# 존재하지 않는 후보자 코드로 테스트
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500099" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: 404 에러
+# {"detail": "해당 후보자를 찾을 수 없습니다."}
+```
+
+### **Phase 4: 후보자 응답 시뮬레이션**
+
+#### **4.1 첫 번째 후보자 수락**
+```bash
+# U2500012가 수락 (시뮬레이션)
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/candidate-response" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "matching_id": "MATCH_20250901_123456_abc123",
+    "candidate_code": "U2500012",
+    "response": "accept"
+  }'
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "response": "accept"
+# }
+```
+
+#### **4.2 candidate_accepted 상태 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "sessions": [
+#     {
+#       "matching_id": "MATCH_20250901_123456_abc123",
+#       "role": "requester",
+#       "status": "candidate_accepted",
+#       "total_candidates": 2,
+#       "responded_count": 1,
+#       "accepted_count": 1,
+#       "data_source": "redis"
+#     }
+#   ],
+#   "summary": {
+#     "has_active_matching": true,
+#     "current_role": "requester",
+#     "current_status": "candidate_accepted"
+#   }
+# }
+```
+
+#### **4.3 candidate_accepted 상태에서 수락한 후보자 프로필 조회**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: 성공적으로 프로필 조회
+```
+
+#### **4.4 두 번째 후보자 거절**
+```bash
+# U2500015가 거절 (시뮬레이션)
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/candidate-response" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "matching_id": "MATCH_20250901_123456_abc123",
+    "candidate_code": "U2500015",
+    "response": "reject"
+  }'
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "response": "reject"
+# }
+```
+
+### **Phase 5: 요청자 승인 처리**
+
+#### **5.1 요청자가 수락한 후보자 승인**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/requester-decision" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "matching_id": "MATCH_20250901_123456_abc123",
+    "target_candidate_code": "U2500012",
+    "decision": "accept"
+  }'
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "decision": "accept"
+# }
+```
+
+#### **5.2 waiting_place_selection 상태 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "sessions": [
+#     {
+#       "matching_id": "MATCH_20250901_123456_abc123",
+#       "role": "requester",
+#       "status": "waiting_place_selection",
+#       "data_source": "redis"
+#     }
+#   ],
+#   "summary": {
+#     "has_active_matching": true,
+#     "current_role": "requester",
+#     "current_status": "waiting_place_selection"
+#   }
+# }
+```
+
+#### **5.3 매칭 성사 후 상대방 프로필 조회 (기존 API)**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/matched-profile/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "matched_user": {
+#     "user_code": "U2500012",
+#     "name": "후보자1",
+#     "age": 65,
+#     "gender": "female",
+#     "location": "서울",
+#     "has_profile_image": true,
+#     "profile_image_url": "/uploads/profile/..."
+#   },
+#   "message": "매칭된 상대방 프로필을 성공적으로 조회했습니다."
+# }
+```
+
+### **Phase 6: 장소 선택 및 매칭 완료**
+
+#### **6.1 매칭된 상대방이 장소 제안**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "matching_id": "MATCH_20250901_123456_abc123",
+    "places": [
+      {
+        "place_name": "스타벅스 강남점",
+        "place_address": "서울 강남구 테헤란로 123",
+        "place_type": "cafe"
+      }
+    ],
+    "available_dates": ["2025-09-15", "2025-09-16"]
+  }'
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "message": "장소 제안이 성공적으로 저장되었습니다.",
+#   "places_count": 1
+# }
+```
+
+#### **6.2 waiting_final_selection 상태 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: status가 "waiting_final_selection"으로 변경
+```
+
+#### **6.3 요청자가 최종 장소 선택 및 매칭 완료**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/complete" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "matching_id": "MATCH_20250901_123456_abc123",
+    "final_place_id": 1,
+    "final_date": "2025-09-15",
+    "final_time": "14:00"
+  }'
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "message": "매칭이 성공적으로 완료되었습니다."
+# }
+```
+
+#### **6.4 completed 상태 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: status가 "completed"로 변경되고 data_source가 "rdb"로 표시
+```
+
+### **Phase 7: 테스트 완료 및 정리**
+
+#### **7.1 최종 상태 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: completed 상태의 세션과 함께 전체 요약 정보
+```
+
+#### **7.2 테스트 데이터 완전 초기화**
+```bash
+curl -X POST "https://omc249k.com/api/v1/enhanced-matching/test/complete-reset-matching-data/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: 모든 매칭 데이터가 Redis와 RDB에서 삭제됨
+```
+
+#### **7.3 초기화 완료 확인**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답: 빈 세션 목록과 초기 상태
+```
+
+## 🧪 **테스트 체크리스트**
+
+### **신규 API 테스트**
+- [ ] `candidate-profile/{matching_id}/{candidate_code}` API 정상 작동
+- [ ] pending 상태에서 후보자 프로필 조회 가능
+- [ ] candidate_accepted 상태에서 수락한 후보자 프로필 조회 가능
+- [ ] 잘못된 후보자 코드에 대한 에러 처리
+- [ ] 권한 없는 사용자 접근 차단
+
+### **상태 변화 테스트**
+- [ ] pending → candidate_accepted → waiting_place_selection → waiting_final_selection → completed
+- [ ] 각 상태별 적절한 알림 발송
+- [ ] Redis와 RDB 동기화 정상 작동
+
+### **프로필 조회 테스트**
+- [ ] pending 상태에서 모든 후보자 프로필 조회
+- [ ] candidate_accepted 상태에서 수락한 후보자 프로필 조회
+- [ ] waiting_place_selection 이후 기존 matched-profile API 정상 작동
+
+### **에러 처리 테스트**
+- [ ] 존재하지 않는 matching_id 처리
+- [ ] 권한 없는 사용자 접근 처리
+- [ ] 잘못된 상태에서의 API 호출 처리
+
+## 📝 **주의사항**
+
+1. **토큰 만료**: ACCESS_TOKEN이 만료되면 재로그인 필요
+2. **동시성**: 여러 사용자로 동시 테스트 시 주의
+3. **데이터 정리**: 테스트 완료 후 반드시 초기화 API 호출
+4. **로그 확인**: 백엔드 로그에서 에러 및 상태 변화 확인
+
+## 🎯 **테스트 목표**
+
+- [ ] 새로운 candidate-profile API 정상 작동
+- [ ] 전체 매칭 플로우 정상 진행
+- [ ] 상태 변화 및 알림 정상 작동
+- [ ] Redis와 RDB 동기화 정상 작동
+- [ ] 에러 처리 및 권한 관리 정상 작동
+- [ ] 테스트 데이터 완전 초기화
+
+이 시나리오를 통해 Enhanced Matching 시스템의 모든 기능을 검증할 수 있습니다.

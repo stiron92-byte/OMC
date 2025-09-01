@@ -176,6 +176,83 @@ async def get_user_matching_status(
     - RDB: 영속성 데이터 (완료된 세션, 히스토리)
     - 요청자, 후보자, 매칭된 상대방 역할 모두 지원
     - 여러 건의 매칭 세션 처리
+    
+    매칭 상태별 설명:
+    - pending: 후보자 응답 대기 중
+    - candidate_accepted: 후보자 수락 대기 (요청자 승인 대기)
+    - waiting_place_selection: 장소 선택 대기 (매칭 성사)
+    - waiting_final_selection: 최종 선택 대기 (장소 제안 완료)
+    - completed: 매칭 완료
+    - failed: 매칭 실패
+    - expired: 세션 만료
+    
+    역할별 차이점:
+    - requester: 매칭을 요청한 사용자 (하트 차감)
+    - candidate: 후보자 (수락/거절 가능)
+    - matched_user: 매칭이 성사된 상대방
+    
+    Response 예시:
+    
+    1. 요청자 조회 시 (매칭 진행 중):
+    {
+      "success": true,
+      "user_code": "U2500011",
+      "sessions": [
+        {
+          "matching_id": "MATCH_20250901_123456_abc123",
+          "role": "requester",
+          "status": "pending",
+          "total_candidates": 2,
+          "responded_count": 1,
+          "accepted_count": 1,
+          "data_source": "redis"
+        }
+      ],
+      "summary": {
+        "has_active_matching": true,
+        "current_role": "requester",
+        "current_status": "pending"
+      }
+    }
+    
+    2. 피요청자 조회 시 (매칭 성사 후):
+    {
+      "success": true,
+      "user_code": "U2500012",
+      "sessions": [
+        {
+          "matching_id": "MATCH_20250901_123456_abc123",
+          "role": "matched_user",
+          "status": "waiting_place_selection",
+          "data_source": "redis"
+        }
+      ],
+      "summary": {
+        "has_active_matching": true,
+        "current_role": "matched_user",
+        "current_status": "waiting_place_selection"
+      }
+    }
+    
+    3. 완료된 매칭 조회 시:
+    {
+      "success": true,
+      "user_code": "U2500011",
+      "sessions": [
+        {
+          "matching_id": "MATCH_20250901_123456_abc123",
+          "role": "requester",
+          "status": "completed",
+          "data_source": "rdb",
+          "places": [...]
+        }
+      ],
+      "summary": {
+        "has_active_matching": false,
+        "current_role": null,
+        "current_status": null
+      }
+    }
     """
     try:
         # 권한 체크: 본인만 조회 가능
@@ -442,6 +519,90 @@ async def get_matched_profile(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"매칭된 상대방 프로필 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
+@router.get("/candidate-profile/{matching_id}/{candidate_code}", response_model=MatchedProfileResponse)
+async def get_candidate_profile(
+    matching_id: str,
+    candidate_code: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    후보자 프로필 조회 (pending, candidate_accepted 상태에서 사용)
+    - 매칭 진행 중인 상태에서 후보자 프로필 조회 가능
+    - 요청자만 접근 가능
+    """
+    try:
+        # 매칭 세션 확인
+        redis_client = await enhanced_matching_service.get_redis()
+        session_key = f"enhanced_matching_session:{matching_id}"
+        session_data_str = await redis_client.get(session_key)
+        
+        if not session_data_str:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="매칭 세션을 찾을 수 없습니다."
+            )
+        
+        import json
+        session_data = json.loads(session_data_str)
+        
+        # pending 또는 candidate_accepted 상태에서만 조회 가능
+        if session_data["status"] not in ["pending", "candidate_accepted"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="현재 상태에서는 후보자 프로필을 조회할 수 없습니다."
+            )
+        
+        # 요청자만 접근 가능
+        if current_user.user_code != session_data["requester_code"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="후보자 프로필을 조회할 권한이 없습니다."
+            )
+        
+        # 후보자가 실제로 존재하는지 확인
+        if candidate_code not in session_data["candidate_codes"]:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="해당 후보자를 찾을 수 없습니다."
+            )
+        
+        # 후보자 프로필 조회
+        from app.models.users import Users
+        from app.models.user_profiles import UserProfiles
+        
+        user = db.query(Users).filter(Users.user_code == candidate_code).first()
+        profile = db.query(UserProfiles).filter(UserProfiles.user_code == candidate_code).first()
+        
+        if not user or not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="후보자 프로필을 찾을 수 없습니다."
+            )
+        
+        return MatchedProfileResponse(
+            success=True,
+            matched_user={
+                "user_code": user.user_code,
+                "name": user.name,
+                "age": getattr(profile, 'age', None),
+                "gender": getattr(user, 'gender', None),
+                "location": profile.location,
+                "has_profile_image": bool(profile.profile_photo_url),
+                "profile_image_url": profile.profile_photo_url
+            },
+            message="후보자 프로필을 성공적으로 조회했습니다."
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Candidate profile error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"후보자 프로필 조회 중 오류가 발생했습니다: {str(e)}"
         )
 
 # 새로운 기능들 추가
@@ -757,4 +918,79 @@ async def reset_matching_data(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"매칭 데이터 초기화 중 오류가 발생했습니다: {str(e)}"
+        )
+
+@router.post("/test/complete-reset-matching-data/{user_code}")
+async def complete_reset_matching_data(
+    user_code: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """사용자의 매칭 데이터 완전 초기화 (Redis + RDB 모두)"""
+    try:
+        # 1. Redis 초기화
+        redis_client = await enhanced_matching_service.get_redis()
+        
+        # Redis 세션 삭제
+        session_keys = await redis_client.keys("enhanced_matching_session:*")
+        deleted_redis_sessions = 0
+        
+        for session_key in session_keys:
+            session_data_str = await redis_client.get(session_key)
+            if session_data_str:
+                import json
+                session_data = json.loads(session_data_str)
+                
+                if (session_data["requester_code"] == user_code or 
+                    user_code in session_data["candidate_codes"]):
+                    await redis_client.delete(session_key)
+                    deleted_redis_sessions += 1
+        
+        # 제외 사용자 목록 삭제
+        excluded_key = f"excluded_users:{user_code}"
+        excluded_deleted = await redis_client.delete(excluded_key)
+        
+        # 2. RDB 초기화
+        from app.models.matching_sessions import MatchingSessions
+        from app.models.matching_meeting_places import MatchingMeetingPlaces
+        from app.models.matching_history import MatchingHistory
+        
+        # 매칭 세션 삭제
+        deleted_sessions = db.query(MatchingSessions).filter(
+            or_(
+                MatchingSessions.requester_code == user_code,
+                MatchingSessions.matched_user_code == user_code
+            )
+        ).delete()
+        
+        # 매칭 만남 장소 삭제 (관련된 세션이 삭제되므로 자동 삭제됨)
+        # 매칭 히스토리 삭제
+        deleted_history = db.query(MatchingHistory).filter(
+            or_(
+                MatchingHistory.user_code == user_code,
+                MatchingHistory.other_user_code == user_code
+            )
+        ).delete()
+        
+        db.commit()
+        
+        return {
+            "success": True,
+            "message": f"사용자 {user_code}의 매칭 데이터가 Redis와 RDB에서 완전히 초기화되었습니다.",
+            "deleted_data": {
+                "redis_sessions": deleted_redis_sessions,
+                "redis_excluded_list": bool(excluded_deleted),
+                "db_sessions": deleted_sessions,
+                "db_history": deleted_history
+            },
+            "user_code": user_code
+        }
+        
+    except Exception as e:
+        logger.error(f"Complete reset matching data error: {str(e)}")
+        if db:
+            db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"완전 초기화 중 오류가 발생했습니다: {str(e)}"
         ) 

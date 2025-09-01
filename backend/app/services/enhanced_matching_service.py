@@ -138,25 +138,21 @@ class EnhancedMatchingService:
             if response == "accept":
                 session_data["accepted_queue"].append(candidate_code)
                 
-                # 첫 번째 수락자와 자동 매칭 성사
-                if len(session_data["accepted_queue"]) == 1:
-                    session_data["status"] = "waiting_place_selection"  # 장소 선택 대기 상태
-                    session_data["matched_user_code"] = candidate_code
-                    session_data["matched_at"] = datetime.now().isoformat()
-                    
-                    # 데이터베이스 상태 업데이트
-                    await self._update_session_status_in_database(matching_id, "waiting_place_selection", candidate_code, db)
-                    
-                    # 요청자에게 매칭 성사 알림 (대기 상태 안내)
-                    await self._send_matching_success_notification(db, session_data["requester_code"], matching_id, candidate_code)
-                    
-                    # 매칭된 상대방에게 장소 선택 요청 알림
-                    await self._send_place_selection_request_notification(db, candidate_code, matching_id)
-                    
-                    # 거절한 후보자들을 히스토리에 기록
-                    for candidate, response_data in session_data["candidate_responses"].items():
-                        if response_data["response"] == "reject":
-                            await self._record_matching_history(db, matching_id, candidate, session_data["requester_code"], "rejected")
+                # 피요청자가 수락하면 candidate_accepted 상태로 변경
+                session_data["status"] = "candidate_accepted"  # 후보자 수락 대기 상태
+                session_data["accepted_candidate_code"] = candidate_code  # 수락한 후보자 코드
+                session_data["candidate_accepted_at"] = datetime.now().isoformat()
+                
+                # 데이터베이스 상태 업데이트
+                await self._update_session_status_in_database(matching_id, "candidate_accepted", candidate_code, db)
+                
+                # 요청자에게 후보자 수락 알림
+                await self._send_candidate_accepted_notification(db, session_data["requester_code"], matching_id, candidate_code)
+                
+                # 거절한 후보자들을 히스토리에 기록
+                for candidate, response_data in session_data["candidate_responses"].items():
+                    if response_data["response"] == "reject":
+                        await self._record_matching_history(db, matching_id, candidate, session_data["requester_code"], "rejected")
             
             # 세션 업데이트
             await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
@@ -187,13 +183,19 @@ class EnhancedMatchingService:
             session_data = json.loads(session_data_str)
             
             if decision == "accept":
-                # 매칭 성사 처리
-                session_data["status"] = "matched"
+                # 요청자가 승인하면 매칭 성사
+                session_data["status"] = "waiting_place_selection"  # 장소 선택 대기 상태
                 session_data["matched_user_code"] = target_candidate_code
                 session_data["matched_at"] = datetime.now().isoformat()
                 
-                # 매칭된 상대방에게 알림
-                await self._send_matched_notification(db, target_candidate_code, matching_id)
+                # 데이터베이스 상태 업데이트
+                await self._update_session_status_in_database(matching_id, "waiting_place_selection", target_candidate_code, db)
+                
+                # 매칭된 상대방에게 장소 선택 요청 알림
+                await self._send_place_selection_request_notification(db, target_candidate_code, matching_id)
+                
+                # 요청자에게 매칭 성사 알림
+                await self._send_matching_success_notification(db, session_data["requester_code"], matching_id, target_candidate_code)
                 
             elif decision == "reject":
                 # 거절 처리 - 다음 수락자로 진행
@@ -331,9 +333,12 @@ class EnhancedMatchingService:
                 wallet.heart_balance -= 1
                 wallet.updated_at = datetime.now()
             
+            # RDB 상태 업데이트 (중요!)
+            await self._update_session_status_in_database(matching_id, "completed", session_data.get("matched_user_code"), db)
+            
             db.commit()
             
-            # 세션 업데이트
+            # Redis 세션 업데이트
             await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
             
             # 상대방에게 매칭 완료 알림
@@ -505,6 +510,26 @@ class EnhancedMatchingService:
         except Exception as e:
             logger.error(f"후보자 알림 발송 실패: {str(e)}")
 
+    async def _send_candidate_accepted_notification(self, db: Session, requester_code: str, matching_id: str, candidate_code: str):
+        """후보자 수락 알림"""
+        try:
+            from app.crud import user_devices as device_crud
+            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            
+            if fcm_tokens:
+                await push_notification_service.send_notification(
+                    tokens=fcm_tokens,
+                    title="매칭 요청 응답",
+                    body="요청하신 매칭의 상대가 도착했습니다.",
+                    data={
+                        "type": "candidate_accepted",
+                        "matching_id": matching_id,
+                        "candidate_code": candidate_code
+                    }
+                )
+        except Exception as e:
+            logger.error(f"후보자 수락 알림 발송 실패: {str(e)}")
+
     async def _send_matching_success_notification(self, db: Session, requester_code: str, matching_id: str, candidate_code: str):
         """매칭 성사 알림"""
         try:
@@ -514,11 +539,12 @@ class EnhancedMatchingService:
             if fcm_tokens:
                 await push_notification_service.send_notification(
                     tokens=fcm_tokens,
-                    title="매칭 성사!",
-                    body="매칭 요청이 수락되었습니다!",
+                    title="매칭 성사",
+                    body="매칭이 성사되었습니다! 장소 선택을 기다려주세요.",
                     data={
-                        "type": "matching_accepted",
-                        "matching_id": matching_id
+                        "type": "matching_success",
+                        "matching_id": matching_id,
+                        "candidate_code": candidate_code
                     }
                 )
         except Exception as e:
@@ -718,7 +744,7 @@ class EnhancedMatchingService:
             
             if session:
                 # RDB에는 중요한 상태 변경만 기록
-                if status in ["waiting_place_selection", "waiting_final_selection", "completed", "failed"]:
+                if status in ["candidate_accepted", "waiting_place_selection", "waiting_final_selection", "completed", "failed"]:
                     session.status = status
                     if matched_user_code:
                         session.matched_user_code = matched_user_code
