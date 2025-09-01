@@ -636,9 +636,11 @@ class EnhancedMatchingService:
 
     # 기존 메서드들...
     async def _create_enhanced_matching_session(self, matching_id: str, requester_code: str, candidate_codes: List[str], db: Session) -> Dict[str, Any]:
-        """향상된 매칭 세션 생성"""
+        """향상된 매칭 세션 생성 (Redis + RDB 역할 분담)"""
         try:
             redis_client = await self.get_redis()
+            
+            # Redis: 실시간 세션 데이터 (임시, 72시간)
             session_data = {
                 "matching_id": matching_id,
                 "requester_code": requester_code,
@@ -655,6 +657,10 @@ class EnhancedMatchingService:
             session_key = f"enhanced_matching_session:{matching_id}"
             await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
             
+            # RDB: 영속성 보장을 위한 기본 정보만 저장
+            await self._save_session_to_database(matching_id, requester_code, candidate_codes, db)
+            
+            logger.info(f"세션 생성 완료 - Redis: 실시간 세션, RDB: 영속성 보장")
             return session_data
         except Exception as e:
             logger.error(f"세션 생성 중 오류: {str(e)}")
@@ -675,7 +681,7 @@ class EnhancedMatchingService:
             return set()
 
     async def _save_session_to_database(self, matching_id: str, requester_code: str, candidate_codes: List[str], db: Session):
-        """Redis 세션을 데이터베이스에도 저장"""
+        """RDB에 기본 세션 정보 저장 (영속성 보장)"""
         try:
             from app.models.matching_sessions import MatchingSessions
             
@@ -686,7 +692,7 @@ class EnhancedMatchingService:
             if existing_session:
                 db.delete(existing_session)
             
-            # 새 세션 생성
+            # RDB에는 기본 정보만 저장 (실시간 데이터는 Redis에서 관리)
             session = MatchingSessions(
                 matching_id=matching_id,
                 requester_code=requester_code,
@@ -696,13 +702,13 @@ class EnhancedMatchingService:
             )
             db.add(session)
             db.commit()
-            logger.info(f"데이터베이스에 세션 저장 완료: {matching_id}")
+            logger.info(f"RDB 세션 저장 완료 (영속성 보장): {matching_id}")
         except Exception as e:
-            logger.error(f"데이터베이스 세션 저장 중 오류: {str(e)}")
+            logger.error(f"RDB 세션 저장 중 오류: {str(e)}")
             db.rollback()
 
     async def _update_session_status_in_database(self, matching_id: str, status: str, matched_user_code: str = None, db: Session = None):
-        """데이터베이스의 세션 상태 업데이트"""
+        """RDB 세션 상태 업데이트 (중요한 상태 변경만)"""
         try:
             from app.models.matching_sessions import MatchingSessions
             
@@ -711,17 +717,19 @@ class EnhancedMatchingService:
             ).first()
             
             if session:
-                session.status = status
-                if matched_user_code:
-                    session.matched_user_code = matched_user_code
-                    session.matched_at = datetime.now()
-                if status == "completed":
-                    session.completed_at = datetime.now()
-                
-                db.commit()
-                logger.info(f"데이터베이스 세션 상태 업데이트 완료: {matching_id} -> {status}")
+                # RDB에는 중요한 상태 변경만 기록
+                if status in ["waiting_place_selection", "waiting_final_selection", "completed", "failed"]:
+                    session.status = status
+                    if matched_user_code:
+                        session.matched_user_code = matched_user_code
+                        session.matched_at = datetime.now()
+                    if status == "completed":
+                        session.completed_at = datetime.now()
+                    
+                    db.commit()
+                    logger.info(f"RDB 상태 업데이트 완료: {matching_id} -> {status}")
         except Exception as e:
-            logger.error(f"데이터베이스 세션 상태 업데이트 중 오류: {str(e)}")
+            logger.error(f"RDB 상태 업데이트 중 오류: {str(e)}")
             if db:
                 db.rollback()
 

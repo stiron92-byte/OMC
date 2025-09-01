@@ -17,6 +17,7 @@ from app.schemas.matching import (
     MatchedProfileResponse
 )
 import logging
+from sqlalchemy import or_
 
 logger = logging.getLogger(__name__)
 
@@ -163,67 +164,168 @@ async def handle_requester_decision(
             detail=f"결정 처리 중 오류가 발생했습니다: {str(e)}"
         )
 
-@router.get("/session/{matching_id}", response_model=SessionStatusResponse)
-async def get_enhanced_session_status(
-    matching_id: str,
+@router.get("/status/{user_code}")
+async def get_user_matching_status(
+    user_code: str,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    향상된 매칭 세션 상태 조회
-    - 후보자별 응답 현황
-    - 수락자 대기열 상태
-    - 현재 라운드 정보
-    - 만료 시간 정보
+    사용자별 통합 매칭 상태 조회 (Redis + RDB 조합)
+    - Redis: 실시간 세션 데이터 (활성 세션)
+    - RDB: 영속성 데이터 (완료된 세션, 히스토리)
+    - 요청자, 후보자, 매칭된 상대방 역할 모두 지원
+    - 여러 건의 매칭 세션 처리
     """
     try:
-        redis_client = await enhanced_matching_service.get_redis()
-        session_key = f"enhanced_matching_session:{matching_id}"
-        session_data_str = await redis_client.get(session_key)
-        
-        if not session_data_str:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="매칭 세션을 찾을 수 없습니다."
-            )
-        
-        import json
-        session_data = json.loads(session_data_str)
-        
-        # 권한 체크: 요청자 또는 후보자만 조회 가능
-        if (current_user.user_code != session_data["requester_code"] and 
-            current_user.user_code not in session_data["candidate_codes"]):
+        # 권한 체크: 본인만 조회 가능
+        if current_user.user_code != user_code:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="이 매칭 세션에 접근할 권한이 없습니다."
+                detail="본인의 매칭 상태만 조회할 수 있습니다."
             )
         
-        # 응답 현황 계산
-        total_candidates = len(session_data["candidate_codes"])
-        responded_count = len(session_data["candidate_responses"])
-        accepted_count = len(session_data["accepted_queue"])
+        # 1. Redis에서 활성 세션 조회 (실시간 데이터)
+        redis_client = await enhanced_matching_service.get_redis()
+        session_keys = await redis_client.keys("enhanced_matching_session:*")
         
-        return SessionStatusResponse(
-            matching_id=matching_id,
-            status=session_data["status"],
-            round=session_data["round"],
-            total_candidates=total_candidates,
-            responded_count=responded_count,
-            accepted_count=accepted_count,
-            current_match_candidate=session_data.get("current_match_candidate"),
-            created_at=session_data["created_at"],
-            expires_at=session_data["expires_at"],
-            candidate_responses=session_data["candidate_responses"],
-            accepted_queue=session_data["accepted_queue"]
-        )
+        active_sessions = []
+        for session_key in session_keys:
+            session_data_str = await redis_client.get(session_key)
+            if session_data_str:
+                import json
+                session_data = json.loads(session_data_str)
+                
+                # 사용자가 관련자인 세션 찾기
+                if (session_data["requester_code"] == user_code or 
+                    user_code in session_data["candidate_codes"] or
+                    session_data.get("matched_user_code") == user_code):
+                    
+                    # 역할 결정
+                    role = "requester" if session_data["requester_code"] == user_code else "candidate"
+                    if session_data.get("matched_user_code") == user_code:
+                        role = "matched_user"
+                    
+                    # 응답 현황 계산
+                    total_candidates = len(session_data["candidate_codes"])
+                    responded_count = len(session_data["candidate_responses"])
+                    accepted_count = len(session_data["accepted_queue"])
+                    
+                    active_sessions.append({
+                        "matching_id": session_data["matching_id"],
+                        "role": role,
+                        "status": session_data["status"],
+                        "round": session_data["round"],
+                        "created_at": session_data["created_at"],
+                        "expires_at": session_data["expires_at"],
+                        "total_candidates": total_candidates,
+                        "responded_count": responded_count,
+                        "accepted_count": accepted_count,
+                        "matched_user_code": session_data.get("matched_user_code"),
+                        "current_match_candidate": session_data.get("current_match_candidate"),
+                        "candidate_responses": session_data["candidate_responses"],
+                        "accepted_queue": session_data["accepted_queue"],
+                        "data_source": "redis"
+                    })
+        
+        # 2. RDB에서 매칭 세션 조회 (영속성 데이터)
+        from app.models.matching_sessions import MatchingSessions
+        from app.models.matching_meeting_places import MatchingMeetingPlaces
+        
+        db_sessions = db.query(MatchingSessions).filter(
+            or_(
+                MatchingSessions.requester_code == user_code,
+                MatchingSessions.matched_user_code == user_code
+            )
+        ).order_by(MatchingSessions.created_at.desc()).limit(20).all()
+        
+        db_session_info = []
+        for session in db_sessions:
+            # Redis에 없는 세션이거나 완료된 세션
+            redis_exists = any(s["matching_id"] == session.matching_id for s in active_sessions)
+            
+            if not redis_exists or session.status in ["completed", "failed", "expired"]:
+                role = "requester" if session.requester_code == user_code else "matched_user"
+                
+                # 장소 정보 조회
+                places = db.query(MatchingMeetingPlaces).filter(
+                    MatchingMeetingPlaces.matching_id == session.matching_id
+                ).all()
+                
+                place_info = []
+                for place in places:
+                    place_info.append({
+                        "place_id": place.place_id,
+                        "place_name": place.place_name,
+                        "place_address": place.place_address,
+                        "status": place.status,
+                        "final_date": place.final_date,
+                        "final_time": place.final_time
+                    })
+                
+                # 후보자 정보 파싱
+                candidates = []
+                if session.candidates:
+                    try:
+                        candidate_codes = json.loads(session.candidates)
+                        candidates = [{"candidate_code": code} for code in candidate_codes]
+                    except:
+                        candidates = []
+                
+                db_session_info.append({
+                    "matching_id": session.matching_id,
+                    "role": role,
+                    "status": session.status,
+                    "round": 1,  # RDB에는 round 정보가 없으므로 기본값
+                    "created_at": session.created_at.isoformat(),
+                    "expires_at": session.expires_at.isoformat(),
+                    "matched_at": session.matched_at.isoformat() if session.matched_at else None,
+                    "completed_at": session.completed_at.isoformat() if session.completed_at else None,
+                    "total_candidates": len(candidates),
+                    "responded_count": 0,  # RDB에는 실시간 응답 정보가 없음
+                    "accepted_count": 0,   # RDB에는 실시간 수락 정보가 없음
+                    "candidates": candidates,
+                    "matched_user_code": session.matched_user_code,
+                    "current_match_candidate": None,
+                    "candidate_responses": {},
+                    "accepted_queue": [],
+                    "places": place_info,
+                    "data_source": "rdb"
+                })
+        
+        # 3. 제외 사용자 목록 조회
+        excluded_users = await enhanced_matching_service._get_excluded_users(user_code)
+        
+        # 4. 통합 응답 구성
+        all_sessions = active_sessions + db_session_info
+        
+        return {
+            "success": True,
+            "user_code": user_code,
+            "sessions": all_sessions,
+            "active_sessions_count": len(active_sessions),
+            "completed_sessions_count": len(db_session_info),
+            "excluded_users": {
+                "users": list(excluded_users),
+                "count": len(excluded_users),
+                "retention_days": 30
+            },
+            "summary": {
+                "total_sessions": len(all_sessions),
+                "current_active_session": active_sessions[0] if active_sessions else None,
+                "current_role": active_sessions[0]["role"] if active_sessions else None,
+                "current_status": active_sessions[0]["status"] if active_sessions else None,
+                "has_active_matching": len(active_sessions) > 0
+            }
+        }
         
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Session status error: {str(e)}")
+        logger.error(f"User matching status error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"세션 상태 조회 중 오류가 발생했습니다: {str(e)}"
+            detail=f"매칭 상태 조회 중 오류가 발생했습니다: {str(e)}"
         )
 
 @router.get("/my-excluded-users")
@@ -531,6 +633,8 @@ async def search_naver_places(
         )
 
 # 기존 테스트 API들...
+
+
 
 @router.get("/test/get-matching-id/{user_code}")
 async def get_matching_id_by_user_code(
