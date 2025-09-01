@@ -84,20 +84,9 @@ jobs:
           echo "📋 Changed files:"
           echo "$CHANGED_FILES"
           
-          # 다음 파일들이 변경되면 빌드 필요
-          CRITICAL_FILES=("requirements.txt" "Dockerfile" "docker-compose.yml" "docker-compose.yaml")
-          
-          for file in "${CRITICAL_FILES[@]}"; do
-            if echo "$CHANGED_FILES" | grep -q "$file"; then
-              echo "📦 $file has changed - rebuild required"
-              REBUILD_REQUIRED=true
-              break
-            fi
-          done
-          
-          # backend/app 디렉토리 변경 확인 (코드 변경)
-          if echo "$CHANGED_FILES" | grep -q "^backend/app/"; then
-            echo "📦 Backend code has changed - rebuild required"
+          # requirements.txt 변경 시에만 빌드 필요
+          if echo "$CHANGED_FILES" | grep -q "requirements.txt"; then
+            echo "📦 requirements.txt has changed - rebuild required"
             REBUILD_REQUIRED=true
           fi
           
