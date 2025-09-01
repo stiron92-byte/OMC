@@ -955,20 +955,36 @@ async def complete_reset_matching_data(
         from app.models.matching_meeting_places import MatchingMeetingPlaces
         from app.models.matching_history import MatchingHistory
         
-        # 매칭 세션 삭제
-        deleted_sessions = db.query(MatchingSessions).filter(
-            or_(
-                MatchingSessions.requester_code == user_code,
-                MatchingSessions.matched_user_code == user_code
-            )
-        ).delete()
+        # 외래키 제약조건을 고려한 삭제 순서
+        # 1. 매칭 만남 장소 먼저 삭제
+        matching_ids_to_delete = [
+            session.matching_id for session in db.query(MatchingSessions).filter(
+                or_(
+                    MatchingSessions.requester_code == user_code,
+                    MatchingSessions.matched_user_code == user_code
+                )
+            ).all()
+        ]
         
-        # 매칭 만남 장소 삭제 (관련된 세션이 삭제되므로 자동 삭제됨)
-        # 매칭 히스토리 삭제
+        deleted_places = 0
+        if matching_ids_to_delete:
+            deleted_places = db.query(MatchingMeetingPlaces).filter(
+                MatchingMeetingPlaces.matching_id.in_(matching_ids_to_delete)
+            ).delete()
+        
+        # 2. 매칭 히스토리 삭제
         deleted_history = db.query(MatchingHistory).filter(
             or_(
                 MatchingHistory.user_code == user_code,
                 MatchingHistory.other_user_code == user_code
+            )
+        ).delete()
+        
+        # 3. 매칭 세션 삭제 (마지막에 삭제)
+        deleted_sessions = db.query(MatchingSessions).filter(
+            or_(
+                MatchingSessions.requester_code == user_code,
+                MatchingSessions.matched_user_code == user_code
             )
         ).delete()
         
@@ -980,8 +996,9 @@ async def complete_reset_matching_data(
             "deleted_data": {
                 "redis_sessions": deleted_redis_sessions,
                 "redis_excluded_list": bool(excluded_deleted),
-                "db_sessions": deleted_sessions,
-                "db_history": deleted_history
+                "db_places": deleted_places,
+                "db_history": deleted_history,
+                "db_sessions": deleted_sessions
             },
             "user_code": user_code
         }
