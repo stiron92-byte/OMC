@@ -1,5 +1,34 @@
 # 🌐 클라우드플레어 터널 SSH 접속 완전 가이드
 
+## 🚨 **현재 필요한 작업 (2025-09-02)**
+
+### **클라이언트에서 생성된 SSH 키**
+**공개키 내용 (이 값을 서버에 등록해야 함):**
+```
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICINO46rQNZNVifJLic2Wn43uqi0KoMxgL1Thgw/Fw1D josangcheol@local
+```
+
+### **홈서버에서 실행해야 할 명령어**
+```bash
+# 1. SSH 키 등록
+echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICINO46rQNZNVifJLic2Wn43uqi0KoMxgL1Thgw/Fw1D josangcheol@local" >> ~/.ssh/authorized_keys
+
+# 2. 권한 설정 확인
+chmod 600 ~/.ssh/authorized_keys
+chmod 700 ~/.ssh
+
+# 3. 등록 확인
+cat ~/.ssh/authorized_keys | grep "josangcheol@local"
+```
+
+### **등록 완료 후 테스트**
+```bash
+# 로컬에서 접속 테스트
+ssh -i ~/.ssh/omc_client_key -o ProxyCommand="cloudflared access ssh --hostname ssh2.omc249k.com" -o StrictHostKeyChecking=no omc@ssh2.omc249k.com
+```
+
+---
+
 ## 📋 개요
 
 이 문서는 OMC 홈서버에 클라우드플레어 터널을 통해 SSH로 원격 접속하는 완전한 가이드입니다.
