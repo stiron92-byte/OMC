@@ -536,8 +536,8 @@ async def get_candidate_profile(
     db: Session = Depends(get_db)
 ):
     """
-    후보자 프로필 조회 (pending, candidate_accepted 상태에서 사용)
-    - 매칭 진행 중인 상태에서 후보자 프로필 조회 가능
+    후보자 프로필 조회 (모든 상태에서 사용 가능)
+    - 매칭 진행 중, 완료, 종료 등 모든 상태에서 후보자 프로필 조회 가능
     - 요청자만 접근 가능
     """
     try:
@@ -555,12 +555,8 @@ async def get_candidate_profile(
         import json
         session_data = json.loads(session_data_str)
         
-        # pending 또는 candidate_accepted 상태에서만 조회 가능
-        if session_data["status"] not in ["pending", "candidate_accepted"]:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="현재 상태에서는 후보자 프로필을 조회할 수 없습니다."
-            )
+        # 모든 상태에서 조회 가능 (상태 제한 제거)
+        # pending, candidate_accepted, waiting_place_selection, waiting_final_selection, completed 등 모든 상태에서 조회 가능
         
         # 요청자만 접근 가능
         if current_user.user_code != session_data["requester_code"]:
@@ -627,7 +623,7 @@ async def get_requester_profile(
 ):
     """
     피요청자(후보자)가 요청자 프로필 조회
-    - pending, candidate_accepted 상태에서 조회 가능
+    - 매칭 진행 중, 완료, 종료 등 모든 상태에서 조회 가능
     - 후보자만 접근 가능
     """
     try:
@@ -645,12 +641,8 @@ async def get_requester_profile(
         import json
         session_data = json.loads(session_data_str)
         
-        # pending 또는 candidate_accepted 상태에서만 조회 가능
-        if session_data["status"] not in ["pending", "candidate_accepted"]:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="현재 상태에서는 요청자 프로필을 조회할 수 없습니다."
-            )
+        # 모든 상태에서 조회 가능 (상태 제한 제거)
+        # pending, candidate_accepted, waiting_place_selection, waiting_final_selection, completed 등 모든 상태에서 조회 가능
         
         # 후보자만 접근 가능 (현재 사용자가 후보자 목록에 있는지 확인)
         if current_user.user_code not in session_data["candidate_codes"]:
@@ -867,25 +859,40 @@ async def search_naver_places(
     current_user = Depends(get_current_user)
 ):
     """
-    네이버 플레이스 API를 사용하여 장소를 검색
+    개선된 네이버 지도 API를 사용하여 장소를 검색
+    - 지역 + 카테고리 검색 지원
     - 시니어 친화적인 장소들을 검색
     - 매칭을 위한 장소 추천에 사용
+    - 에러 처리 강화 및 fallback 지원
     """
     try:
-        places = await enhanced_matching_service.search_naver_places(
+        from app.services.enhanced_naver_map_service import enhanced_naver_map_service
+        
+        logger.info(f"🔍 API: 네이버 지도 검색 요청 - {query} in {location}")
+        
+        # 새로운 서비스 직접 사용
+        places = await enhanced_naver_map_service.search_places(
             query=query,
             location=location,
-            limit=3
+            limit=5  # 더 많은 결과 제공
         )
+        
+        logger.info(f"✅ API: 장소 검색 완료 - {len(places)}개 장소 발견")
         
         return {
             "success": True,
             "places": places,
-            "message": "장소 검색이 완료되었습니다."
+            "message": "장소 검색이 완료되었습니다.",
+            "search_info": {
+                "query": query,
+                "location": location,
+                "total_results": len(places),
+                "api_status": "enhanced_service"
+            }
         }
         
     except Exception as e:
-        logger.error(f"Naver places search error: {str(e)}")
+        logger.error(f"❌ API: 네이버 지도 검색 오류: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"장소 검색 중 오류가 발생했습니다: {str(e)}"

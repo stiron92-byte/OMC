@@ -132,9 +132,9 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 
 ### **Phase 3: 후보자 프로필 조회 (신규 API 테스트)**
 
-#### **3.1 pending 상태에서 후보자 프로필 조회**
+#### **3.1 모든 상태에서 후보자 프로필 조회 (상태 제한 제거)**
 ```bash
-# 첫 번째 후보자 프로필 조회
+# 첫 번째 후보자 프로필 조회 (pending 상태)
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
@@ -158,7 +158,30 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATC
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-#### **3.2 잘못된 후보자 코드로 테스트 (에러 케이스)**
+#### **3.2 모든 상태에서 후보자 프로필 조회 테스트**
+```bash
+# pending 상태에서 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# candidate_accepted 상태에서 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# waiting_place_selection 상태에서 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# waiting_final_selection 상태에서 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# completed 상태에서 후보자 프로필 조회
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500012" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+#### **3.3 잘못된 후보자 코드로 테스트 (에러 케이스)**
 ```bash
 # 존재하지 않는 후보자 코드로 테스트
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATCH_20250901_123456_abc123/U2500099" \
@@ -168,12 +191,28 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/candidate-profile/MATC
 # {"detail": "해당 후보자를 찾을 수 없습니다."}
 ```
 
-#### **3.3 피요청자(후보자)가 요청자 프로필 조회 (신규 API)**
+#### **3.4 피요청자(후보자)가 요청자 프로필 조회 (신규 API)**
 ```bash
 # 후보자 계정으로 로그인 (U2500012)
 export CANDIDATE_TOKEN="candidate_access_token_here"
 
-# 피요청자가 요청자 프로필 조회
+# 피요청자가 요청자 프로필 조회 (pending 상태)
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/requester-profile/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $CANDIDATE_TOKEN"
+
+# 피요청자가 요청자 프로필 조회 (candidate_accepted 상태)
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/requester-profile/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $CANDIDATE_TOKEN"
+
+# 피요청자가 요청자 프로필 조회 (waiting_place_selection 상태)
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/requester-profile/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $CANDIDATE_TOKEN"
+
+# 피요청자가 요청자 프로필 조회 (waiting_final_selection 상태)
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/requester-profile/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $CANDIDATE_TOKEN"
+
+# 피요청자가 요청자 프로필 조회 (completed 상태)
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/requester-profile/MATCH_20250901_123456_abc123" \
   -H "Authorization: Bearer $CANDIDATE_TOKEN"
 
@@ -335,7 +374,48 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/matched-profile/MATCH_
 
 ### **Phase 6: 장소 선택 및 매칭 완료**
 
-#### **6.1 매칭된 상대방이 장소 제안**
+#### **6.1 네이버 지도 API로 장소 검색 (개선된 서비스 테스트)**
+```bash
+# 지역 + 카테고리 검색 테스트
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/naver-places?query=카페&location=서울 강남구" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "places": [
+#     {
+#       "place_name": "스타벅스 강남점",
+#       "place_address": "서울 강남구 강남대로 123",
+#       "road_address": "서울 강남구 강남대로 123",
+#       "place_type": "naver_place",
+#       "place_id_naver": "12345678",
+#       "place_phone": "",
+#       "place_url": "https://map.naver.com/...",
+#       "latitude": "127.0276",
+#       "longitude": "37.4980",
+#       "category": "카페",
+#       "search_score": "100"
+#     }
+#   ],
+#   "message": "장소 검색이 완료되었습니다.",
+#   "search_info": {
+#     "query": "카페",
+#     "location": "서울 강남구",
+#     "total_results": 5,
+#     "api_status": "enhanced_service"
+#   }
+# }
+
+# 다양한 검색 테스트
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/naver-places?query=레스토랑&location=서울 홍대" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/naver-places?query=공원&location=서울 잠실" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+#### **6.2 매칭된 상대방이 장소 제안**
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -346,7 +426,12 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
       {
         "place_name": "스타벅스 강남점",
         "place_address": "서울 강남구 테헤란로 123",
-        "place_type": "cafe"
+        "place_type": "naver_place",
+        "place_id_naver": "12345678",
+        "place_phone": "",
+        "place_url": "https://map.naver.com/...",
+        "latitude": "127.0276",
+        "longitude": "37.4980"
       }
     ],
     "available_dates": ["2025-09-15", "2025-09-16"]
@@ -432,15 +517,30 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 - [ ] 잘못된 후보자 코드에 대한 에러 처리
 - [ ] 권한 없는 사용자 접근 차단
 
+### **개선된 네이버 지도 API 테스트**
+- [ ] `naver-places` API 정상 작동 (지역 + 카테고리 검색)
+- [ ] 지역 + 카페 검색 정상 작동
+- [ ] 지역 + 레스토랑 검색 정상 작동
+- [ ] 지역 + 공원 검색 정상 작동
+- [ ] API 키 없을 때 fallback 검색 정상 작동
+- [ ] 네이버 API 실패 시 기본 검색으로 fallback
+- [ ] 시니어 친화적 장소 필터링 정상 작동
+- [ ] 좌표 정보 정상 반환
+- [ ] 검색 결과 중복 제거 정상 작동
+
 ### **상태 변화 테스트**
 - [ ] pending → candidate_accepted → waiting_place_selection → waiting_final_selection → completed
 - [ ] 각 상태별 적절한 알림 발송
 - [ ] Redis와 RDB 동기화 정상 작동
 
-### **프로필 조회 테스트**
-- [ ] pending 상태에서 모든 후보자 프로필 조회 (요청자 관점)
-- [ ] pending 상태에서 요청자 프로필 조회 (후보자 관점)
-- [ ] candidate_accepted 상태에서 수락한 후보자 프로필 조회
+### **프로필 조회 테스트 (상태 제한 제거)**
+- [ ] **pending 상태에서 모든 후보자 프로필 조회** (요청자 관점)
+- [ ] **pending 상태에서 요청자 프로필 조회** (후보자 관점)
+- [ ] **candidate_accepted 상태에서 수락한 후보자 프로필 조회**
+- [ ] **waiting_place_selection 상태에서 후보자/요청자 프로필 조회**
+- [ ] **waiting_final_selection 상태에서 후보자/요청자 프로필 조회**
+- [ ] **completed 상태에서 후보자/요청자 프로필 조회**
+- [ ] **모든 매칭 상태에서 프로필 조회 정상 작동**
 - [ ] waiting_place_selection 이후 기존 matched-profile API 정상 작동
 
 ### **에러 처리 테스트**
@@ -448,17 +548,41 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 - [ ] 권한 없는 사용자 접근 처리
 - [ ] 잘못된 상태에서의 API 호출 처리
 
+## 🔧 **환경 설정**
+
+### **네이버 지도 API 설정**
+```bash
+# 환경 변수 설정 (백엔드 서버)
+export NAVER_CLIENT_ID="your_naver_client_id_here"
+export NAVER_CLIENT_SECRET="your_naver_client_secret_here"
+
+# 또는 .env 파일에 추가
+echo "NAVER_CLIENT_ID=your_naver_client_id_here" >> .env
+echo "NAVER_CLIENT_SECRET=your_naver_client_secret_here" >> .env
+```
+
+### **네이버 개발자 센터 설정**
+1. [네이버 개발자 센터](https://developers.naver.com/) 접속
+2. 애플리케이션 등록
+3. 검색 API (애플리케이션 등록) 활성화
+4. Client ID와 Client Secret 발급
+
 ## 📝 **주의사항**
 
 1. **토큰 만료**: ACCESS_TOKEN이 만료되면 재로그인 필요
 2. **동시성**: 여러 사용자로 동시 테스트 시 주의
 3. **데이터 정리**: 테스트 완료 후 반드시 초기화 API 호출
 4. **로그 확인**: 백엔드 로그에서 에러 및 상태 변화 확인
+5. **API 키 설정**: 네이버 API 키가 설정되지 않으면 fallback 검색 사용
 
 ## 🎯 **테스트 목표**
 
 - [ ] 새로운 candidate-profile API 정상 작동
 - [ ] 새로운 requester-profile API 정상 작동
+- [ ] **상태 제한 제거: 모든 매칭 상태에서 프로필 조회 가능**
+- [ ] **개선된 네이버 지도 API 정상 작동**
+- [ ] **지역 + 카테고리 검색 정상 작동**
+- [ ] **API 실패 시 fallback 검색 정상 작동**
 - [ ] 전체 매칭 플로우 정상 진행
 - [ ] 상태 변화 및 알림 정상 작동
 - [ ] Redis와 RDB 동기화 정상 작동

@@ -362,63 +362,29 @@ class EnhancedMatchingService:
         location: str,
         limit: int = 3
     ) -> List[Dict[str, Any]]:
-        """네이버 플레이스 API 검색 (새로운 기능)"""
+        """
+        개선된 네이버 지도 API를 사용하여 장소 검색
+        - 지역 + 카테고리 검색 지원
+        - 에러 처리 강화
+        - 시니어 친화적 장소 필터링
+        """
         try:
-            if not self.naver_client_id or not self.naver_client_secret:
-                logger.warning("네이버 API 키가 설정되지 않았습니다.")
-                return []
+            from app.services.enhanced_naver_map_service import enhanced_naver_map_service
             
-            # 시니어 친화적인 키워드들
-            senior_friendly_keywords = [
-                "카페","공원"
-            ]
+            logger.info(f"🔍 개선된 네이버 지도 검색 시작: {query} in {location}")
             
-            places = []
+            # 새로운 서비스 사용
+            places = await enhanced_naver_map_service.search_places(
+                query=query,
+                location=location,
+                limit=limit
+            )
             
-            # 각 키워드로 검색
-            for keyword in senior_friendly_keywords[:3]:
-                search_query = f"{location} {keyword}"
-                
-                async with aiohttp.ClientSession() as session:
-                    headers = {
-                        "X-NCP-APIGW-API-KEY-ID": self.naver_client_id,
-                        "X-NCP-APIGW-API-KEY": self.naver_client_secret
-                    }
-                    
-                    params = {
-                        "query": search_query,
-                        "display": 5,
-                        "start": 1,
-                        "sort": "random"
-                    }
-                    
-                    async with session.get(
-                        "https://naveropenapi.apigw.ntruss.com/map-place/v1/search",
-                        headers=headers,
-                        params=params
-                    ) as response:
-                        if response.status == 200:
-                            data = await response.json()
-                            
-                            for item in data.get("items", []):
-                                if len(places) >= limit:
-                                    break
-                                    
-                                place_info = self._parse_naver_place_item(item)
-                                if place_info and self._is_senior_friendly(place_info):
-                                    places.append(place_info)
-                        else:
-                            logger.warning(f"네이버 API 호출 실패: {response.status}")
-                            
-                if len(places) >= limit:
-                    break
-                    
-                await asyncio.sleep(0.1)
-            
-            return places[:limit]
+            logger.info(f"✅ 장소 검색 완료: {len(places)}개 장소 발견")
+            return places
             
         except Exception as e:
-            logger.error(f"네이버 플레이스 검색 중 오류: {str(e)}")
+            logger.error(f"❌ 개선된 네이버 지도 검색 중 오류: {str(e)}")
             return []
 
     def _parse_naver_place_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
