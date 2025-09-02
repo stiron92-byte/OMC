@@ -488,6 +488,7 @@ async def get_matched_profile(
         # 상대방 프로필 조회
         from app.models.users import Users
         from app.models.user_profiles import UserProfiles
+        from app.crud.mypage import get_location_display_name_by_code, get_age_from_birthdate
         
         user = db.query(Users).filter(Users.user_code == matched_user_code).first()
         profile = db.query(UserProfiles).filter(UserProfiles.user_code == matched_user_code).first()
@@ -498,14 +499,20 @@ async def get_matched_profile(
                 detail="상대방 프로필을 찾을 수 없습니다."
             )
         
+        # 나이 계산 (Users.birthdate에서)
+        age = get_age_from_birthdate(user.birthdate) if user.birthdate else None
+        
+        # 지역 표시명 변환
+        location_display = get_location_display_name_by_code(db, profile.location) if profile.location else None
+        
         return MatchedProfileResponse(
             success=True,
             matched_user={
                 "user_code": user.user_code,
                 "name": user.name,  # Users 테이블에서 가져오기
-                "age": getattr(profile, 'age', None),  # UserProfiles에 age 필드가 없을 수 있음
+                "age": age,  # Users.birthdate에서 계산
                 "gender": getattr(user, 'gender', None),  # Users 테이블에서 가져오기
-                "location": profile.location,
+                "location": location_display,  # 표시명으로 변환
                 "has_profile_image": bool(profile.profile_photo_url),  # profile_photo_url로 수정
                 "profile_image_url": profile.profile_photo_url  # profile_photo_url로 수정
             },
@@ -572,6 +579,7 @@ async def get_candidate_profile(
         # 후보자 프로필 조회
         from app.models.users import Users
         from app.models.user_profiles import UserProfiles
+        from app.crud.mypage import get_location_display_name_by_code, get_age_from_birthdate
         
         user = db.query(Users).filter(Users.user_code == candidate_code).first()
         profile = db.query(UserProfiles).filter(UserProfiles.user_code == candidate_code).first()
@@ -582,14 +590,20 @@ async def get_candidate_profile(
                 detail="후보자 프로필을 찾을 수 없습니다."
             )
         
+        # 나이 계산 (Users.birthdate에서)
+        age = get_age_from_birthdate(user.birthdate) if user.birthdate else None
+        
+        # 지역 표시명 변환
+        location_display = get_location_display_name_by_code(db, profile.location) if profile.location else None
+        
         return MatchedProfileResponse(
             success=True,
             matched_user={
                 "user_code": user.user_code,
                 "name": user.name,
-                "age": getattr(profile, 'age', None),
+                "age": age,
                 "gender": getattr(user, 'gender', None),
-                "location": profile.location,
+                "location": location_display,
                 "has_profile_image": bool(profile.profile_photo_url),
                 "profile_image_url": profile.profile_photo_url
             },
@@ -648,6 +662,7 @@ async def get_requester_profile(
         # 요청자 프로필 조회
         from app.models.users import Users
         from app.models.user_profiles import UserProfiles
+        from app.crud.mypage import get_location_display_name_by_code, get_age_from_birthdate
         
         requester_code = session_data["requester_code"]
         user = db.query(Users).filter(Users.user_code == requester_code).first()
@@ -659,14 +674,20 @@ async def get_requester_profile(
                 detail="요청자 프로필을 찾을 수 없습니다."
             )
         
+        # 나이 계산 (Users.birthdate에서)
+        age = get_age_from_birthdate(user.birthdate) if user.birthdate else None
+        
+        # 지역 표시명 변환
+        location_display = get_location_display_name_by_code(db, profile.location) if profile.location else None
+        
         return MatchedProfileResponse(
             success=True,
             matched_user={
                 "user_code": user.user_code,
                 "name": user.name,
-                "age": getattr(profile, 'age', None),
+                "age": age,
                 "gender": getattr(user, 'gender', None),
-                "location": profile.location,
+                "location": location_display,
                 "has_profile_image": bool(profile.profile_photo_url),
                 "profile_image_url": profile.profile_photo_url
             },
