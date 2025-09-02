@@ -16,7 +16,7 @@ class EnhancedNaverMapService:
     """
     
     def __init__(self):
-        # 네이버 클라우드 플랫폼 API 키
+        # 네이버 클라우드 플랫폼 API 키 (Docker Compose 환경변수에서 가져옴)
         self.naver_client_id = os.getenv("NAVER_CLIENT_ID", "")
         self.naver_client_secret = os.getenv("NAVER_CLIENT_SECRET", "")
         
@@ -59,7 +59,11 @@ class EnhancedNaverMapService:
             "홍대역": {"lat": 37.5571, "lng": 126.9254, "name": "서울특별시 마포구 홍대입구역"},
             "신촌역": {"lat": 37.5551, "lng": 126.9368, "name": "서울특별시 서대문구 신촌역"},
             "건대역": {"lat": 37.5407, "lng": 127.0828, "name": "서울특별시 광진구 건대입구역"},
+            "영등포": {"lat": 37.5264, "lng": 126.8960, "name": "서울특별시 영등포구"},
+            "영등포역": {"lat": 37.5156, "lng": 126.9076, "name": "서울특별시 영등포구 영등포역"},
         }
+        
+        logger.info(f"🔑 네이버 API 키 확인: Client ID={self.naver_client_id[:4]}..., Secret={self.naver_client_secret[:4]}...")
     
     async def search_places(
         self, 
@@ -152,14 +156,17 @@ class EnhancedNaverMapService:
             return await self._fallback_search("카페", user_location, limit)
     
     async def _search_naver_places(self, query: str, limit: int) -> List[Dict[str, Any]]:
-        """네이버 검색 API로 장소 검색"""
+        """네이버 검색 API로 장소 검색 (네이버 API 문서 기반 구현)"""
         try:
             async with aiohttp.ClientSession() as session:
+                # 네이버 API 문서에 따른 헤더 설정
                 headers = {
                     "X-Naver-Client-Id": self.naver_client_id,
                     "X-Naver-Client-Secret": self.naver_client_secret,
+                    "Accept": "application/json"
                 }
                 
+                # 검색 파라미터 설정
                 params = {
                     "query": query,
                     "display": min(limit * 2, 20),  # 더 많은 결과를 가져와서 필터링
@@ -169,18 +176,22 @@ class EnhancedNaverMapService:
                 
                 logger.info(f"📡 네이버 API 호출: {self.search_api_url}")
                 logger.info(f"📡 검색 쿼리: {query}")
+                logger.info(f"📡 API 키: {self.naver_client_id[:4]}...")
                 
                 async with session.get(
                     self.search_api_url,
                     headers=headers,
                     params=params,
-                    timeout=aiohttp.ClientTimeout(total=10)
+                    timeout=aiohttp.ClientTimeout(total=15)
                 ) as response:
+                    logger.info(f"📡 네이버 API 응답 상태: {response.status}")
+                    
                     if response.status == 200:
                         data = await response.json()
                         items = data.get("items", [])
+                        total = data.get("total", 0)
                         
-                        logger.info(f"📡 네이버 API 응답: {len(items)}개 결과")
+                        logger.info(f"📡 네이버 API 응답: 총 {total}개, 현재 {len(items)}개 결과")
                         
                         places = []
                         for item in items:
@@ -190,21 +201,28 @@ class EnhancedNaverMapService:
                             place_info = self._parse_naver_item(item)
                             if place_info and self._is_senior_friendly(place_info):
                                 places.append(place_info)
+                                logger.info(f"✅ 장소 파싱 성공: {place_info['place_name']}")
                         
-                        return places
+                        if places:
+                            logger.info(f"🎉 네이버 API 검색 완료: {len(places)}개 장소 반환")
+                            return places
+                        else:
+                            logger.warning("⚠️ 네이버 API 결과가 없거나 파싱 실패")
+                            return []
                     else:
-                        logger.warning(f"❌ 네이버 API 오류: {response.status} - {await response.text()}")
+                        error_text = await response.text()
+                        logger.error(f"❌ 네이버 API 오류: {response.status} - {error_text}")
                         return []
                         
         except asyncio.TimeoutError:
-            logger.error("❌ 네이버 API 호출 타임아웃")
+            logger.error("❌ 네이버 API 호출 타임아웃 (15초)")
             return []
         except Exception as e:
             logger.error(f"❌ 네이버 API 호출 중 오류: {str(e)}")
             return []
     
     def _parse_naver_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """네이버 검색 결과 파싱"""
+        """네이버 검색 결과 파싱 (실제 API 응답 구조 기반)"""
         try:
             # HTML 태그 제거
             title = item.get("title", "").replace("<b>", "").replace("</b>", "")
@@ -212,17 +230,30 @@ class EnhancedNaverMapService:
             road_address = item.get("roadAddress", "").replace("<b>", "").replace("</b>", "")
             category = item.get("category", "")
             
+            # 네이버 링크에서 장소 ID 추출
+            link = item.get("link", "")
+            place_id_naver = ""
+            if link and "map.naver.com" in link:
+                # 네이버 지도 링크에서 ID 추출
+                try:
+                    place_id_naver = link.split("/")[-1].split("?")[0]
+                except:
+                    place_id_naver = link
+            
             # 좌표 정보 추출 (주소로부터)
             coordinates = self._extract_coordinates_from_address(address or road_address)
+            
+            # 전화번호 정보 (있는 경우)
+            place_phone = item.get("telephone", "")
             
             return {
                 "place_name": title,
                 "place_address": address,
                 "road_address": road_address,
                 "place_type": "naver_place",
-                "place_id_naver": item.get("link", "").split("/")[-1] if item.get("link") else "",
-                "place_phone": "",
-                "place_url": item.get("link", ""),
+                "place_id_naver": place_id_naver,
+                "place_phone": place_phone,
+                "place_url": link,
                 "latitude": coordinates.get("lat", ""),
                 "longitude": coordinates.get("lng", ""),
                 "category": category,
@@ -374,13 +405,20 @@ class EnhancedNaverMapService:
             return places
     
     def _validate_api_keys(self) -> bool:
-        """API 키 유효성 검사"""
-        return (
+        """API 키 유효성 검사 (Docker Compose 환경변수 확인)"""
+        is_valid = (
             self.naver_client_id and 
             self.naver_client_id != "YOUR_NAVER_CLIENT_ID" and
             self.naver_client_secret and 
             self.naver_client_secret != "YOUR_NAVER_CLIENT_SECRET"
         )
+        
+        if is_valid:
+            logger.info(f"✅ 네이버 API 키 유효성 확인 완료: {self.naver_client_id[:4]}...")
+        else:
+            logger.warning(f"⚠️ 네이버 API 키가 설정되지 않음: Client ID={self.naver_client_id}, Secret={self.naver_client_secret}")
+        
+        return is_valid
 
 # 전역 인스턴스
 enhanced_naver_map_service = EnhancedNaverMapService()
