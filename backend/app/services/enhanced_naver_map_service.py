@@ -20,15 +20,13 @@ class EnhancedNaverMapService:
         self.naver_client_id = os.getenv("NAVER_CLIENT_ID", "")
         self.naver_client_secret = os.getenv("NAVER_CLIENT_SECRET", "")
         
-        # 네이버 검색 API 엔드포인트
+        # 네이버 검색 API 엔드포인트 (무료)
         self.search_api_url = "https://openapi.naver.com/v1/search/local.json"
         self.geocode_api_url = "https://naveropenapi.apigw.ntruss.com/map-geocode/v2/geocode"
         
         # 시니어 친화적 장소 카테고리
         self.senior_friendly_categories = [
-            "카페", "레스토랑", "한식", "중식", "일식", "양식",
-            "공원", "문화센터", "도서관", "박물관", "전시관",
-            "영화관", "극장", "병원", "약국", "은행", "우체국"
+            "카페", "레스토랑"
         ]
         
         # 기본 지역 좌표 (대한민국 주요 도시)
@@ -84,12 +82,12 @@ class EnhancedNaverMapService:
         """
         try:
             logger.info(f"🔍 장소 검색 시작: {query} in {location}")
-            
-            # API 키 확인
+
+            # API 키 확인 (fallback 비활성화: 키가 없으면 빈 결과 반환)
             if not self._validate_api_keys():
-                logger.warning("⚠️ 네이버 API 키가 설정되지 않음, 기본 검색 사용")
-                return await self._fallback_search(query, location, limit)
-            
+                logger.warning("⚠️ 네이버 API 키가 설정되지 않음 - 빈 결과 반환")
+                return []
+
             # 네이버 검색 API로 장소 검색
             search_query = f"{location} {query}"
             places = await self._search_naver_places(search_query, limit)
@@ -98,13 +96,14 @@ class EnhancedNaverMapService:
                 logger.info(f"✅ 네이버 API 검색 성공: {len(places)}개 장소 발견")
                 return places
             
-            # 네이버 API 실패 시 기본 검색 사용
-            logger.info("🔄 네이버 API 실패, 기본 검색으로 fallback")
-            return await self._fallback_search(query, location, limit)
+            # 네이버 API 실패 시: fallback 비활성화하고 빈 배열 반환
+            logger.info("🔄 네이버 API 실패, 빈 결과 반환")
+            return []
             
         except Exception as e:
             logger.error(f"❌ 장소 검색 중 오류: {str(e)}")
-            return await self._fallback_search(query, location, limit)
+            # 예외 발생 시에도 fallback 사용하지 않음
+            return []
     
     async def search_places_for_matching(
         self, 
@@ -159,14 +158,14 @@ class EnhancedNaverMapService:
         """네이버 검색 API로 장소 검색 (네이버 API 문서 기반 구현)"""
         try:
             async with aiohttp.ClientSession() as session:
-                # 네이버 API 문서에 따른 헤더 설정
+                # 네이버 검색 API 헤더 설정
                 headers = {
                     "X-Naver-Client-Id": self.naver_client_id,
                     "X-Naver-Client-Secret": self.naver_client_secret,
                     "Accept": "application/json"
                 }
                 
-                # 검색 파라미터 설정
+                # 네이버 검색 API 파라미터 설정
                 params = {
                     "query": query,
                     "display": min(limit * 2, 20),  # 더 많은 결과를 가져와서 필터링
@@ -191,7 +190,7 @@ class EnhancedNaverMapService:
                         items = data.get("items", [])
                         total = data.get("total", 0)
                         
-                        logger.info(f"📡 네이버 API 응답: 총 {total}개, 현재 {len(items)}개 결과")
+                        logger.info(f"📡 네이버 검색 API 응답: 총 {total}개, 현재 {len(items)}개 결과")
                         
                         places = []
                         for item in items:
@@ -204,10 +203,10 @@ class EnhancedNaverMapService:
                                 logger.info(f"✅ 장소 파싱 성공: {place_info['place_name']}")
                         
                         if places:
-                            logger.info(f"🎉 네이버 API 검색 완료: {len(places)}개 장소 반환")
+                            logger.info(f"🎉 네이버 검색 API 검색 완료: {len(places)}개 장소 반환")
                             return places
                         else:
-                            logger.warning("⚠️ 네이버 API 결과가 없거나 파싱 실패")
+                            logger.warning("⚠️ 네이버 검색 API 결과가 없거나 파싱 실패")
                             return []
                     else:
                         error_text = await response.text()
@@ -220,6 +219,36 @@ class EnhancedNaverMapService:
         except Exception as e:
             logger.error(f"❌ 네이버 API 호출 중 오류: {str(e)}")
             return []
+    
+    def _parse_ncp_place_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """NCP Maps API 응답 파싱"""
+        try:
+            # NCP Maps API 응답 구조에 맞게 파싱
+            place_name = item.get("name", "")
+            address = item.get("address", "")
+            road_address = item.get("roadAddress", "")
+            category = item.get("category", "")
+            place_id = item.get("id", "")
+            phone = item.get("phone", "")
+            x = item.get("x", "")  # 경도
+            y = item.get("y", "")  # 위도
+            
+            return {
+                "place_name": place_name,
+                "place_address": address,
+                "road_address": road_address,
+                "place_type": "naver_place",
+                "place_id_naver": place_id,
+                "place_phone": phone,
+                "place_url": f"https://map.naver.com/v5/search/{place_name}",
+                "latitude": y,
+                "longitude": x,
+                "category": category,
+                "search_score": "100"
+            }
+        except Exception as e:
+            logger.error(f"❌ NCP Maps API 아이템 파싱 오류: {str(e)}")
+            return None
     
     def _parse_naver_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """네이버 검색 결과 파싱 (실제 API 응답 구조 기반)"""
@@ -240,8 +269,8 @@ class EnhancedNaverMapService:
                 except:
                     place_id_naver = link
             
-            # 좌표 정보 추출 (주소로부터)
-            coordinates = self._extract_coordinates_from_address(address or road_address)
+            # 좌표는 검색 API에서 제공하지 않으므로 비워둠
+            coordinates = {"lat": "", "lng": ""}
             
             # 전화번호 정보 (있는 경우)
             place_phone = item.get("telephone", "")
@@ -311,56 +340,10 @@ class EnhancedNaverMapService:
             return True
     
     async def _fallback_search(self, query: str, location: str, limit: int) -> List[Dict[str, Any]]:
-        """기본 검색 (API 실패 시 사용)"""
+        """(비활성) 기본 검색 - 더 이상 사용하지 않음"""
         try:
-            logger.info(f"🔄 기본 검색 사용: {query} in {location}")
-            
-            places = []
-            
-            # 지역 + 카테고리 조합으로 검색
-            for category in self.senior_friendly_categories[:limit]:
-                if query.lower() in category.lower() or category.lower() in query.lower():
-                    # 기본 지역 좌표 사용
-                    location_data = self._get_location_data(location)
-                    
-                    places.append({
-                        "place_name": f"{location_data['name']} {category}",
-                        "place_address": f"{location_data['name']}",
-                        "road_address": f"{location_data['name']}",
-                        "place_type": "fallback_place",
-                        "place_id_naver": "",
-                        "place_phone": "",
-                        "place_url": "",
-                        "latitude": str(location_data["lat"]),
-                        "longitude": str(location_data["lng"]),
-                        "category": category,
-                        "search_score": "0"
-                    })
-                    
-                    if len(places) >= limit:
-                        break
-            
-            # 결과가 부족하면 추가 장소 생성
-            while len(places) < limit:
-                location_data = self._get_location_data(location)
-                category = self.senior_friendly_categories[len(places) % len(self.senior_friendly_categories)]
-                
-                places.append({
-                    "place_name": f"{location_data['name']} {category}",
-                    "place_address": f"{location_data['name']}",
-                    "road_address": f"{location_data['name']}",
-                    "place_type": "fallback_place",
-                    "place_id_naver": "",
-                    "place_phone": "",
-                    "place_url": "",
-                    "latitude": str(location_data["lat"]),
-                    "longitude": str(location_data["lng"]),
-                    "category": category,
-                    "search_score": "0"
-                })
-            
-            logger.info(f"✅ 기본 검색 완료: {len(places)}개 장소 생성")
-            return places
+            logger.info("🔄 기본 검색 비활성화 - 빈 결과 반환")
+            return []
             
         except Exception as e:
             logger.error(f"❌ 기본 검색 오류: {str(e)}")

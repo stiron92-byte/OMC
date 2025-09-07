@@ -27,6 +27,7 @@ from app.schemas.matching_v2 import (
     UserMatchingListResponse,
     ErrorResponse
 )
+from app.schemas.enhanced_matching import NaverPlaceSearchRequest
 from app.models.users import Users
 
 logger = logging.getLogger(__name__)
@@ -399,14 +400,13 @@ async def get_my_matchings(
             detail=f"매칭 목록 조회 중 서버 오류가 발생했습니다: {str(e)}"
         )
 
-@router.get("/naver-places", summary="네이버 플레이스 검색")
+@router.post("/naver-places", summary="네이버 플레이스 검색")
 async def search_naver_places(
-    query: str,
-    location: str,
+    request: "NaverPlaceSearchRequest",
     current_user: Users = Depends(get_current_user)
 ):
     """
-    네이버 플레이스 API를 사용하여 장소를 검색합니다.
+    네이버 플레이스 API를 사용하여 장소를 검색합니다. (POST 방식)
     
     - 시니어 친화적인 장소들을 검색합니다.
     - 매칭을 위한 장소 추천에 사용됩니다.
@@ -415,9 +415,9 @@ async def search_naver_places(
         from app.services.naver_place_service import naver_place_service
         
         places = await naver_place_service.search_places(
-            query=query,
-            location=location,
-            limit=3
+            query=request.query,
+            location=request.location,
+            limit=request.limit or 3
         )
         
         return {

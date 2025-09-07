@@ -13,84 +13,86 @@ class NaverPlaceService:
         self.base_url = "https://openapi.naver.com/v1/search/local.json"
         
     async def search_places(
-        self, 
-        query: str, 
+        self,
+        query: str,
         location: str,
         limit: int = 3
     ) -> List[Dict[str, Any]]:
         """
-        네이버 플레이스 API를 사용하여 장소 검색
-        
+        네이버 로컬 검색 API를 사용하여 '지역 + 검색어'로 직접 조회합니다.
+
         Args:
-            query: 검색 키워드 (예: "카페", "레스토랑", "공원")
+            query: 검색 키워드 (예: "카페")
             location: 위치 정보 (예: "서울 강남구")
-            limit: 반환할 결과 수 (최대 3개)
-            
+            limit: 최대 반환 개수
+
         Returns:
-            장소 정보 리스트
+            네이버 검색 결과 기반의 장소 리스트 (좌표는 제공되지 않음)
         """
         try:
-            # 시니어들이 선호하는 장소 키워드들
-            senior_friendly_keywords = [
-                "카페",
-                "레스토랑", 
-                "한식",
-                "공원",
-                "문화센터",
-                "도서관",
-                "박물관",
-                "전시관"
-            ]
-            
-            places = []
-            
-            # 각 키워드로 검색
-            for keyword in senior_friendly_keywords[:3]:  # 최대 3개 키워드만 사용
-                search_query = f"{location} {keyword}"
-                
-                async with aiohttp.ClientSession() as session:
-                    headers = {
-                        "X-Naver-Client-Id": self.client_id,
-                        "X-Naver-Client-Secret": self.client_secret
-                    }
-                    
-                    params = {
-                        "query": search_query,
-                        "display": 5,  # 한 번에 5개씩 검색
-                        "start": 1,
-                        "sort": "random"  # 랜덤 정렬로 다양성 확보
-                    }
-                    
-                    async with session.get(
-                        self.base_url, 
-                        headers=headers, 
-                        params=params
-                    ) as response:
-                        if response.status == 200:
-                            data = await response.json()
-                            
-                            for item in data.get("items", []):
-                                if len(places) >= limit:
-                                    break
-                                    
-                                place_info = self._parse_place_item(item)
-                                if place_info and self._is_senior_friendly(place_info):
-                                    places.append(place_info)
-                        else:
-                            logger.warning(f"Naver API 호출 실패: {response.status}")
-                            
-                # 충분한 장소를 찾았으면 중단
-                if len(places) >= limit:
-                    break
-                    
-                # API 호출 간격 조절
-                await asyncio.sleep(0.1)
-            
-            return places[:limit]
-            
+            search_query = f"{location} {query}".strip()
+            async with aiohttp.ClientSession() as session:
+                headers = {
+                    "X-Naver-Client-Id": self.client_id,
+                    "X-Naver-Client-Secret": self.client_secret,
+                    "Accept": "application/json"
+                }
+                params = {
+                    "query": search_query,
+                    "display": min(max(limit, 1), 20),
+                    "start": 1,
+                    "sort": "random"
+                }
+                async with session.get(self.base_url, headers=headers, params=params) as response:
+                    if response.status != 200:
+                        logger.warning(f"Naver API 호출 실패: {response.status} - {await response.text()}")
+                        return []
+
+                    data = await response.json()
+                    items = data.get("items", [])
+                    results: List[Dict[str, Any]] = []
+                    for item in items:
+                        if len(results) >= limit:
+                            break
+                        parsed = self._parse_place_item(item)
+                        if parsed and self._is_senior_friendly(parsed):
+                            results.append(parsed)
+
+                    return results
+
         except Exception as e:
             logger.error(f"네이버 플레이스 검색 중 오류: {str(e)}")
             return []
+    
+    def _parse_ncp_place_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """NCP Maps API 응답 파싱"""
+        try:
+            # NCP Maps API 응답 구조에 맞게 파싱
+            place_name = item.get("name", "")
+            address = item.get("address", "")
+            road_address = item.get("roadAddress", "")
+            category = item.get("category", "")
+            place_id = item.get("id", "")
+            phone = item.get("phone", "")
+            x = item.get("x", "")  # 경도
+            y = item.get("y", "")  # 위도
+            
+            return {
+                "place_name": place_name,
+                "place_address": address,
+                "road_address": road_address,
+                "place_type": "naver_place",
+                "place_id_naver": place_id,
+                "place_phone": phone,
+                "place_url": f"https://map.naver.com/v5/search/{place_name}",
+                "latitude": y,
+                "longitude": x,
+                "category": category,
+                "search_score": "100"
+            }
+        except Exception as e:
+            logger.error(f"❌ NCP Maps API 아이템 파싱 오류: {str(e)}")
+            return None
     
     def _parse_place_item(self, item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """네이버 API 응답 아이템을 파싱"""

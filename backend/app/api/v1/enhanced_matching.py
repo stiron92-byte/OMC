@@ -16,6 +16,7 @@ from app.schemas.matching import (
     EnhancedMatchingStartResponse,
     MatchedProfileResponse
 )
+from app.schemas.enhanced_matching import NaverPlaceSearchRequest
 import logging
 from sqlalchemy import or_
 
@@ -852,14 +853,13 @@ async def complete_matching(
             detail=f"매칭 완료 중 오류가 발생했습니다: {str(e)}"
         )
 
-@router.get("/naver-places")
+@router.post("/naver-places")
 async def search_naver_places(
-    query: str,
-    location: str,
+    request: "NaverPlaceSearchRequest",
     current_user = Depends(get_current_user)
 ):
     """
-    개선된 네이버 지도 API를 사용하여 장소를 검색
+    개선된 네이버 지도 API를 사용하여 장소를 검색 (POST 방식)
     - 지역 + 카테고리 검색 지원
     - 시니어 친화적인 장소들을 검색
     - 매칭을 위한 장소 추천에 사용
@@ -868,13 +868,13 @@ async def search_naver_places(
     try:
         from app.services.enhanced_naver_map_service import enhanced_naver_map_service
         
-        logger.info(f"🔍 API: 네이버 지도 검색 요청 - {query} in {location}")
+        logger.info(f"🔍 API: 네이버 지도 검색 요청 (POST) - {request.query} in {request.location}")
         
         # 새로운 서비스 직접 사용
         places = await enhanced_naver_map_service.search_places(
-            query=query,
-            location=location,
-            limit=5  # 더 많은 결과 제공
+            query=request.query,
+            location=request.location,
+            limit=request.limit or 5  # 요청에서 limit 받아오기
         )
         
         logger.info(f"✅ API: 장소 검색 완료 - {len(places)}개 장소 발견")
@@ -884,8 +884,8 @@ async def search_naver_places(
             "places": places,
             "message": "장소 검색이 완료되었습니다.",
             "search_info": {
-                "query": query,
-                "location": location,
+                "query": request.query,
+                "location": request.location,
                 "total_results": len(places),
                 "api_status": "enhanced_service"
             }
