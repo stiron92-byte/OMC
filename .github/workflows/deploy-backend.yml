@@ -84,15 +84,15 @@ jobs:
           echo "📋 Changed files:"
           echo "$CHANGED_FILES"
           
-          # requirements.txt 변경 시에만 빌드 필요
-          if echo "$CHANGED_FILES" | grep -q "requirements.txt"; then
-            echo "📦 requirements.txt has changed - rebuild required"
+          # requirements.txt, Dockerfile, docker-compose.yml 변경 시에만 빌드 필요
+          if echo "$CHANGED_FILES" | grep -qE "(requirements\.txt|Dockerfile|docker-compose\.yml)"; then
+            echo "📦 Critical files changed - rebuild required"
             REBUILD_REQUIRED=true
           fi
           
           # 조건부 빌드
           if [ "$REBUILD_REQUIRED" = true ]; then
-            echo "🔨 Building new backend image (requirements changed)..."
+            echo "🔨 Building new backend image (critical files changed)..."
             docker compose down
             docker compose build --no-cache
             docker compose up -d
