@@ -307,6 +307,32 @@ async def get_user_matching_status(
     }
     """
     try:
+        # 내부 헬퍼: 사용자 요약 정보 생성 (나이/성별/닉네임/지역/프로필)
+        def build_user_summary(db_session: Session, target_user_code: str):
+            try:
+                from app.models.users import Users
+                from app.models.user_profiles import UserProfiles
+                from app.crud.mypage import get_location_display_name_by_code, get_age_from_birthdate
+
+                user = db_session.query(Users).filter(Users.user_code == target_user_code).first()
+                profile = db_session.query(UserProfiles).filter(UserProfiles.user_code == target_user_code).first()
+                if not user or not profile:
+                    return None
+
+                age = get_age_from_birthdate(user.birthdate) if getattr(user, "birthdate", None) else None
+                location_display = get_location_display_name_by_code(db_session, profile.location) if getattr(profile, "location", None) else None
+
+                return {
+                    "user_code": user.user_code,
+                    "name": getattr(user, "name", None),
+                    "age": age,
+                    "gender": getattr(user, "gender", None),
+                    "location": location_display,
+                    "has_profile_image": bool(getattr(profile, "profile_photo_url", None)),
+                    "profile_image_url": getattr(profile, "profile_photo_url", None),
+                }
+            except Exception:
+                return None
         # 권한 체크: 본인만 조회 가능
         if current_user.user_code != user_code:
             raise HTTPException(
@@ -369,7 +395,7 @@ async def get_user_matching_status(
                             if place.selected_dates and not available_dates_info:
                                 available_dates_info = place.selected_dates
                     
-                    active_sessions.append({
+                    session_dict = {
                         "matching_id": session_data["matching_id"],
                         "role": role,
                         "status": session_data["status"],
@@ -386,7 +412,18 @@ async def get_user_matching_status(
                         "places": places_info,
                         "available_dates": available_dates_info,
                         "data_source": "redis"
-                    })
+                    }
+
+                    # 매칭 성사된 경우에만 상대 요약 정보 제공
+                    counterpart_code = None
+                    if session_data.get("matched_user_code"):
+                        counterpart_code = (
+                            session_data["matched_user_code"] if role == "requester" else session_data["requester_code"]
+                        )
+                    if counterpart_code:
+                        session_dict["counterpart"] = build_user_summary(db, counterpart_code)
+
+                    active_sessions.append(session_dict)
         
         # 2. RDB에서 매칭 세션 조회 (영속성 데이터)
         from app.models.matching_sessions import MatchingSessions
@@ -414,6 +451,7 @@ async def get_user_matching_status(
                 
                 place_info = []
                 available_dates_info = []
+
                 for place in places:
                     place_info.append({
                         "place_id": place.place_id,
@@ -443,7 +481,7 @@ async def get_user_matching_status(
                     except:
                         candidates = []
                 
-                db_session_info.append({
+                session_dict = {
                     "matching_id": session.matching_id,
                     "role": role,
                     "status": session.status,
@@ -463,7 +501,16 @@ async def get_user_matching_status(
                     "places": place_info,
                     "available_dates": available_dates_info,
                     "data_source": "rdb"
-                })
+                }
+
+                # 완료/히스토리 데이터에서도 상대 요약 정보 포함 (항상 가능)
+                counterpart_code = (
+                    session.matched_user_code if role == "requester" else session.requester_code
+                )
+                if counterpart_code:
+                    session_dict["counterpart"] = build_user_summary(db, counterpart_code)
+
+                db_session_info.append(session_dict)
         
         # 3. 제외 사용자 목록 조회
         excluded_users = await enhanced_matching_service._get_excluded_users(user_code)
