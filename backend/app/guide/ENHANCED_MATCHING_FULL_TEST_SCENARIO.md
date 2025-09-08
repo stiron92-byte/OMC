@@ -492,12 +492,55 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/meeting-places/MATCH_2
 # }
 ```
 
-#### **6.4 waiting_final_selection 상태 확인**
+#### **6.4 waiting_final_selection 상태 확인 (장소 및 일정 정보 포함)**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
-# 예상 응답: status가 "waiting_final_selection"으로 변경
+# 예상 응답: status가 "waiting_final_selection"으로 변경되고 장소/일정 정보 포함
+# {
+#   "success": true,
+#   "user_code": "U2500011",
+#   "sessions": [
+#     {
+#       "matching_id": "MATCH_20250901_123456_abc123",
+#       "role": "requester",
+#       "status": "waiting_final_selection",
+#       "places": [
+#         {
+#           "place_id": 1,
+#           "place_name": "스타벅스 강남점",
+#           "place_address": "서울 강남구 테헤란로 123",
+#           "place_type": "naver_place",
+#           "place_id_naver": "12345678",
+#           "place_phone": "",
+#           "place_url": "https://map.naver.com/...",
+#           "latitude": "127.0276",
+#           "longitude": "37.4980",
+#           "status": "proposed",
+#           "final_date": null,
+#           "final_time": null
+#         }
+#       ],
+#       "available_dates": [
+#         {
+#           "date": "2025-09-15",
+#           "times": ["14:00", "15:00", "16:00"]
+#         },
+#         {
+#           "date": "2025-09-16", 
+#           "times": ["10:00", "11:00", "14:00"]
+#         }
+#       ],
+#       "data_source": "redis"
+#     }
+#   ],
+#   "summary": {
+#     "has_active_matching": true,
+#     "current_role": "requester",
+#     "current_status": "waiting_final_selection"
+#   }
+# }
 ```
 
 #### **6.5 요청자가 최종 장소 선택 및 매칭 완료**
@@ -569,6 +612,9 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 - [ ] 날짜별 시간 그룹화 정상 저장
 - [ ] `meeting-places` API가 저장된 날짜/시간 정보 정상 반환
 - [ ] JSON 형태의 selected_dates 필드 정상 저장/조회
+- [ ] `status` API가 장소 및 일정 정보를 포함하여 정상 반환
+- [ ] Redis 세션에서 장소/일정 정보 정상 조회
+- [ ] RDB 세션에서 장소/일정 정보 정상 조회
 
 ### **개선된 네이버 지도 API 테스트**
 - [ ] `naver-places` API 정상 작동 (지역 + 카테고리 검색)

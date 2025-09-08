@@ -225,6 +225,32 @@ async def get_user_matching_status(
           "matching_id": "MATCH_20250901_123456_abc123",
           "role": "matched_user",
           "status": "waiting_place_selection",
+          "places": [
+            {
+              "place_id": 1,
+              "place_name": "스타벅스 강남점",
+              "place_address": "서울 강남구 테헤란로 123",
+              "place_type": "naver_place",
+              "place_id_naver": "12345678",
+              "place_phone": "",
+              "place_url": "https://map.naver.com/...",
+              "latitude": "127.0276",
+              "longitude": "37.4980",
+              "status": "proposed",
+              "final_date": null,
+              "final_time": null
+            }
+          ],
+          "available_dates": [
+            {
+              "date": "2025-09-15",
+              "times": ["14:00", "15:00", "16:00"]
+            },
+            {
+              "date": "2025-09-16", 
+              "times": ["10:00", "11:00", "14:00"]
+            }
+          ],
           "data_source": "redis"
         }
       ],
@@ -245,7 +271,32 @@ async def get_user_matching_status(
           "role": "requester",
           "status": "completed",
           "data_source": "rdb",
-          "places": [...]
+          "places": [
+            {
+              "place_id": 1,
+              "place_name": "스타벅스 강남점",
+              "place_address": "서울 강남구 테헤란로 123",
+              "place_type": "naver_place",
+              "place_id_naver": "12345678",
+              "place_phone": "",
+              "place_url": "https://map.naver.com/...",
+              "latitude": "127.0276",
+              "longitude": "37.4980",
+              "status": "confirmed",
+              "final_date": "2025-09-15",
+              "final_time": "14:00"
+            }
+          ],
+          "available_dates": [
+            {
+              "date": "2025-09-15",
+              "times": ["14:00", "15:00", "16:00"]
+            },
+            {
+              "date": "2025-09-16", 
+              "times": ["10:00", "11:00", "14:00"]
+            }
+          ]
         }
       ],
       "summary": {
@@ -289,6 +340,35 @@ async def get_user_matching_status(
                     responded_count = len(session_data["candidate_responses"])
                     accepted_count = len(session_data["accepted_queue"])
                     
+                    # 장소 정보 조회 (매칭이 성사된 상태에서만)
+                    places_info = []
+                    available_dates_info = []
+                    if session_data["status"] in ["waiting_place_selection", "waiting_final_selection"]:
+                        from app.models.matching_meeting_places import MatchingMeetingPlaces
+                        places = db.query(MatchingMeetingPlaces).filter(
+                            MatchingMeetingPlaces.matching_id == session_data["matching_id"]
+                        ).all()
+                        
+                        for place in places:
+                            places_info.append({
+                                "place_id": place.place_id,
+                                "place_name": place.place_name,
+                                "place_address": place.place_address,
+                                "place_type": place.place_type,
+                                "place_id_naver": place.place_id_naver,
+                                "place_phone": place.place_phone,
+                                "place_url": place.place_url,
+                                "latitude": place.latitude,
+                                "longitude": place.longitude,
+                                "status": place.status,
+                                "final_date": place.final_date,
+                                "final_time": place.final_time
+                            })
+                            
+                            # 첫 번째 장소의 available_dates 정보를 사용 (모든 장소가 동일한 일정을 가짐)
+                            if place.selected_dates and not available_dates_info:
+                                available_dates_info = place.selected_dates
+                    
                     active_sessions.append({
                         "matching_id": session_data["matching_id"],
                         "role": role,
@@ -303,6 +383,8 @@ async def get_user_matching_status(
                         "current_match_candidate": session_data.get("current_match_candidate"),
                         "candidate_responses": session_data["candidate_responses"],
                         "accepted_queue": session_data["accepted_queue"],
+                        "places": places_info,
+                        "available_dates": available_dates_info,
                         "data_source": "redis"
                     })
         
@@ -331,15 +413,26 @@ async def get_user_matching_status(
                 ).all()
                 
                 place_info = []
+                available_dates_info = []
                 for place in places:
                     place_info.append({
                         "place_id": place.place_id,
                         "place_name": place.place_name,
                         "place_address": place.place_address,
+                        "place_type": place.place_type,
+                        "place_id_naver": place.place_id_naver,
+                        "place_phone": place.place_phone,
+                        "place_url": place.place_url,
+                        "latitude": place.latitude,
+                        "longitude": place.longitude,
                         "status": place.status,
                         "final_date": place.final_date,
                         "final_time": place.final_time
                     })
+                    
+                    # 첫 번째 장소의 available_dates 정보를 사용 (모든 장소가 동일한 일정을 가짐)
+                    if place.selected_dates and not available_dates_info:
+                        available_dates_info = place.selected_dates
                 
                 # 후보자 정보 파싱
                 candidates = []
@@ -368,6 +461,7 @@ async def get_user_matching_status(
                     "candidate_responses": {},
                     "accepted_queue": [],
                     "places": place_info,
+                    "available_dates": available_dates_info,
                     "data_source": "rdb"
                 })
         
