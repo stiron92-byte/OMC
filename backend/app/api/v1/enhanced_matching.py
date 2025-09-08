@@ -16,7 +16,7 @@ from app.schemas.matching import (
     EnhancedMatchingStartResponse,
     MatchedProfileResponse
 )
-from app.schemas.enhanced_matching import NaverPlaceSearchRequest
+from app.schemas.enhanced_matching import NaverPlaceSearchRequest, PlaceProposalRequest, PlaceProposalResponse
 import logging
 from sqlalchemy import or_
 
@@ -698,9 +698,9 @@ async def get_requester_profile(
 
 # 새로운 기능들 추가
 
-@router.post("/propose-places")
+@router.post("/propose-places", response_model=PlaceProposalResponse)
 async def propose_meeting_places(
-    request: dict,
+    request: PlaceProposalRequest,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -709,13 +709,18 @@ async def propose_meeting_places(
     - 매칭이 성사된 상태에서만 가능
     - 매칭된 상대방만 장소를 제안할 수 있음
     - 최대 4개의 장소를 제안할 수 있음
+    - 날짜와 시간을 구조화된 형태로 받음
     """
     try:
+        # 스키마에서 dict로 변환
+        places_data = [place.dict() for place in request.places]
+        available_dates_data = [date.dict() for date in request.available_dates]
+        
         result = await enhanced_matching_service.propose_meeting_places(
-            matching_id=request["matching_id"],
+            matching_id=request.matching_id,
             user_code=current_user.user_code,
-            places=request["places"],
-            available_dates=request.get("available_dates", []),
+            places=places_data,
+            available_dates=available_dates_data,
             db=db
         )
         
@@ -725,11 +730,11 @@ async def propose_meeting_places(
                 detail=result["error"]
             )
         
-        return {
-            "success": True,
-            "message": result["message"],
-            "places_count": result["places_count"]
-        }
+        return PlaceProposalResponse(
+            success=True,
+            message=result["message"],
+            places_count=result["places_count"]
+        )
         
     except HTTPException:
         raise
@@ -782,8 +787,11 @@ async def get_meeting_places(
         
         # 장소 정보를 스키마 형식으로 변환
         place_info_list = []
+        available_dates_list = []
+        
         for place in places:
             place_info_list.append({
+                "place_id": place.place_id,
                 "place_name": place.place_name,
                 "place_address": place.place_address,
                 "place_type": place.place_type,
@@ -791,13 +799,20 @@ async def get_meeting_places(
                 "place_phone": place.place_phone,
                 "place_url": place.place_url,
                 "latitude": place.latitude,
-                "longitude": place.longitude
+                "longitude": place.longitude,
+                "status": place.status,
+                "final_date": place.final_date,
+                "final_time": place.final_time
             })
+            
+            # 첫 번째 장소의 available_dates 정보를 사용 (모든 장소가 동일한 일정을 가짐)
+            if place.selected_dates and not available_dates_list:
+                available_dates_list = place.selected_dates
         
         return {
             "success": True,
             "places": place_info_list,
-            "available_dates": [],  # TODO: 사용자 선호 일정에서 가져오기
+            "available_dates": available_dates_list,
             "message": "만남 장소 정보를 성공적으로 조회했습니다."
         }
         

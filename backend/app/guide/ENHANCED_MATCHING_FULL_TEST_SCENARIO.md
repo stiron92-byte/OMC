@@ -415,7 +415,7 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/naver-places?query=공
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-#### **6.2 매칭된 상대방이 장소 제안**
+#### **6.2 매칭된 상대방이 장소 제안 (구조화된 날짜/시간 포함)**
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -434,7 +434,16 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
         "longitude": "37.4980"
       }
     ],
-    "available_dates": ["2025-09-15", "2025-09-16"]
+    "available_dates": [
+      {
+        "date": "2025-09-15",
+        "times": ["14:00", "15:00", "16:00"]
+      },
+      {
+        "date": "2025-09-16", 
+        "times": ["10:00", "11:00", "14:00"]
+      }
+    ]
   }'
 
 # 예상 응답:
@@ -445,7 +454,45 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/propose-places" \
 # }
 ```
 
-#### **6.2 waiting_final_selection 상태 확인**
+#### **6.3 제안된 장소 및 일정 조회**
+```bash
+curl -X GET "https://omc249k.com/api/v1/enhanced-matching/meeting-places/MATCH_20250901_123456_abc123" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# 예상 응답:
+# {
+#   "success": true,
+#   "places": [
+#     {
+#       "place_id": 1,
+#       "place_name": "스타벅스 강남점",
+#       "place_address": "서울 강남구 테헤란로 123",
+#       "place_type": "naver_place",
+#       "place_id_naver": "12345678",
+#       "place_phone": "",
+#       "place_url": "https://map.naver.com/...",
+#       "latitude": "127.0276",
+#       "longitude": "37.4980",
+#       "status": "proposed",
+#       "final_date": null,
+#       "final_time": null
+#     }
+#   ],
+#   "available_dates": [
+#     {
+#       "date": "2025-09-15",
+#       "times": ["14:00", "15:00", "16:00"]
+#     },
+#     {
+#       "date": "2025-09-16", 
+#       "times": ["10:00", "11:00", "14:00"]
+#     }
+#   ],
+#   "message": "만남 장소 정보를 성공적으로 조회했습니다."
+# }
+```
+
+#### **6.4 waiting_final_selection 상태 확인**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
@@ -453,7 +500,7 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 # 예상 응답: status가 "waiting_final_selection"으로 변경
 ```
 
-#### **6.3 요청자가 최종 장소 선택 및 매칭 완료**
+#### **6.5 요청자가 최종 장소 선택 및 매칭 완료**
 ```bash
 curl -X POST "https://omc249k.com/api/v1/enhanced-matching/complete" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -472,7 +519,7 @@ curl -X POST "https://omc249k.com/api/v1/enhanced-matching/complete" \
 # }
 ```
 
-#### **6.4 completed 상태 확인**
+#### **6.6 completed 상태 확인**
 ```bash
 curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
@@ -516,6 +563,12 @@ curl -X GET "https://omc249k.com/api/v1/enhanced-matching/status/U2500011" \
 - [ ] candidate_accepted 상태에서 수락한 후보자 프로필 조회 가능
 - [ ] 잘못된 후보자 코드에 대한 에러 처리
 - [ ] 권한 없는 사용자 접근 차단
+
+### **구조화된 날짜/시간 API 테스트**
+- [ ] `propose-places` API가 구조화된 날짜/시간 형태로 정상 작동
+- [ ] 날짜별 시간 그룹화 정상 저장
+- [ ] `meeting-places` API가 저장된 날짜/시간 정보 정상 반환
+- [ ] JSON 형태의 selected_dates 필드 정상 저장/조회
 
 ### **개선된 네이버 지도 API 테스트**
 - [ ] `naver-places` API 정상 작동 (지역 + 카테고리 검색)

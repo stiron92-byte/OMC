@@ -227,7 +227,7 @@ class EnhancedMatchingService:
         matching_id: str,
         user_code: str,
         places: List[Dict[str, Any]],
-        available_dates: List[str],
+        available_dates: List[Dict[str, Any]],
         db: Session
     ) -> Dict[str, Any]:
         """만남 장소 제안 (새로운 기능)"""
@@ -261,7 +261,9 @@ class EnhancedMatchingService:
                     place_phone=place_data.get("place_phone"),
                     place_url=place_data.get("place_url"),
                     latitude=place_data.get("latitude"),
-                    longitude=place_data.get("longitude")
+                    longitude=place_data.get("longitude"),
+                    selected_dates=available_dates,  # 구조화된 날짜/시간 정보 저장
+                    status='proposed'
                 )
                 db.add(meeting_place)
             
