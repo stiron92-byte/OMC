@@ -95,7 +95,7 @@ class EnhancedMatchingService:
 
             # 5. 후보자들에게 푸시 알림 발송
             logger.info(f"[ENHANCED_MATCHING] [STEP 5] Sending push notifications to candidates...")
-            await self._send_candidate_notifications(db, candidate_codes, matching_id)
+            await self._send_candidate_notifications(db, candidate_codes, matching_id, actual_user_code)
 
             # 6. 최종 성공 반환
             logger.info(f"[ENHANCED_MATCHING] [SUCCESS] Matching process completed successfully. matching_id: {matching_id}")
@@ -441,40 +441,37 @@ class EnhancedMatchingService:
     async def _send_no_candidates_notification(self, db: Session, user_code: str):
         """매칭 대상이 없을 때 알림"""
         try:
-            from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, user_code)
+            from app.services.push_notification_service import EnhancedPushNotificationMethods
             
-            if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 알림",
-                    body="현재는 원하는 상대가 없어요. 새로운 상대가 나타날 때까지 같이 조금만 기다려봐요.",
-                    data={
-                        "type": "matching_no_candidates",
-                        "message": "매칭 대상이 없습니다."
-                    }
-                )
+            # EnhancedPushNotificationMethods의 정적 메서드 사용
+            result = await EnhancedPushNotificationMethods.send_no_match_notification(
+                db=db,
+                user_code=user_code
+            )
+            
+            if not result["success"]:
+                logger.warning(f"Failed to send no candidates notification: {result.get('error')}")
+                
         except Exception as e:
             logger.error(f"매칭 대상 없음 알림 발송 실패: {str(e)}")
 
-    async def _send_candidate_notifications(self, db: Session, candidate_codes: List[str], matching_id: str):
+    async def _send_candidate_notifications(self, db: Session, candidate_codes: List[str], matching_id: str, requester_code: str):
         """후보자들에게 매칭 요청 알림"""
         try:
-            from app.crud import user_devices as device_crud
+            from app.services.push_notification_service import EnhancedPushNotificationMethods
             
             for candidate_code in candidate_codes:
-                fcm_tokens = device_crud.get_active_fcm_tokens(db, candidate_code)
+                # EnhancedPushNotificationMethods의 정적 메서드 사용
+                result = await EnhancedPushNotificationMethods.send_matching_request_notification(
+                    db=db,
+                    candidate_code=candidate_code,
+                    requester_code=requester_code,
+                    matching_id=matching_id
+                )
                 
-                if fcm_tokens:
-                    await push_notification_service.send_notification(
-                        tokens=fcm_tokens,
-                        title="새로운 매칭 요청",
-                        body="새로운 매칭 요청이 도착했습니다. 확인해보세요!",
-                        data={
-                            "type": "matching_request",
-                            "matching_id": matching_id
-                        }
-                    )
+                if not result["success"]:
+                    logger.warning(f"Failed to send notification to {candidate_code}: {result.get('error')}")
+                    
         except Exception as e:
             logger.error(f"후보자 알림 발송 실패: {str(e)}")
 
@@ -482,39 +479,48 @@ class EnhancedMatchingService:
         """후보자 수락 알림"""
         try:
             from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, requester_code)
             
             if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 요청 응답",
-                    body="요청하신 매칭의 상대가 도착했습니다.",
-                    data={
-                        "type": "candidate_accepted",
-                        "matching_id": matching_id,
-                        "candidate_code": candidate_code
-                    }
+                from app.services.push_notification_service import push_notification_service
+                
+                title = "매칭 요청 응답"
+                body = "요청하신 매칭의 상대가 도착했습니다."
+                data_message = {
+                    "type": "candidate_accepted",
+                    "matching_id": matching_id,
+                    "candidate_code": candidate_code
+                }
+                
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
                 )
+                
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, requester_code, title, body, data_message)
+                
+                logger.info(f"Candidate accepted notification sent to {requester_code}: {fcm_result}")
         except Exception as e:
             logger.error(f"후보자 수락 알림 발송 실패: {str(e)}")
 
     async def _send_matching_success_notification(self, db: Session, requester_code: str, matching_id: str, candidate_code: str):
         """매칭 성사 알림"""
         try:
-            from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            from app.services.push_notification_service import EnhancedPushNotificationMethods
             
-            if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 성사",
-                    body="매칭이 성사되었습니다! 장소 선택을 기다려주세요.",
-                    data={
-                        "type": "matching_success",
-                        "matching_id": matching_id,
-                        "candidate_code": candidate_code
-                    }
-                )
+            # EnhancedPushNotificationMethods의 정적 메서드 사용
+            result = await EnhancedPushNotificationMethods.send_matching_success_notification(
+                db=db,
+                requester_code=requester_code,
+                matched_candidate_code=candidate_code
+            )
+            
+            if not result["success"]:
+                logger.warning(f"Failed to send matching success notification: {result.get('error')}")
+                
         except Exception as e:
             logger.error(f"매칭 성사 알림 발송 실패: {str(e)}")
 
@@ -522,18 +528,29 @@ class EnhancedMatchingService:
         """매칭된 상대방에게 알림"""
         try:
             from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, candidate_code)
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, candidate_code)
             
             if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 성사!",
-                    body="매칭이 성사되었습니다!",
-                    data={
-                        "type": "matching_matched",
-                        "matching_id": matching_id
-                    }
+                from app.services.push_notification_service import push_notification_service
+                
+                title = "매칭 성사!"
+                body = "매칭이 성사되었습니다!"
+                data_message = {
+                    "type": "matching_matched",
+                    "matching_id": matching_id
+                }
+                
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
                 )
+                
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, candidate_code, title, body, data_message)
+                
+                logger.info(f"Matched notification sent to {candidate_code}: {fcm_result}")
         except Exception as e:
             logger.error(f"매칭된 상대방 알림 발송 실패: {str(e)}")
 
@@ -541,18 +558,29 @@ class EnhancedMatchingService:
         """매칭 실패 알림"""
         try:
             from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, requester_code)
             
             if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 실패",
-                    body="모든 후보자가 매칭을 거절했습니다.",
-                    data={
-                        "type": "matching_failed",
-                        "matching_id": matching_id
-                    }
+                from app.services.push_notification_service import push_notification_service
+                
+                title = "매칭 실패"
+                body = "모든 후보자가 매칭을 거절했습니다."
+                data_message = {
+                    "type": "matching_failed",
+                    "matching_id": matching_id
+                }
+                
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
                 )
+                
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, requester_code, title, body, data_message)
+                
+                logger.info(f"Matching failed notification sent to {requester_code}: {fcm_result}")
         except Exception as e:
             logger.error(f"매칭 실패 알림 발송 실패: {str(e)}")
 
@@ -560,18 +588,29 @@ class EnhancedMatchingService:
         """장소 선택 요청 알림 (매칭된 상대방에게)"""
         try:
             from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, matched_user_code)
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, matched_user_code)
             
             if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 성사!",
-                    body="매칭이 성사되었습니다. 만남 장소를 선택해주세요!",
-                    data={
-                        "type": "place_selection_request",
-                        "matching_id": matching_id
-                    }
+                from app.services.push_notification_service import push_notification_service
+                
+                title = "매칭 성사!"
+                body = "매칭이 성사되었습니다. 만남 장소를 선택해주세요!"
+                data_message = {
+                    "type": "place_selection_request",
+                    "matching_id": matching_id
+                }
+                
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
                 )
+                
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, matched_user_code, title, body, data_message)
+                
+                logger.info(f"Place selection request notification sent to {matched_user_code}: {fcm_result}")
         except Exception as e:
             logger.error(f"장소 선택 요청 알림 발송 실패: {str(e)}")
 
@@ -579,18 +618,29 @@ class EnhancedMatchingService:
         """장소 제안 알림"""
         try:
             from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, requester_code)
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, requester_code)
             
             if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="장소 제안",
-                    body="매칭된 상대방이 만남 장소를 제안했습니다.",
-                    data={
-                        "type": "place_proposal",
-                        "matching_id": matching_id
-                    }
+                from app.services.push_notification_service import push_notification_service
+                
+                title = "장소 제안"
+                body = "매칭된 상대방이 만남 장소를 제안했습니다."
+                data_message = {
+                    "type": "place_proposal",
+                    "matching_id": matching_id
+                }
+                
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
                 )
+                
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, requester_code, title, body, data_message)
+                
+                logger.info(f"Place proposal notification sent to {requester_code}: {fcm_result}")
         except Exception as e:
             logger.error(f"장소 제안 알림 발송 실패: {str(e)}")
 
@@ -598,18 +648,29 @@ class EnhancedMatchingService:
         """매칭 완료 알림"""
         try:
             from app.crud import user_devices as device_crud
-            fcm_tokens = device_crud.get_active_fcm_tokens(db, matched_user_code)
+            fcm_tokens = device_crud.get_active_fcm_tokens_by_user_code(db, matched_user_code)
             
             if fcm_tokens:
-                await push_notification_service.send_notification(
-                    tokens=fcm_tokens,
-                    title="매칭 완료",
-                    body="매칭이 완료되었습니다. 만남을 준비해보세요!",
-                    data={
-                        "type": "matching_completed",
-                        "matching_id": matching_id
-                    }
+                from app.services.push_notification_service import push_notification_service
+                
+                title = "매칭 완료"
+                body = "매칭이 완료되었습니다. 만남을 준비해보세요!"
+                data_message = {
+                    "type": "matching_completed",
+                    "matching_id": matching_id
+                }
+                
+                fcm_result = push_notification_service.fcm_service.send_push(
+                    registration_ids=fcm_tokens,
+                    title=title,
+                    body=body,
+                    data_message=data_message
                 )
+                
+                # DB에 알림 기록 저장
+                await push_notification_service._save_notification_to_db(db, matched_user_code, title, body, data_message)
+                
+                logger.info(f"Matching complete notification sent to {matched_user_code}: {fcm_result}")
         except Exception as e:
             logger.error(f"매칭 완료 알림 발송 실패: {str(e)}")
 
