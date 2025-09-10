@@ -80,25 +80,25 @@ def deactivate_user_device_by_device_id(db: Session, device_id: str) -> bool:
     return False
 
 def register_or_update_device(db: Session, user_code: str, device_data: dict) -> UserDevices:
-    """디바이스 등록 또는 업데이트 (FCM 토큰 기준)"""
-    # 기존 FCM 토큰으로 디바이스 조회
-    existing_device = get_device_by_fcm_token(db, device_data['fcm_token'])
+    """디바이스 등록 또는 업데이트 (1계정 1디바이스 정책)"""
+    # 1. 해당 사용자의 기존 활성 디바이스 조회
+    existing_user_devices = get_user_devices_by_user_code(db, user_code)
     
-    if existing_device:
-        # 기존 디바이스가 다른 사용자 것인 경우 비활성화
-        if existing_device.user_code != user_code:
-            existing_device.is_active = 'N'
-            db.commit()
-            existing_device = None
+    # 2. 사용자의 기존 디바이스들을 모두 비활성화
+    for device in existing_user_devices:
+        device.is_active = 'N'
     
-    if existing_device:
-        # 기존 디바이스 업데이트 - 문자열 device_id 사용
-        update_data = UserDeviceUpdate(**device_data)
-        return update_user_device_by_device_id(db, existing_device.device_id, update_data)
-    else:
-        # 새 디바이스 생성
-        create_data = UserDeviceCreate(user_code=user_code, **device_data)
-        return create_user_device(db, create_data)
+    # 3. 동일한 FCM 토큰을 가진 다른 사용자의 디바이스 비활성화
+    existing_device_with_token = get_device_by_fcm_token(db, device_data['fcm_token'])
+    if existing_device_with_token and existing_device_with_token.user_code != user_code:
+        existing_device_with_token.is_active = 'N'
+    
+    # 4. 새 디바이스 생성
+    create_data = UserDeviceCreate(user_code=user_code, **device_data)
+    new_device = create_user_device(db, create_data)
+    
+    db.commit()
+    return new_device
 
 def delete_user_device(db: Session, device_id: int) -> bool:
     """디바이스 삭제 (정수 ID 사용)"""

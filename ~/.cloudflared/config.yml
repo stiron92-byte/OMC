@@ -1,0 +1,42 @@
+tunnel: omc-backend-new
+credentials-file: ~/.cloudflared/09c255a2-a881-4fac-b48b-dd1ce791a63b.json
+
+ingress:
+  # SSH 서비스 (포트 2222) - TCP 포워딩
+  - hostname: ssh2.omc249k.com
+    service: tcp://localhost:2222
+    originRequest:
+      connectTimeout: 30s
+      readTimeout: 30s
+      writeTimeout: 30s
+      noTLSVerify: true
+      httpHostHeader: localhost:2222
+  
+  # MariaDB 서비스 (포트 3306) - TCP 포워딩
+  - hostname: db.omc249k.com
+    service: tcp://localhost:3306
+    originRequest:
+      connectTimeout: 30s
+      readTimeout: 30s
+      writeTimeout: 30s
+      noTLSVerify: true
+      httpHostHeader: localhost:3306
+  
+  # 기본 HTTP 서비스 (포트 8000)
+  - hostname: omc249k.com
+    service: http://localhost:8000
+    originRequest:
+      connectTimeout: 30s
+      readTimeout: 30s
+      writeTimeout: 30s
+  
+  # www 서브도메인
+  - hostname: www.omc249k.com
+    service: http://localhost:8000
+    originRequest:
+      connectTimeout: 30s
+      readTimeout: 30s
+      writeTimeout: 30s
+  
+  # 기본 catch-all 규칙
+  - service: http_status:404

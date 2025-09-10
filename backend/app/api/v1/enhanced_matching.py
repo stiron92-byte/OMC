@@ -36,6 +36,31 @@ async def start_enhanced_matching(
     - 제외 사용자 고려
     - 3일 유효기간으로 세션 생성
     - FCM 푸시 발송
+    
+    **지인 연락처 제외 로직:**
+    1. 사용자의 연락처에서 전화번호 추출
+    2. 해당 전화번호로 등록된 앱 사용자 조회
+    3. 매칭 후보자에서 지인 자동 제외
+    4. 이전 매칭에서 선정된 후보자도 30일간 제외
+    
+    **Request 예시:**
+    ```json
+    {
+      "preference": "age_range",
+      "value": "50-60"
+    }
+    ```
+    
+    **Response 예시:**
+    ```json
+    {
+      "success": true,
+      "matching_id": "MATCH_20250901_123456_abc123",
+      "candidates_count": 5,
+      "message": "매칭 요청이 성공적으로 시작되었습니다.",
+      "expires_in_hours": 72
+    }
+    ```
     """
     try:
         logger.info(f"[API] About to call enhanced_matching_service.start_matching_process with user: {current_user.user_code}")
@@ -555,6 +580,23 @@ async def get_my_excluded_users(
     내가 제외한 사용자 목록 조회
     - 이전 매칭에서 선정된 후보들
     - 30일간 보관
+    
+    **지인 연락처 제외 로직 예시:**
+    
+    사용자 U2500011이 매칭을 요청하면:
+    1. 연락처에서 전화번호 추출: ["010-1234-5678", "010-9876-5432", "010-5555-1234"]
+    2. 해당 전화번호로 등록된 앱 사용자 조회: ["U2500012", "U2500013"]
+    3. 매칭 후보자에서 지인 제외: ["U2500014", "U2500015", "U2500016"] (지인 제외됨)
+    
+    **Response 예시:**
+    ```json
+    {
+      "success": true,
+      "excluded_users": ["U2500012", "U2500013"],
+      "count": 2,
+      "retention_days": 30
+    }
+    ```
     """
     try:
         excluded_users = await enhanced_matching_service._get_excluded_users(current_user.user_code)
