@@ -43,7 +43,7 @@ class UserNotificationUpdate(BaseModel):
 
 
 class UserNotificationInDB(UserNotificationBase):
-    id: int = Field(..., description="알림 ID")
+    notification_id: int = Field(..., description="알림 ID")
     created_at: datetime = Field(..., description="생성 시간")
     updated_at: datetime = Field(..., description="수정 시간")
 
