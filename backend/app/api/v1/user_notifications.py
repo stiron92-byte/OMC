@@ -59,8 +59,21 @@ def update_notification(
     return updated_notification
 
 @router.delete("/{notification_id}", summary="사용자 알림 삭제")
-def delete_notification(notification_id: int, db: Session = Depends(get_db)):
+def delete_notification(
+    notification_id: int, 
+    current_user: Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """사용자 알림을 삭제합니다."""
+    # 먼저 알림이 존재하는지 확인
+    notification = get_user_notification(db, notification_id)
+    if not notification:
+        raise HTTPException(status_code=404, detail="사용자 알림을 찾을 수 없습니다")
+    
+    # 본인의 알림인지 확인
+    if current_user.user_code != notification.user_code:
+        raise HTTPException(status_code=403, detail="본인의 알림만 삭제할 수 있습니다.")
+    
     success = delete_user_notification(db, notification_id)
     if not success:
         raise HTTPException(status_code=404, detail="사용자 알림을 찾을 수 없습니다")
@@ -114,8 +127,21 @@ def get_notification_count(
     }
 
 @router.put("/{notification_id}/read", summary="알림 읽음 처리")
-def mark_as_read(notification_id: int, db: Session = Depends(get_db)):
+def mark_as_read(
+    notification_id: int, 
+    current_user: Users = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """알림을 읽음 상태로 변경합니다."""
+    # 먼저 알림이 존재하는지 확인
+    notification = get_user_notification(db, notification_id)
+    if not notification:
+        raise HTTPException(status_code=404, detail="사용자 알림을 찾을 수 없습니다")
+    
+    # 본인의 알림인지 확인
+    if current_user.user_code != notification.user_code:
+        raise HTTPException(status_code=403, detail="본인의 알림만 처리할 수 있습니다.")
+    
     success = mark_notification_as_read(db, notification_id)
     if not success:
         raise HTTPException(status_code=404, detail="사용자 알림을 찾을 수 없습니다")

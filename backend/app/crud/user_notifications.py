@@ -16,7 +16,7 @@ def create_user_notification(db: Session, user_notification: UserNotificationCre
 
 def get_user_notification(db: Session, notification_id: int) -> Optional[UserNotifications]:
     """알림 ID로 알림 조회"""
-    return db.query(UserNotifications).filter(UserNotifications.id == notification_id).first()
+    return db.query(UserNotifications).filter(UserNotifications.notification_id == notification_id).first()
 
 
 def get_user_notifications_by_user_code(
