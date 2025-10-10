@@ -75,13 +75,13 @@ def get_pending_calls(db: Session, limit: int = 100) -> List[RandomCalls]:
     ).limit(limit).all()
 
 
-def update_call_status(db: Session, call_id: str, status: CallStatus, ended_by_user_id: Optional[str] = None) -> Optional[RandomCalls]:
+def update_call_status(db: Session, call_id: str, status: CallStatus, ended_by_user_code: Optional[str] = None) -> Optional[RandomCalls]:
     """통화 상태 업데이트"""
     db_random_call = db.query(RandomCalls).filter(RandomCalls.call_id == call_id).first()
     if db_random_call:
         db_random_call.call_status = status
-        if ended_by_user_id:
-            db_random_call.ended_by_user_id = ended_by_user_id
+        if ended_by_user_code:
+            db_random_call.ended_by_user_code = ended_by_user_code
         if status == CallStatus.COMPLETED or status == CallStatus.ENDED_BY_USER:
             from datetime import datetime
             db_random_call.ended_at = datetime.utcnow()

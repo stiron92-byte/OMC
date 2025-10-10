@@ -10,6 +10,9 @@ class WebSocketManager:
         self.active_connections: Dict[int, WebSocket] = {}
         self.user_sessions: Dict[int, str] = {}  # user_id -> session_id
         self.session_users: Dict[str, Set[int]] = {}  # session_id -> set of user_ids
+        # 랜덤통화용 연결 관리
+        self.random_call_connections: Dict[str, WebSocket] = {}  # call_id -> WebSocket
+        self.random_call_users: Dict[str, Set[str]] = {}  # call_id -> set of user_codes
         self.redis_client = None
         self.pubsub_initialized = False
     
@@ -201,6 +204,85 @@ class WebSocketManager:
     async def get_user_session(self, user_id: int) -> Optional[str]:
         """사용자의 세션 ID 반환"""
         return self.user_sessions.get(user_id)
+    
+    # ============================================================================
+    # 랜덤통화용 WebSocket 관리 함수들
+    # ============================================================================
+    
+    async def connect_random_call(self, websocket: WebSocket, call_id: str):
+        """랜덤통화용 WebSocket 연결"""
+        await websocket.accept()
+        self.random_call_connections[call_id] = websocket
+        
+        # Redis에 랜덤통화 연결 상태 저장
+        redis_client = await self.get_redis()
+        await redis_client.hset(f"random_call:{call_id}", "websocket_connected", "true")
+        
+        print(f"Random call {call_id} connected to WebSocket")
+    
+    async def disconnect_random_call(self, call_id: str):
+        """랜덤통화용 WebSocket 연결 해제"""
+        if call_id in self.random_call_connections:
+            del self.random_call_connections[call_id]
+        
+        if call_id in self.random_call_users:
+            del self.random_call_users[call_id]
+        
+        # Redis에서 연결 상태 삭제
+        try:
+            redis_client = await self.get_redis()
+            await redis_client.delete(f"random_call:{call_id}")
+        except Exception as e:
+            print(f"Error cleaning up Redis for random call {call_id}: {e}")
+        
+        print(f"Random call {call_id} disconnected from WebSocket")
+    
+    async def send_to_random_call(self, call_id: str, message: Dict):
+        """랜덤통화에 메시지 전송"""
+        if call_id in self.random_call_connections:
+            websocket = self.random_call_connections[call_id]
+            try:
+                await websocket.send_text(json.dumps(message))
+            except Exception as e:
+                print(f"Error sending message to random call {call_id}: {e}")
+                await self.disconnect_random_call(call_id)
+    
+    async def join_random_call(self, user_code: str, call_id: str):
+        """사용자를 랜덤통화에 참가시킴"""
+        if call_id not in self.random_call_users:
+            self.random_call_users[call_id] = set()
+        
+        self.random_call_users[call_id].add(user_code)
+        
+        # Redis에 사용자 참가 상태 저장
+        redis_client = await self.get_redis()
+        await redis_client.sadd(f"random_call_users:{call_id}", user_code)
+        
+        print(f"User {user_code} joined random call {call_id}")
+    
+    async def leave_random_call(self, user_code: str, call_id: str):
+        """사용자를 랜덤통화에서 나가게 함"""
+        if call_id in self.random_call_users:
+            self.random_call_users[call_id].discard(user_code)
+            if not self.random_call_users[call_id]:
+                del self.random_call_users[call_id]
+        
+        # Redis에서 사용자 참가 상태 삭제
+        try:
+            redis_client = await self.get_redis()
+            await redis_client.srem(f"random_call_users:{call_id}", user_code)
+        except Exception as e:
+            print(f"Error removing user from Redis for random call {call_id}: {e}")
+        
+        print(f"User {user_code} left random call {call_id}")
+    
+    async def get_random_call_users(self, call_id: str) -> Set[str]:
+        """랜덤통화의 사용자 목록 반환"""
+        return self.random_call_users.get(call_id, set())
+    
+    async def is_random_call_active(self, call_id: str) -> bool:
+        """랜덤통화가 활성 상태인지 확인"""
+        return call_id in self.random_call_connections
 
 # 전역 WebSocket 매니저 인스턴스
 websocket_manager = WebSocketManager() 

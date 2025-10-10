@@ -22,7 +22,7 @@ class UserInfo(BaseModel):
                 "password": "pw1234",
                 "phone_number": "010-1234-5678",
                 "gender": "male",
-                "birthdate": "1990-01-01"
+                "birthdate": "1990-01-01",
             }
         }
 

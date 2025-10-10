@@ -67,6 +67,7 @@ def create_user_signup(db: Session, signup_data) -> dict:
             birthdate=signup_data.users.birthdate
             # role은 기본값 'user'로 설정됨
             # is_dormant는 기본값 False로 설정됨
+            # random_call_consent는 기본값 False로 설정됨
             # created_at은 기본값 CURRENT_TIMESTAMP로 설정됨
         )
         db.add(user)
