@@ -20,15 +20,16 @@ from app.schemas.random_calls import (
 )
 from app.crud import random_calls as crud
 from app.models.random_calls import CallStatus, NextAction
-from app.services.matching_service import MatchingService
+from app.services.random_call_service import RandomCallService
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/random-calls", tags=["Random Calls"])
+router = APIRouter(tags=["random-calls"])
 
 
-@router.post("/start-matching", response_model=RandomMatchingResponse)
+@router.post("/start-matching/{user_code}", response_model=RandomMatchingResponse)
 async def start_random_matching(
+    user_code: str,
     request: RandomMatchingRequest,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -42,6 +43,20 @@ async def start_random_matching(
     try:
         logger.info(f"Random matching request from user: {current_user.user_code}")
         
+        # URL의 user_code와 토큰의 user_code 일치 확인
+        if current_user.user_code != user_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="요청한 사용자와 인증된 사용자가 일치하지 않습니다."
+            )
+        
+        # 랜덤 통화 동의 여부 확인 (테스트용으로 임시 비활성화)
+        # if not current_user.random_call_consent:
+        #     raise HTTPException(
+        #         status_code=status.HTTP_400_BAD_REQUEST,
+        #         detail="랜덤 통화에 동의하지 않았습니다. 설정에서 동의해주세요."
+        #     )
+        
         # 사용자가 이미 활성 통화 중인지 확인
         active_calls = crud.get_active_calls_by_user(db, current_user.user_code)
         if active_calls:
@@ -50,32 +65,24 @@ async def start_random_matching(
                 detail="이미 진행 중인 통화가 있습니다."
             )
         
-        # 매칭 서비스 초기화
-        matching_service = MatchingService(db)
+        # 랜덤 통화 서비스 초기화
+        random_call_service = RandomCallService(db)
         
-        # 사용자 정보 구성
-        from datetime import datetime
-        age = datetime.now().year - current_user.birthdate.year
-        if datetime.now().month < current_user.birthdate.month or (
-            datetime.now().month == current_user.birthdate.month and 
-            datetime.now().day < current_user.birthdate.day
-        ):
-            age -= 1
-        
+        # 사용자 정보 구성 (랜덤 통화는 나이 무관)
         profile = current_user.profile
         user_data = {
             "name": current_user.name,
-            "age": age,
             "gender": current_user.gender,
+            "age": current_user.age,
             "location": profile.location if profile else None,
             "avatar": profile.profile_photo_url if profile else None
         }
         
-        # 대기열에 추가
-        await matching_service.add_user_to_queue(current_user.user_code, user_data)
+        # 랜덤 통화 대기열에 추가
+        await random_call_service.add_user_to_random_queue(current_user.user_code, user_data)
         
-        # 즉시 매칭 시도
-        matched_pairs = await matching_service.match_users(db)
+        # 즉시 랜덤 매칭 시도
+        matched_pairs = await random_call_service.match_random_users(db)
         
         if matched_pairs:
             # 매칭 성공 - 현재 사용자가 포함된 매칭 찾기
@@ -87,18 +94,9 @@ async def start_random_matching(
                     break
             
             if user_match:
-                # 랜덤 통화 레코드 생성
-                call_id = f"RC_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
-                
-                random_call = RandomCallsCreate(
-                    call_id=call_id,
-                    user1_code=user_match["user1"]["user_code"],
-                    user2_code=user_match["user2"]["user_code"],
-                    scheduled_time=datetime.utcnow(),
-                    call_status=CallStatusEnum.SCHEDULED
-                )
-                
-                db_call = crud.create_random_call(db, random_call)
+                # 랜덤 통화 세션 생성 (WebRTC 연동)
+                session_data = user_match["session_data"]
+                call_id = session_data["call_id"]
                 
                 # 상대방 정보
                 partner_info = user_match["user2"] if user_match["user1"]["user_code"] == current_user.user_code else user_match["user1"]
@@ -108,11 +106,15 @@ async def start_random_matching(
                     message="매칭이 성공했습니다!",
                     call_id=call_id,
                     partner_info=partner_info,
-                    estimated_wait_time=0
+                    estimated_wait_time=0,
+                    # WebRTC 연결 정보 추가
+                    janus_session_id=session_data.get("janus_session_id"),
+                    room_id=session_data.get("room_id"),
+                    websocket_url=f"/api/v1/webrtc/ws/random-calls/{call_id}"
                 )
         
         # 매칭 실패 - 대기 상태
-        waiting_users = await matching_service.get_waiting_users()
+        waiting_users = await random_call_service.get_waiting_random_users()
         estimated_wait = max(1, (len(waiting_users) // 2) * 2)  # 대략적인 대기 시간 (분)
         
         return RandomMatchingResponse(
@@ -133,8 +135,9 @@ async def start_random_matching(
         )
 
 
-@router.post("/cancel-matching")
+@router.post("/cancel-matching/{user_code}")
 async def cancel_random_matching(
+    user_code: str,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -143,8 +146,15 @@ async def cancel_random_matching(
     - 대기열에서 제거
     """
     try:
-        matching_service = MatchingService(db)
-        await matching_service.remove_user_from_queue(current_user.user_code)
+        # URL의 user_code와 토큰의 user_code 일치 확인
+        if current_user.user_code != user_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="요청한 사용자와 인증된 사용자가 일치하지 않습니다."
+            )
+        
+        random_call_service = RandomCallService(db)
+        await random_call_service.remove_user_from_random_queue(current_user.user_code)
         
         return {
             "success": True,
@@ -190,7 +200,7 @@ async def update_call_status(
             db, 
             request.call_id, 
             CallStatus(request.status.value),
-            request.ended_by_user_id
+            request.ended_by_user_code
         )
         
         if not updated_call:
@@ -300,4 +310,135 @@ async def get_queue_status(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"대기열 상태 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
+@router.post("/join-call/{call_id}")
+async def join_random_call(
+    call_id: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    랜덤통화 참가
+    - WebRTC 연결을 위한 Janus 세션 정보 반환
+    """
+    try:
+        # 통화 권한 확인
+        call = crud.get_random_call(db, call_id)
+        if not call:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="통화를 찾을 수 없습니다."
+            )
+        
+        if call.user1_code != current_user.user_code and call.user2_code != current_user.user_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="이 통화에 대한 권한이 없습니다."
+            )
+        
+        # Janus 세션 생성
+        from app.services.janus_failover_service import janus_failover_service
+        
+        janus_service = await janus_failover_service.create_session_with_failover()
+        if not janus_service:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="WebRTC 서비스를 사용할 수 없습니다."
+            )
+        
+        # Janus 룸 생성
+        room_id = hash(call_id) % 1000000
+        room_result = await janus_service.create_room(room_id, f"random_call_{call_id}")
+        
+        # Redis에 Janus 세션 정보 저장
+        from app.database import get_redis
+        redis_client = await get_redis()
+        session_key = f"random_call_janus:{call_id}"
+        await redis_client.hset(session_key, mapping={
+            "call_id": call_id,
+            "janus_session_id": str(janus_service.session_id),
+            "janus_handle_id": room_result["handle_id"],
+            "room_id": str(room_id),
+            "status": "active"
+        })
+        await redis_client.expire(session_key, 3600)  # 1시간 TTL
+        
+        # 통화 상태 업데이트
+        call.call_status = CallStatus.SCHEDULED
+        call.started_at = datetime.now()
+        db.commit()
+        
+        return {
+            "success": True,
+            "call_id": call_id,
+            "room_id": room_id,
+            "janus_session_id": str(janus_service.session_id),
+            "janus_handle_id": room_result["handle_id"],
+            "websocket_url": f"/api/v1/webrtc/ws/random-calls/{call_id}"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Join call error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"통화 참가 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
+@router.post("/end-call/{call_id}")
+async def end_random_call(
+    call_id: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    랜덤통화 종료
+    """
+    try:
+        # 통화 권한 확인
+        call = crud.get_random_call(db, call_id)
+        if not call:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="통화를 찾을 수 없습니다."
+            )
+        
+        if call.user1_code != current_user.user_code and call.user2_code != current_user.user_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="이 통화에 대한 권한이 없습니다."
+            )
+        
+        # 통화 상태 업데이트
+        call.call_status = CallStatus.ENDED_BY_USER
+        call.ended_at = datetime.now()
+        call.ended_by_user_code = current_user.user_code
+        db.commit()
+        
+        # Redis에서 Janus 세션 정보 삭제
+        try:
+            from app.database import get_redis
+            redis_client = await get_redis()
+            session_key = f"random_call_janus:{call_id}"
+            await redis_client.delete(session_key)
+        except Exception as e:
+            logger.warning(f"Failed to clean up Redis session: {e}")
+        
+        return {
+            "success": True,
+            "message": "통화가 종료되었습니다.",
+            "call_id": call_id
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"End call error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"통화 종료 중 오류가 발생했습니다: {str(e)}"
         ) 

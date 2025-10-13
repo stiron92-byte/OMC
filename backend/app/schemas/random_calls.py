@@ -20,7 +20,7 @@ class RandomCallsBase(BaseModel):
     scheduled_time: datetime
     started_at: Optional[datetime] = None
     ended_at: Optional[datetime] = None
-    ended_by_user_id: Optional[str] = None
+    ended_by_user_code: Optional[str] = None
     call_status: CallStatusEnum = CallStatusEnum.SCHEDULED
     next_action: NextActionEnum = NextActionEnum.PENDING
 
@@ -31,7 +31,7 @@ class RandomCallsUpdate(BaseModel):
     scheduled_time: Optional[datetime] = None
     started_at: Optional[datetime] = None
     ended_at: Optional[datetime] = None
-    ended_by_user_id: Optional[str] = None
+    ended_by_user_code: Optional[str] = None
     call_status: Optional[CallStatusEnum] = None
     next_action: Optional[NextActionEnum] = None
 
@@ -54,9 +54,13 @@ class RandomMatchingResponse(BaseModel):
     call_id: Optional[str] = None
     partner_info: Optional[dict] = None
     estimated_wait_time: Optional[int] = None
+    # WebRTC 연결 정보
+    janus_session_id: Optional[str] = None
+    room_id: Optional[int] = None
+    websocket_url: Optional[str] = None
 
 # 통화 상태 업데이트 스키마
 class CallStatusUpdate(BaseModel):
     call_id: str
     status: CallStatusEnum
-    ended_by_user_id: Optional[str] = None 
+    ended_by_user_code: Optional[str] = None 

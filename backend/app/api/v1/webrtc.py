@@ -45,7 +45,7 @@ async def get_current_user(token: str = Depends(security), db: Session = Depends
 
 @router.websocket("/ws/{user_code}")
 async def websocket_endpoint(websocket: WebSocket, user_code: str, db: Session = Depends(get_db)):
-    """WebSocket 연결 엔드포인트"""
+    """WebSocket 연결 엔드포인트 (기존 call_sessions용)"""
     await websocket_manager.connect(websocket, user_code)
     
     try:
@@ -62,8 +62,39 @@ async def websocket_endpoint(websocket: WebSocket, user_code: str, db: Session =
         print(f"WebSocket error for user {user_code}: {e}")
         await websocket_manager.disconnect(user_code)
 
+@router.websocket("/ws/random-calls/{call_id}")
+async def random_calls_websocket_endpoint(websocket: WebSocket, call_id: str, db: Session = Depends(get_db)):
+    """랜덤통화용 WebSocket 연결 엔드포인트"""
+    # 랜덤통화 세션 확인
+    from app.crud.random_calls import get_random_call
+    from app.models.random_calls import CallStatus
+    
+    random_call = get_random_call(db, call_id)
+    if not random_call:
+        await websocket.close(code=1008, reason="Call not found")
+        return
+    
+    # 사용자 인증 (JWT 토큰에서)
+    # TODO: JWT 토큰 검증 로직 추가
+    
+    await websocket_manager.connect_random_call(websocket, call_id)
+    
+    try:
+        while True:
+            # 클라이언트로부터 메시지 수신
+            data = await websocket.receive_text()
+            message = json.loads(data)
+            
+            await handle_random_call_webrtc_message(call_id, message, db)
+            
+    except WebSocketDisconnect:
+        await websocket_manager.disconnect_random_call(call_id)
+    except Exception as e:
+        print(f"Random call WebSocket error for call {call_id}: {e}")
+        await websocket_manager.disconnect_random_call(call_id)
+
 async def handle_webrtc_message(user_code: str, message: Dict[str, Any], db: Session):
-    """WebRTC 메시지 처리"""
+    """WebRTC 메시지 처리 (기존 call_sessions용)"""
     message_type = message.get("type")
     
     if message_type == "join_session":
@@ -78,6 +109,23 @@ async def handle_webrtc_message(user_code: str, message: Dict[str, Any], db: Ses
         await handle_call_end(user_code, message, db)
     else:
         print(f"Unknown message type: {message_type}")
+
+async def handle_random_call_webrtc_message(call_id: str, message: Dict[str, Any], db: Session):
+    """랜덤통화용 WebRTC 메시지 처리"""
+    message_type = message.get("type")
+    
+    if message_type == "join_call":
+        await handle_random_call_join(call_id, message, db)
+    elif message_type == "offer":
+        await handle_random_call_offer(call_id, message, db)
+    elif message_type == "answer":
+        await handle_random_call_answer(call_id, message, db)
+    elif message_type == "ice_candidate":
+        await handle_random_call_ice_candidate(call_id, message, db)
+    elif message_type == "call_end":
+        await handle_random_call_end(call_id, message, db)
+    else:
+        print(f"Unknown random call message type: {message_type}")
 
 async def handle_join_session(user_code: str, message: Dict[str, Any], db: Session):
     """세션 참가 처리"""
@@ -305,4 +353,136 @@ async def get_call_session(session_id: str, user: Users = Depends(get_current_us
         "start_time": call_session.start_time,
         "end_time": call_session.end_time,
         "duration_seconds": call_session.duration_seconds
-    } 
+    }
+
+# ============================================================================
+# 랜덤통화용 WebRTC 핸들러 함수들
+# ============================================================================
+
+async def handle_random_call_join(call_id: str, message: Dict[str, Any], db: Session):
+    """랜덤통화 세션 참가 처리"""
+    from app.crud.random_calls import get_random_call
+    from app.models.random_calls import CallStatus
+    from app.services.janus_failover_service import janus_failover_service
+    
+    # 랜덤통화 세션 확인
+    random_call = get_random_call(db, call_id)
+    if not random_call:
+        await websocket_manager.send_to_random_call(call_id, {
+            "type": "error",
+            "message": "Call not found"
+        })
+        return
+    
+    # Janus 세션 생성 및 룸 생성
+    try:
+        janus_service = await janus_failover_service.create_session_with_failover()
+        if not janus_service:
+            raise Exception("Failed to create Janus session")
+        
+        # Janus 룸 생성
+        room_id = hash(call_id) % 1000000
+        room_result = await janus_service.create_room(room_id, f"random_call_{call_id}")
+        
+        # Redis에 Janus 세션 정보 저장
+        redis_client = await get_redis()
+        session_key = f"random_call_janus:{call_id}"
+        await redis_client.hset(session_key, mapping={
+            "call_id": call_id,
+            "janus_session_id": str(janus_service.session_id),
+            "janus_handle_id": room_result["handle_id"],
+            "room_id": str(room_id),
+            "status": "active"
+        })
+        await redis_client.expire(session_key, 3600)  # 1시간 TTL
+        
+        # 통화 상태 업데이트
+        random_call.call_status = CallStatus.SCHEDULED
+        random_call.started_at = datetime.now()
+        db.commit()
+        
+        await websocket_manager.send_to_random_call(call_id, {
+            "type": "call_joined",
+            "call_id": call_id,
+            "room_id": room_id,
+            "janus_session_id": str(janus_service.session_id),
+            "janus_handle_id": room_result["handle_id"]
+        })
+        
+    except Exception as e:
+        print(f"Error joining random call {call_id}: {e}")
+        await websocket_manager.send_to_random_call(call_id, {
+            "type": "error",
+            "message": f"Failed to join call: {str(e)}"
+        })
+
+async def handle_random_call_offer(call_id: str, message: Dict[str, Any], db: Session):
+    """랜덤통화 Offer 메시지 처리"""
+    sdp = message.get("sdp")
+    user_code = message.get("user_code")
+    
+    # 상대방에게 offer 전송
+    await websocket_manager.send_to_random_call(call_id, {
+        "type": "offer",
+        "call_id": call_id,
+        "sdp": sdp,
+        "user_code": user_code
+    })
+
+async def handle_random_call_answer(call_id: str, message: Dict[str, Any], db: Session):
+    """랜덤통화 Answer 메시지 처리"""
+    sdp = message.get("sdp")
+    user_code = message.get("user_code")
+    
+    # 상대방에게 answer 전송
+    await websocket_manager.send_to_random_call(call_id, {
+        "type": "answer",
+        "call_id": call_id,
+        "sdp": sdp,
+        "user_code": user_code
+    })
+
+async def handle_random_call_ice_candidate(call_id: str, message: Dict[str, Any], db: Session):
+    """랜덤통화 ICE Candidate 메시지 처리"""
+    candidate = message.get("candidate")
+    user_code = message.get("user_code")
+    
+    # 상대방에게 ICE candidate 전송
+    await websocket_manager.send_to_random_call(call_id, {
+        "type": "ice_candidate",
+        "call_id": call_id,
+        "candidate": candidate,
+        "user_code": user_code
+    })
+
+async def handle_random_call_end(call_id: str, message: Dict[str, Any], db: Session):
+    """랜덤통화 종료 처리"""
+    from app.crud.random_calls import get_random_call, update_call_status
+    from app.models.random_calls import CallStatus
+    from datetime import datetime
+    
+    reason = message.get("reason", "user_ended")
+    user_code = message.get("user_code")
+    
+    # 랜덤통화 상태 업데이트
+    random_call = get_random_call(db, call_id)
+    if random_call:
+        random_call.call_status = CallStatus.ENDED_BY_USER
+        random_call.ended_at = datetime.now()
+        random_call.ended_by_user_code = user_code
+        db.commit()
+    
+    # 상대방에게 통화 종료 알림
+    await websocket_manager.send_to_random_call(call_id, {
+        "type": "call_end",
+        "call_id": call_id,
+        "reason": reason
+    })
+    
+    # Redis에서 Janus 세션 정보 삭제
+    try:
+        redis_client = await get_redis()
+        session_key = f"random_call_janus:{call_id}"
+        await redis_client.delete(session_key)
+    except Exception as e:
+        print(f"Error cleaning up Redis session for call {call_id}: {e}") 

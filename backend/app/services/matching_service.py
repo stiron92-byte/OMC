@@ -12,7 +12,7 @@ import asyncio
 import uuid
 from app.database import get_redis
 from app.models.call_sessions import CallSession
-from app.models.random_calls import RandomCalls, CallStatus, NextAction
+# 랜덤 통화 관련 import 제거 - RandomCallService로 이동
 from app.services.janus_failover_service import janus_failover_service
 from app.services.redis_pubsub_service import redis_pubsub_service
 from app.services.call_service import call_service
@@ -160,62 +160,10 @@ class MatchingService:
                     pass
             raise e
 
-    async def create_random_call_session(self, user1_code: str, user2_code: str, db: Session) -> Dict[str, Any]:
-        """랜덤 통화 세션 생성 (random_calls 테이블용)"""
-        call_id = f"RC_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
-        
-        try:
-            # DB에 랜덤 통화 레코드 생성
-            random_call = RandomCalls(
-                call_id=call_id,
-                user1_code=user1_code,
-                user2_code=user2_code,
-                scheduled_time=datetime.utcnow(),
-                call_status=CallStatus.SCHEDULED,
-                next_action=NextAction.PENDING
-            )
-            db.add(random_call)
-            db.commit()
-            db.refresh(random_call)
-            
-            # Redis에 세션 정보 저장
-            redis_client = await self.get_redis()
-            session_key = f"random_call_session:{call_id}"
-            await redis_client.hset(session_key, mapping={
-                "call_id": call_id,
-                "user1_code": user1_code,
-                "user2_code": user2_code,
-                "status": "scheduled",
-                "created_at": datetime.now().isoformat()
-            })
-            await redis_client.expire(session_key, 3600)  # 1시간 TTL
-            
-            # 매칭 이벤트 브로드캐스트
-            await redis_pubsub_service.broadcast_matching_event(
-                "random_call_created",
-                {
-                    "call_id": call_id,
-                    "user1_code": user1_code,
-                    "user2_code": user2_code
-                }
-            )
-            
-            logger.info(f"Random call session created: {call_id} for users {user1_code}, {user2_code}")
-            
-            return {
-                "call_id": call_id,
-                "user1_code": user1_code,
-                "user2_code": user2_code,
-                "status": "scheduled",
-                "created_at": datetime.now().isoformat()
-            }
-            
-        except Exception as e:
-            logger.error(f"Error creating random call session: {e}")
-            raise e
+    # 랜덤 통화 관련 메서드 제거 - RandomCallService로 이동
     
-    async def match_users(self, db: Session, use_random_calls: bool = True) -> List[Dict[str, Any]]:
-        """사용자 매칭 실행"""
+    async def match_users(self, db: Session) -> List[Dict[str, Any]]:
+        """1:1 매칭 실행 - 성별 매칭 강화 (남자-여자만)"""
         redis_client = await self.get_redis()
         
         # 대기 중인 사용자 가져오기
@@ -225,41 +173,40 @@ class MatchingService:
             logger.info(f"Not enough users for matching. Waiting: {len(waiting_users)}")
             return []
         
+        # 성별별로 사용자 분류
+        male_users = []
+        female_users = []
+        
+        for user in waiting_users:
+            gender = user.get("gender", "").lower()
+            if gender == "male":
+                male_users.append(user)
+            elif gender == "female":
+                female_users.append(user)
+            else:
+                logger.warning(f"Unknown gender for user {user.get('user_code')}: {gender}")
+        
+        logger.info(f"1:1 Matching gender distribution - Male: {len(male_users)}, Female: {len(female_users)}")
+        
+        # 남자와 여자가 모두 있어야 매칭 가능
+        if len(male_users) == 0 or len(female_users) == 0:
+            logger.info(f"Cannot match - need both male and female users. Male: {len(male_users)}, Female: {len(female_users)}")
+            return []
+        
         matched_pairs = []
         
-        # 간단한 매칭 로직 (나이, 성별 고려)
-        while len(waiting_users) >= 2:
-            user1 = waiting_users.pop(0)
-            user2 = None
-            
-            # 적절한 상대방 찾기
-            for i, candidate in enumerate(waiting_users):
-                # 나이 차이 10세 이내, 성별이 다른 경우 매칭
-                age_diff = abs(int(user1.get("age", 0)) - int(candidate.get("age", 0)))
-                if (age_diff <= 10 and 
-                    user1.get("gender") != candidate.get("gender")):
-                    user2 = waiting_users.pop(i)
-                    break
-            
-            if not user2:
-                # 적절한 상대방이 없으면 첫 번째 사용자와 매칭
-                user2 = waiting_users.pop(0)
+        # 남자-여자 매칭 로직
+        while len(male_users) > 0 and len(female_users) > 0:
+            user1 = male_users.pop(0)  # 남자
+            user2 = female_users.pop(0)  # 여자
             
             try:
-                if use_random_calls:
-                    # 랜덤전화용 세션 생성
-                    session_data = await self.create_random_call_session(
-                        user1["user_code"], 
-                        user2["user_code"], 
-                        db
-                    )
-                else:
-                    # 기존 call_sessions용 세션 생성
-                    session_data = await self.create_call_session(
-                        user1["user_code"], 
-                        user2["user_code"], 
-                        db
-                    )
+                # 1:1 매칭용 세션 생성 (call_sessions)
+                session_data = await self.create_call_session(
+                    user1["user_code"], 
+                    user2["user_code"], 
+                    db
+                )
                 
                 matched_pairs.append({
                     "session_data": session_data,
@@ -271,12 +218,21 @@ class MatchingService:
                 await self.remove_user_from_queue(user1["user_code"])
                 await self.remove_user_from_queue(user2["user_code"])
                 
+                logger.info(f"Successfully matched users: {user1['user_code']} (male) and {user2['user_code']} (female)")
+                
             except Exception as e:
                 logger.error(f"Error creating session for users {user1['user_code']} and {user2['user_code']}: {e}")
                 # 매칭 실패 시 사용자들을 다시 대기열에 추가
                 await self.add_user_to_queue(user1["user_code"], user1)
                 await self.add_user_to_queue(user2["user_code"], user2)
         
+        # 매칭되지 않은 사용자들을 다시 대기열에 추가
+        remaining_users = male_users + female_users
+        for user in remaining_users:
+            await self.add_user_to_queue(user["user_code"], user)
+            logger.info(f"User {user['user_code']} ({user.get('gender')}) added back to queue - no suitable match found")
+        
+        logger.info(f"1:1 Matching completed. {len(matched_pairs)} pairs matched, {len(remaining_users)} users remain in queue")
         return matched_pairs
     
     async def schedule_matching(self):
@@ -311,8 +267,8 @@ class MatchingService:
             # 헬스체크 루프 시작
             asyncio.create_task(janus_failover_service.start_health_check_loop())
             
-            # 기본적으로 call_sessions 사용, 필요시 random_calls 사용
-            matched_pairs = await self.match_users(db, use_random_calls=False)
+            # 1:1 매칭만 실행
+            matched_pairs = await self.match_users(db)
             
             for pair in matched_pairs:
                 # Redis 저장 및 WebSocket 알림

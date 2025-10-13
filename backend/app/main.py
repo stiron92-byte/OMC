@@ -179,7 +179,7 @@ app.include_router(document_verification.router, prefix="/api/v1", tags=["Docume
 
 # Random Calls API (새로운 랜덤전화)
 from app.api.v1 import random_calls as new_random_calls
-app.include_router(new_random_calls.router, prefix="/api/v1", tags=["Random Calls"])
+app.include_router(new_random_calls.router, prefix="/api/v1/random-calls")
 
 # Profile Photos API (프로필 사진 업로드)
 from app.api.v1 import profile_photos
