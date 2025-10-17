@@ -22,7 +22,7 @@ class RandomCalls(Base):
     scheduled_time = Column(DateTime, nullable=False)
     started_at = Column(DateTime, nullable=True)
     ended_at = Column(DateTime, nullable=True)
-    ended_by_user_id = Column(String(20), ForeignKey("users.user_code"), nullable=True)
+    ended_by_user_code = Column(String(8), ForeignKey("users.user_code"), nullable=True)
     call_status = Column(Enum(CallStatus), default=CallStatus.SCHEDULED)
     next_action = Column(Enum(NextAction), default=NextAction.PENDING)
     created_at = Column(TIMESTAMP, nullable=False) 
