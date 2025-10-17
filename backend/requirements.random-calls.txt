@@ -1,0 +1,40 @@
+# 랜덤통화 전용 Python 패키지 목록
+# 1:1 매칭과 분리된 독립적인 서비스용 의존성
+
+# FastAPI 및 웹 프레임워크
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+websockets==12.0
+
+# 데이터베이스 관련
+sqlalchemy==2.0.23
+mysqlclient==2.2.0
+pymongo==4.6.0
+
+# Redis 관련
+redis==5.0.1
+
+# HTTP 클라이언트
+requests==2.31.0
+aiohttp==3.9.1
+
+# 인증 및 보안
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.6
+
+# 환경변수 관리
+python-dotenv==1.0.0
+
+# 날짜/시간 처리
+python-dateutil==2.8.2
+
+# JSON 처리
+pydantic==2.5.0
+
+# 로깅
+loguru==0.7.2
+
+# 기타 유틸리티
+uuid==1.30
+typing-extensions==4.8.0

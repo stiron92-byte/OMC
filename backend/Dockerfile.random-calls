@@ -1,0 +1,30 @@
+# 랜덤통화 전용 Dockerfile
+# 1:1 매칭과 완전히 분리된 독립적인 서비스
+FROM python:3.9-slim
+
+# 작업 디렉토리 설정
+WORKDIR /app
+
+# 시스템 패키지 업데이트 및 필요한 패키지 설치
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    pkg-config \
+    default-libmysqlclient-dev \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python 의존성 파일 복사 및 설치
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 랜덤통화 관련 코드 복사
+COPY app/ ./app/
+COPY migration/ ./migration/
+
+# 랜덤통화 전용 포트 노출 (1:1 매칭과 분리)
+EXPOSE 8001
+
+# 랜덤통화 서비스 실행 명령어
+# 1:1 매칭 서비스와 포트 분리 (8000 vs 8001)
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
