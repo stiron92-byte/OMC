@@ -18,10 +18,10 @@ from app.services.call_duration_manager import call_duration_manager
 from app.services.realtime_stt_service import realtime_stt_service
 from app.services.circuit_breaker import circuit_breaker_registry
 
-from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey, mypage, test_fcm, profile_photos, contacts
+from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey, test_fcm, user_notifications
 from .routers import (
     user_ideal_preferences,
-    user_notifications, user_reviews, payments, support_tickets,
+    user_reviews, payments, support_tickets,
     call_reports, call_next_steps, matching_results,
     match_meetings, user_decision, user_ideal_result, user_heart_wallet,
     master_tables, mypage, faq
@@ -146,7 +146,7 @@ app.include_router(master_tables.router, prefix="/api/v1")
 app.include_router(faq.router, prefix="/api/v1", tags=["관리자 FAQ"])
 app.include_router(webrtc.router, prefix="/api/v1/webrtc", tags=["WebRTC"])
 app.include_router(system_monitor.router, prefix="/api/v1/system", tags=["시스템 모니터링"])
-app.include_router(mypage.router, prefix="/api/v1", tags=["mypage"])
+# mypage는 아래에서 별도로 등록됨
 
 app.include_router(oneonone_matching.router, prefix="/api/v1", tags=["OneOnOne Matching"])
 app.include_router(psychological_matching.router, prefix="/api/v1", tags=["Psychological Matching"])
@@ -182,10 +182,16 @@ from app.api.v1 import random_calls as new_random_calls
 app.include_router(new_random_calls.router, prefix="/api/v1/random-calls")
 
 # Profile Photos API (프로필 사진 업로드)
+from app.api.v1 import profile_photos
 app.include_router(profile_photos.router, prefix="/api/v1", tags=["프로필 사진"])
 
 # Contacts API (연락처 업로드 및 지인 배제)
+from app.api.v1 import contacts
 app.include_router(contacts.router, prefix="/api/v1", tags=["연락처"])
+
+# Mypage API (마이페이지)
+from app.api.v1 import mypage
+app.include_router(mypage.router, prefix="/api/v1", tags=["mypage"])
 
 # 정적 파일 서빙 설정 (업로드된 파일들)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")

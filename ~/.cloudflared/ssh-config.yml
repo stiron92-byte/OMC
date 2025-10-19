@@ -1,0 +1,14 @@
+tunnel: ssh-tunnel
+credentials-file: ~/.cloudflared/ssh-tunnel.json
+
+ingress:
+  # SSH 서비스 (포트 2222)
+  - hostname: ssh.omc249k.com
+    service: ssh://127.0.0.1:2222
+    originRequest:
+      connectTimeout: 30s
+      readTimeout: 30s
+      writeTimeout: 30s
+  
+  # 기본 catch-all 규칙
+  - service: http_status:404

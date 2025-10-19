@@ -6,7 +6,7 @@ class FAQBase(BaseModel):
     title: str
     content: str
     category: Optional[str] = None
-    sort_order: Optional[int] = 0
+    sort_order: Optional[int] = 0p
 
 class FAQCreate(FAQBase):
     pass

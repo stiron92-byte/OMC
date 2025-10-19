@@ -15,13 +15,39 @@ from app.models.users import Users
 
 router = APIRouter(prefix="/user-devices", tags=["user-devices"])
 
-@router.post("/register", response_model=DeviceRegistrationResponse, summary="[REGISTER] 등록된 디바이스 FCM 토큰 등록/갱신")
+@router.post("/register", response_model=DeviceRegistrationResponse, summary="[REGISTER] 디바이스 FCM 토큰 등록 (1계정 1디바이스)")
 def register_device(
     device_data: DeviceRegistrationRequest,
     current_user: Users = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """등록된 디바이스 사용자의 FCM 토큰을 등록하거나 갱신합니다."""
+    """
+    디바이스 FCM 토큰을 등록합니다. (1계정 1디바이스 정책)
+    
+    **동작 방식:**
+    1. 사용자의 기존 모든 디바이스를 비활성화
+    2. 동일한 FCM 토큰을 가진 다른 사용자의 디바이스 비활성화
+    3. 새로운 디바이스 등록
+    
+    **Request 예시:**
+    ```json
+    {
+      "device_id": "device_12345",
+      "fcm_token": "fcm_token_here",
+      "os_type": "android",
+      "app_version": "1.0.0"
+    }
+    ```
+    
+    **Response 예시:**
+    ```json
+    {
+      "success": true,
+      "message": "디바이스가 성공적으로 등록되었습니다.",
+      "device_id": "device_12345"
+    }
+    ```
+    """
     try:
         device = crud.register_or_update_device(db, current_user.user_code, device_data.model_dump())
         return DeviceRegistrationResponse(
