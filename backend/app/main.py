@@ -45,9 +45,15 @@ app = FastAPI(
 async def startup_event():
     """애플리케이션 시작시 초기화"""
     import logging
+    from app.services.janus_failover_service import janus_failover_service
     logger = logging.getLogger(__name__)
     
     try:
+        # Janus Failover 서비스 초기화
+        await janus_failover_service.initialize_default_instances()
+        await janus_failover_service.health_check_all_instances()
+        logger.info("Janus failover service initialized successfully")
+        
         # 일일 매칭 스케줄러 시작
         await daily_matching_scheduler.start_scheduler()
         logger.info("Daily matching scheduler started")
@@ -82,6 +88,11 @@ async def shutdown_event():
         # 활성 통화 타이머 정리
         for call_id in list(call_duration_manager.active_call_timers.keys()):
             await call_duration_manager.stop_call_duration_timer(call_id)
+        
+        # 랜덤 통화 타이머 정리
+        from app.services.random_call_timer_service import random_call_timer_service
+        await random_call_timer_service.cleanup_all_timers()
+        logger.info("Random call timers cleaned up")
         
         # STT 스트림 정리
         for call_id in list(realtime_stt_service.active_streams.keys()):
@@ -358,8 +369,8 @@ async def custom_swagger_ui_html():
     )
 
 @app.on_event("startup")
-async def startup_event():
-    """애플리케이션 시작 시 실행"""
+async def startup_event_matching():
+    """애플리케이션 시작 시 실행 - 매칭 스케줄러"""
     from app.database import SessionLocal
     from app.services.matching_service import MatchingService
     

@@ -10,6 +10,7 @@ from datetime import datetime, time
 import redis.asyncio as redis
 import asyncio
 import uuid
+from fastapi import HTTPException, status
 from app.database import get_redis
 from app.models.random_calls import RandomCalls, CallStatus, NextAction
 from app.services.janus_failover_service import janus_failover_service
@@ -31,9 +32,16 @@ class RandomCallService:
     # ============================================================================
 
     async def get_redis(self):
-        if not self.redis_client:
-            self.redis_client = await get_redis()
-        return self.redis_client
+        try:
+            if not self.redis_client:
+                self.redis_client = await get_redis()
+            return self.redis_client
+        except Exception as e:
+            logger.error(f"Redis connection failed: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="매칭 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해주세요."
+            )
     
     # ============================================================================
     # 랜덤 통화 세션 관리
@@ -152,23 +160,35 @@ class RandomCallService:
         
         waiting_users = []
         for user_code in user_codes:
-            user_code = user_code.decode('utf-8')
+            # Redis 클라이언트가 이미 문자열을 반환하는 경우 처리
+            if isinstance(user_code, bytes):
+                user_code = user_code.decode('utf-8')
+                
             user_key = f"random_user:{user_code}"
             user_data = await redis_client.hgetall(user_key)
             
             if user_data:
-                # bytes를 string으로 변환
-                user_info = {k.decode('utf-8'): v.decode('utf-8') for k, v in user_data.items()}
+                # bytes를 string으로 변환 (필요한 경우만)
+                user_info = {}
+                for k, v in user_data.items():
+                    key = k.decode('utf-8') if isinstance(k, bytes) else k
+                    value = v.decode('utf-8') if isinstance(v, bytes) else v
+                    user_info[key] = value
                 waiting_users.append(user_info)
         
         return waiting_users
 
     async def match_random_users(self, db: Session) -> List[Dict[str, Any]]:
         """랜덤 통화 사용자 매칭 실행 - 성별 매칭 강화 (남자-여자만)"""
+        logger.info("=" * 70)
+        logger.info("🎯 match_random_users 함수 호출됨!")
+        logger.info("=" * 70)
+        
         redis_client = await self.get_redis()
         
         # 대기 중인 사용자 가져오기
         waiting_users = await self.get_waiting_random_users()
+        logger.info(f"📋 대기 중인 사용자 수: {len(waiting_users)}")
 
         if len(waiting_users) < 2:
             logger.info(f"Not enough users for random matching. Waiting: {len(waiting_users)}")
@@ -202,6 +222,8 @@ class RandomCallService:
             user2 = female_users.pop(0)  # 여자
             
             try:
+                logger.info(f"🚀 Creating random call session for {user1['user_code']} and {user2['user_code']}")
+                
                 # 랜덤 통화용 세션 생성
                 session_data = await self.create_random_call_session(
                     user1["user_code"], 
@@ -209,11 +231,20 @@ class RandomCallService:
                     db
                 )
                 
+                logger.info(f"✓ Session created successfully: {session_data.get('call_id')}")
+                
                 matched_pairs.append({
                     "user1": user1,
                     "user2": user2,
-                    "session": session_data
+                    "session_data": session_data
                 })
+                
+                # 응답 대기 타이머 시작 (60초)
+                call_id = session_data.get("call_id")
+                logger.info(f"🔥 STARTING RESPONSE TIMER for call {call_id}")
+                from app.services.random_call_timer_service import random_call_timer_service
+                await random_call_timer_service.start_response_timer(call_id, user1["user_code"], user2["user_code"], db)
+                logger.info(f"✅ RESPONSE TIMER STARTED for call {call_id}")
                 
                 # 대기열에서 제거
                 await redis_client.lrem("random_call_queue", 1, user1["user_code"])
@@ -226,7 +257,9 @@ class RandomCallService:
                 logger.info(f"Random call matched: {user1['user_code']} <-> {user2['user_code']}")
                 
             except Exception as e:
-                logger.error(f"Error creating random call session for {user1['user_code']} and {user2['user_code']}: {e}")
+                logger.error(f"❌ ERROR creating random call session for {user1['user_code']} and {user2['user_code']}: {e}")
+                import traceback
+                logger.error(f"Traceback: {traceback.format_exc()}")
                 # 매칭 실패 시 다시 대기열에 추가하지 않음 (무한 루프 방지)
                 continue
         

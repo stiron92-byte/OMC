@@ -70,10 +70,11 @@ async def start_random_matching(
         
         # 사용자 정보 구성 (랜덤 통화는 나이 무관)
         profile = current_user.profile
+        
         user_data = {
             "name": current_user.name,
             "gender": current_user.gender,
-            "age": current_user.age,
+            "age": 0,  # 랜덤 통화는 나이 무관
             "location": profile.location if profile else None,
             "avatar": profile.profile_photo_url if profile else None
         }
@@ -285,11 +286,11 @@ async def get_queue_status(
     db: Session = Depends(get_db)
 ):
     """
-    현재 대기열 상태 조회
+    현재 랜덤 통화 대기열 상태 조회
     """
     try:
-        matching_service = MatchingService(db)
-        waiting_users = await matching_service.get_waiting_users()
+        random_call_service = RandomCallService(db)
+        waiting_users = await random_call_service.get_waiting_random_users()
         
         # 성별별 대기자 수
         gender_stats = {"male": 0, "female": 0}
@@ -320,8 +321,10 @@ async def join_random_call(
     db: Session = Depends(get_db)
 ):
     """
-    랜덤통화 참가
-    - WebRTC 연결을 위한 Janus 세션 정보 반환
+    [DEPRECATED] 랜덤통화 참가
+    - start-matching에서 이미 Janus 세션 생성됨
+    - WebSocket 연결로 대체됨
+    - 이 API는 사용하지 않습니다
     """
     try:
         # 통화 권한 확인
@@ -389,6 +392,64 @@ async def join_random_call(
         )
 
 
+@router.get("/call-status/{call_id}")
+async def get_call_connection_status(
+    call_id: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    통화 WebSocket 연결 상태 확인
+    - 참가자 수, 연결된 사용자 목록 반환
+    """
+    try:
+        from app.websocket_manager import websocket_manager
+        from app.database import get_redis
+        
+        # 통화 권한 확인
+        call = crud.get_random_call(db, call_id)
+        if not call:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="통화를 찾을 수 없습니다."
+            )
+        
+        if call.user1_code != current_user.user_code and call.user2_code != current_user.user_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="이 통화에 대한 권한이 없습니다."
+            )
+        
+        # WebSocket Manager에서 연결 상태 확인
+        connected_users = await websocket_manager.get_random_call_users(call_id)
+        is_active = await websocket_manager.is_random_call_active(call_id)
+        
+        # Redis에서도 확인
+        redis_client = await get_redis()
+        redis_users = await redis_client.smembers(f"random_call_users:{call_id}")
+        redis_users_list = [u.decode() if isinstance(u, bytes) else u for u in redis_users] if redis_users else []
+        
+        return {
+            "call_id": call_id,
+            "is_active": is_active,
+            "connected_users": list(connected_users),
+            "redis_users": redis_users_list,
+            "total_connected": len(connected_users),
+            "both_connected": len(connected_users) >= 2,
+            "user1": call.user1_code,
+            "user2": call.user2_code
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get call status error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"통화 상태 조회 중 오류가 발생했습니다: {str(e)}"
+        )
+
+
 @router.post("/end-call/{call_id}")
 async def end_random_call(
     call_id: str,
@@ -412,6 +473,11 @@ async def end_random_call(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="이 통화에 대한 권한이 없습니다."
             )
+        
+        # 타이머 정리
+        from app.services.random_call_timer_service import random_call_timer_service
+        await random_call_timer_service.cancel_response_timer(call_id)
+        await random_call_timer_service.cancel_call_duration_timer(call_id)
         
         # 통화 상태 업데이트
         call.call_status = CallStatus.ENDED_BY_USER

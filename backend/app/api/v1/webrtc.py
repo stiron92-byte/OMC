@@ -2,6 +2,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPExce
 from fastapi.security import HTTPBearer
 from sqlalchemy.orm import Session
 from typing import Dict, Any
+from datetime import datetime
 import json
 import jwt
 import os
@@ -88,9 +89,10 @@ async def random_calls_websocket_endpoint(websocket: WebSocket, call_id: str, db
             await handle_random_call_webrtc_message(call_id, message, db)
             
     except WebSocketDisconnect:
+        logger.warning(f"WebSocket disconnected for call {call_id}")
         await websocket_manager.disconnect_random_call(call_id)
     except Exception as e:
-        print(f"Random call WebSocket error for call {call_id}: {e}")
+        logger.error(f"Random call WebSocket error for call {call_id}: {e}")
         await websocket_manager.disconnect_random_call(call_id)
 
 async def handle_webrtc_message(user_code: str, message: Dict[str, Any], db: Session):
@@ -301,7 +303,6 @@ async def join_matching_queue(user: Users = Depends(get_current_user), db: Sessi
     matching_service = MatchingService(db)
     
     # 나이 계산
-    from datetime import datetime
     age = datetime.now().year - user.birthdate.year
     if datetime.now().month < user.birthdate.month or (datetime.now().month == user.birthdate.month and datetime.now().day < user.birthdate.day):
         age -= 1
@@ -364,6 +365,7 @@ async def handle_random_call_join(call_id: str, message: Dict[str, Any], db: Ses
     from app.crud.random_calls import get_random_call
     from app.models.random_calls import CallStatus
     from app.services.janus_failover_service import janus_failover_service
+    from app.services.random_call_timer_service import random_call_timer_service
     
     # 랜덤통화 세션 확인
     random_call = get_random_call(db, call_id)
@@ -373,6 +375,8 @@ async def handle_random_call_join(call_id: str, message: Dict[str, Any], db: Ses
             "message": "Call not found"
         })
         return
+    
+    user_code = message.get("user_code")
     
     # Janus 세션 생성 및 룸 생성
     try:
@@ -396,6 +400,9 @@ async def handle_random_call_join(call_id: str, message: Dict[str, Any], db: Ses
         })
         await redis_client.expire(session_key, 3600)  # 1시간 TTL
         
+        # 사용자를 랜덤 통화에 추가
+        await websocket_manager.join_random_call(user_code, call_id)
+        
         # 통화 상태 업데이트
         random_call.call_status = CallStatus.SCHEDULED
         random_call.started_at = datetime.now()
@@ -406,8 +413,33 @@ async def handle_random_call_join(call_id: str, message: Dict[str, Any], db: Ses
             "call_id": call_id,
             "room_id": room_id,
             "janus_session_id": str(janus_service.session_id),
-            "janus_handle_id": room_result["handle_id"]
+            "janus_handle_id": room_result["handle_id"],
+            "user_code": user_code
         })
+        
+        # 양쪽 모두 연결되었는지 확인
+        connected_users = await websocket_manager.get_random_call_users(call_id)
+        if len(connected_users) >= 2:
+            # 1분 응답 타이머 취소
+            await random_call_timer_service.cancel_response_timer(call_id)
+            
+            # 5분 통화 타이머 시작
+            await random_call_timer_service.start_call_duration_timer(
+                call_id, 
+                random_call.user1_code, 
+                random_call.user2_code, 
+                db
+            )
+            
+            # 양쪽에 통화 시작 알림
+            await websocket_manager.send_to_random_call(call_id, {
+                "type": "call_started",
+                "message": "통화가 시작되었습니다. (5분 제한)",
+                "call_id": call_id,
+                "duration_limit": 300  # 5분
+            })
+            
+            print(f"Both users connected to random call {call_id}. Started 5-minute timer.")
         
     except Exception as e:
         print(f"Error joining random call {call_id}: {e}")

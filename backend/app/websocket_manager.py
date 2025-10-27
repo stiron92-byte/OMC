@@ -1,9 +1,12 @@
 import json
 import asyncio
+import logging
 from typing import Dict, Set, Optional
 from fastapi import WebSocket, WebSocketDisconnect
 from app.database import get_redis
 from app.services.redis_pubsub_service import redis_pubsub_service
+
+logger = logging.getLogger(__name__)
 
 class WebSocketManager:
     def __init__(self):
@@ -39,7 +42,7 @@ class WebSocketManager:
             # PubSub 리스너 시작
             await redis_pubsub_service.start_listener()
             self.pubsub_initialized = True
-            print("WebSocket Manager PubSub initialized")
+            logger.info("WebSocket Manager PubSub initialized")
     
     async def handle_websocket_broadcast(self, channel: str, data: Dict):
         """Redis PubSub으로부터 받은 WebSocket 브로드캐스트 메시지 처리"""
@@ -88,7 +91,7 @@ class WebSocketManager:
         # PubSub 초기화 (필요시)
         await self.initialize_pubsub()
         
-        print(f"User {user_id} connected to WebSocket")
+        logger.info(f"User {user_id} connected to WebSocket")
     
     async def disconnect(self, user_id: int):
         """WebSocket 연결 해제"""
@@ -115,16 +118,16 @@ class WebSocketManager:
             {"user_id": user_id}
         )
         
-        print(f"User {user_id} disconnected from WebSocket")
+        logger.info(f"User {user_id} disconnected from WebSocket")
     
     async def send_to_user(self, user_id: int, message: Dict):
         """특정 사용자에게 메시지 전송"""
         if user_id in self.active_connections:
             try:
                 await self.active_connections[user_id].send_text(json.dumps(message))
-                print(f"Message sent to user {user_id}: {message}")
+                logger.debug(f"Message sent to user {user_id}: {message}")
             except Exception as e:
-                print(f"Error sending message to user {user_id}: {e}")
+                logger.error(f"Error sending message to user {user_id}: {e}")
                 await self.disconnect(user_id)
         else:
             # 사용자가 현재 인스턴스에 없으면 Redis PubSub으로 브로드캐스트
@@ -163,7 +166,7 @@ class WebSocketManager:
             {"user_id": user_id}
         )
         
-        print(f"User {user_id} joined session {session_id}")
+        logger.info(f"User {user_id} joined session {session_id}")
     
     async def leave_session(self, user_id: int):
         """사용자를 세션에서 나가게 함"""
@@ -182,7 +185,7 @@ class WebSocketManager:
                 {"user_id": user_id}
             )
             
-            print(f"User {user_id} left session {session_id}")
+            logger.info(f"User {user_id} left session {session_id}")
     
     async def broadcast(self, message: Dict):
         """모든 연결된 사용자에게 메시지 전송"""
@@ -218,7 +221,7 @@ class WebSocketManager:
         redis_client = await self.get_redis()
         await redis_client.hset(f"random_call:{call_id}", "websocket_connected", "true")
         
-        print(f"Random call {call_id} connected to WebSocket")
+        logger.info(f"Random call {call_id} connected to WebSocket")
     
     async def disconnect_random_call(self, call_id: str):
         """랜덤통화용 WebSocket 연결 해제"""
@@ -231,11 +234,30 @@ class WebSocketManager:
         # Redis에서 연결 상태 삭제
         try:
             redis_client = await self.get_redis()
+            
+            # Janus 세션 정보 가져오기
+            janus_info = await redis_client.hgetall(f"random_call_janus:{call_id}")
+            
+            # Janus 세션 정리 (비정상 종료 시)
+            if janus_info:
+                try:
+                    from app.services.janus_failover_service import janus_failover_service
+                    janus_session_id = janus_info.get(b'janus_session_id') or janus_info.get('janus_session_id')
+                    if janus_session_id:
+                        if isinstance(janus_session_id, bytes):
+                            janus_session_id = janus_session_id.decode()
+                        # Janus 세션 정리는 자동으로 만료됨 (로깅만)
+                        logger.info(f"Janus session {janus_session_id} for call {call_id} will expire automatically")
+                except Exception as e:
+                    logger.warning(f"Error cleaning up Janus session for call {call_id}: {e}")
+            
             await redis_client.delete(f"random_call:{call_id}")
+            await redis_client.delete(f"random_call_janus:{call_id}")
+            await redis_client.delete(f"random_call_users:{call_id}")
         except Exception as e:
-            print(f"Error cleaning up Redis for random call {call_id}: {e}")
+            logger.error(f"Error cleaning up Redis for random call {call_id}: {e}")
         
-        print(f"Random call {call_id} disconnected from WebSocket")
+        logger.info(f"Random call {call_id} disconnected from WebSocket")
     
     async def send_to_random_call(self, call_id: str, message: Dict):
         """랜덤통화에 메시지 전송"""
@@ -244,7 +266,7 @@ class WebSocketManager:
             try:
                 await websocket.send_text(json.dumps(message))
             except Exception as e:
-                print(f"Error sending message to random call {call_id}: {e}")
+                logger.error(f"Error sending message to random call {call_id}: {e}")
                 await self.disconnect_random_call(call_id)
     
     async def join_random_call(self, user_code: str, call_id: str):
@@ -258,7 +280,7 @@ class WebSocketManager:
         redis_client = await self.get_redis()
         await redis_client.sadd(f"random_call_users:{call_id}", user_code)
         
-        print(f"User {user_code} joined random call {call_id}")
+        logger.info(f"User {user_code} joined random call {call_id}")
     
     async def leave_random_call(self, user_code: str, call_id: str):
         """사용자를 랜덤통화에서 나가게 함"""
@@ -272,9 +294,9 @@ class WebSocketManager:
             redis_client = await self.get_redis()
             await redis_client.srem(f"random_call_users:{call_id}", user_code)
         except Exception as e:
-            print(f"Error removing user from Redis for random call {call_id}: {e}")
+            logger.error(f"Error removing user from Redis for random call {call_id}: {e}")
         
-        print(f"User {user_code} left random call {call_id}")
+        logger.info(f"User {user_code} left random call {call_id}")
     
     async def get_random_call_users(self, call_id: str) -> Set[str]:
         """랜덤통화의 사용자 목록 반환"""
