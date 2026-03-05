@@ -49,7 +49,7 @@ class MatchingService:
             "age": user_data.get("age", 0),
             "gender": user_data.get("gender", ""),
             "location": user_data.get("location", ""),
-            "joined_at": datetime.now().isoformat(),
+            "joined_at": datetime.utcnow().isoformat(),
             "status": "waiting"
         })
         

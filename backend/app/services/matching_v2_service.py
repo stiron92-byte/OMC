@@ -584,7 +584,7 @@ class MatchingV2Service:
     async def _get_excluded_users(self, db: Session, user_code: str) -> List[str]:
         """제외할 사용자 목록 조회"""
         # 최근 30일 내 거절/실패한 매칭 히스토리 조회
-        cutoff_date = datetime.now() - timedelta(days=30)
+        cutoff_date = datetime.utcnow() - timedelta(days=30)
         
         # TODO: Redis에서 제외 사용자 목록 조회 로직 구현
         return []

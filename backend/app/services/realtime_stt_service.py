@@ -71,7 +71,7 @@ class RealtimeSTTService:
             self.active_streams[call_id] = {
                 "config": streaming_config,
                 "transcript": [],
-                "start_time": datetime.now(),
+                "start_time": datetime.utcnow(),
                 "user1_code": session_data.get("user1_code"),
                 "user2_code": session_data.get("user2_code"),
                 "is_active": True,
@@ -121,7 +121,7 @@ class RealtimeSTTService:
             await self.active_streams[call_id]["processing_queue"].put({
                 "audio_data": audio_data,
                 "speaker": speaker,
-                "timestamp": datetime.now()
+                "timestamp": datetime.utcnow()
             })
             
         except Exception as e:
@@ -293,7 +293,7 @@ class RealtimeSTTService:
                 "total_words": sum([entry["words"] for entry in transcript]),
                 "speaker_distribution": self._analyze_speaker_distribution(transcript),
                 "conversation_flow": self._analyze_conversation_flow(transcript),
-                "analyzed_at": datetime.now().isoformat()
+            "analyzed_at": datetime.utcnow().isoformat()
             }
             
             # TODO: 실제 감정 분석 및 주제 분석 API 호출
@@ -356,7 +356,7 @@ class RealtimeSTTService:
                 "total_entries": len(stream_info["transcript"]),
                 "total_words": stream_info["total_words"],
                 "start_time": stream_info["start_time"].isoformat(),
-                "duration_minutes": (datetime.now() - stream_info["start_time"]).total_seconds() / 60
+                "duration_minutes": (datetime.utcnow() - stream_info["start_time"]).total_seconds() / 60
             }
         
         return status

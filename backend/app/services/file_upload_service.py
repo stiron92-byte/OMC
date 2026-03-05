@@ -200,7 +200,7 @@ class FileUploadService:
             if self.storage_type != "local":
                 raise NotImplementedError("클라우드 저장소 정리는 아직 구현되지 않았습니다.")
             
-            cutoff_date = datetime.now().timestamp() - (days * 24 * 60 * 60)
+            cutoff_date = datetime.utcnow().timestamp() - (days * 24 * 60 * 60)
             deleted_count = 0
             
             for file_path in self.base_path.rglob("*"):

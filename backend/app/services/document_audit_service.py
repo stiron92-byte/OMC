@@ -65,7 +65,7 @@ class DocumentAuditService:
         상세 감사 로그 기록
         """
         try:
-            log_id = f"AUDIT_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+            log_id = f"AUDIT_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
             
             # 요청 해시 생성 (중복 요청 탐지용)
             request_hash = self._generate_request_hash(

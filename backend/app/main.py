@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from datetime import timedelta
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
@@ -17,6 +18,9 @@ from app.services.call_timeout_manager import call_timeout_manager
 from app.services.call_duration_manager import call_duration_manager
 from app.services.realtime_stt_service import realtime_stt_service
 from app.services.circuit_breaker import circuit_breaker_registry
+from app.services.logging_setup import init_logging, set_request_context, clear_request_context, new_request_id
+import os
+import requests
 
 from app.api.v1 import auth, users, matching, user_profiles, heart_transactions, webrtc, system_monitor, oneonone_matching, psychological_matching, survey, test_fcm, user_notifications
 from .routers import (
@@ -49,6 +53,29 @@ async def startup_event():
     logger = logging.getLogger(__name__)
     
     try:
+        # 로깅 초기화
+        init_logging()
+        # OpenTelemetry (optional, enabled via env OTEL_EXPORTER_OTLP_ENDPOINT)
+        try:
+            otlp_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+            if otlp_endpoint:
+                from opentelemetry import trace
+                from opentelemetry.sdk.resources import Resource
+                from opentelemetry.sdk.trace import TracerProvider
+                from opentelemetry.sdk.trace.export import BatchSpanProcessor
+                from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+                from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+                from opentelemetry.instrumentation.requests import RequestsInstrumentor
+                resource = Resource(attributes={"service.name": "omc-backend"})
+                provider = TracerProvider(resource=resource)
+                processor = BatchSpanProcessor(OTLPSpanExporter(endpoint=otlp_endpoint))
+                provider.add_span_processor(processor)
+                trace.set_tracer_provider(provider)
+                FastAPIInstrumentor.instrument_app(app)
+                RequestsInstrumentor().instrument()
+                logger.info("OpenTelemetry tracing initialized")
+        except Exception as e:
+            logger.warning(f"OpenTelemetry init skipped: {e}")
         # Janus Failover 서비스 초기화
         await janus_failover_service.initialize_default_instances()
         await janus_failover_service.health_check_all_instances()
@@ -69,6 +96,18 @@ async def startup_event():
     except Exception as e:
         logger.error(f"Error during startup: {e}")
 
+# HTTP 미들웨어: Request ID 및 사용자 컨텍스트 설정
+@app.middleware("http")
+async def request_context_middleware(request, call_next):
+    try:
+        rid = request.headers.get("X-Request-ID") or new_request_id()
+        # 사용자 컨텍스트는 인증 이후 내부 로거에서 갱신될 수 있음
+        set_request_context(rid, None)
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        return response
+    finally:
+        clear_request_context()
 # 애플리케이션 종료 이벤트
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -114,25 +153,41 @@ app.add_middleware(
 # 2. 주석 처리된 부분으로 처리해야 보안강화에 특화됨
 
 # CORS 설정 (프로덕션에서는 특정 도메인만 허용)
+_default_origins = [
+    "http://localhost:3000",
+    "https://localhost:3000", 
+    "http://127.0.0.1:3000",
+    "https://127.0.0.1:3000",
+    "https://omc249k.com",
+    "http://omc249k.com",
+    "https://www.omc249k.com",
+    "http://www.omc249k.com",
+]
+_env_origins = os.getenv("ALLOWED_ORIGINS")
+allow_origins = [o.strip() for o in _env_origins.split(",")] if _env_origins else _default_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "https://localhost:3000", 
-        "http://127.0.0.1:3000",
-        "https://127.0.0.1:3000",
-        "https://omc249k.com",
-        "http://omc249k.com",
-        "https://www.omc249k.com",
-        "http://www.omc249k.com",
-        # Cloudflare IP ranges for origin validation
-        "https://*.omc249k.com",
-        "http://*.omc249k.com"
-    ],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# HTTPS 강제 (프록시/터널 환경에서는 X-Forwarded-Proto 설정 필요)
+if os.getenv("ENFORCE_HTTPS", "false").lower() == "true":
+    app.add_middleware(HTTPSRedirectMiddleware)
+
+# 보안 헤더(HSTS) 추가 미들웨어
+@app.middleware("http")
+async def security_headers_middleware(request, call_next):
+    response = await call_next(request)
+    try:
+        hsts_max_age = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
+    except Exception:
+        hsts_max_age = 0
+    if hsts_max_age > 0:
+        response.headers["Strict-Transport-Security"] = f"max-age={hsts_max_age}; includeSubDomains; preload"
+    return response
 
 # API 라우터 등록
 app.include_router(auth.router, prefix="/api/v1", tags=["인증"])
@@ -220,12 +275,36 @@ async def health_check():
         db = next(get_db())
         db.execute(text("SELECT 1"))
         db.close()
+        # Redis 연결 확인
+        try:
+            from app.database import get_redis
+            redis = await get_redis()
+            await redis.ping()
+            redis_ok = True
+        except Exception as e:
+            redis_ok = False
+            logger.warning(f"Redis ping failed: {e}")
+        # Janus HTTP 인터페이스 확인(선택)
+        janus_ok = None
+        try:
+            janus_url = os.getenv("JANUS_URL", "http://janus:8088")
+            # Janus Gateway expects POST to /janus; GET may be 405; just attempt reachability
+            r = requests.get(janus_url, timeout=1.5)
+            janus_ok = r.status_code < 500
+        except Exception as e:
+            janus_ok = False
+            logger.warning(f"Janus check failed: {e}")
         
         logger.info("Health check passed")
         return {
             "status": "healthy",
             "timestamp": datetime.utcnow().isoformat(),
-            "version": "1.0.0"
+            "version": "1.0.0",
+            "dependencies": {
+                "db": True,
+                "redis": redis_ok,
+                "janus_http": janus_ok
+            }
         }
     except Exception as e:
         logger.error(f"Health check failed: {e}")
@@ -233,6 +312,16 @@ async def health_check():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Service unhealthy: {str(e)}"
         )
+
+# Prometheus metrics endpoint
+try:
+    from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
+
+    @app.get("/metrics")
+    async def metrics():
+        return FastAPI.responses.Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+except Exception:
+    pass
 
 # 커스텀 Swagger UI 설정
 def custom_openapi():

@@ -74,7 +74,7 @@ class EnhancedMatchingService:
             logger.info(f"[ENHANCED_MATCHING] [STEP 2] Found {len(candidates)} candidates: {candidates}")
 
             # 3. 세션 생성
-            matching_id = f"MATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+            matching_id = f"MATCH_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
             candidate_codes = [c['candidate_code'] for c in candidates]
             logger.info(f"[ENHANCED_MATCHING] [STEP 3] Creating enhanced matching session with matching_id: {matching_id}, candidates: {candidate_codes}")
             session_result = await self._create_enhanced_matching_session(
@@ -131,7 +131,7 @@ class EnhancedMatchingService:
             # 응답 기록
             session_data["candidate_responses"][candidate_code] = {
                 "response": response,
-                "responded_at": datetime.now().isoformat()
+                "responded_at": datetime.utcnow().isoformat()
             }
             
             # 수락한 경우 accepted_queue에 추가
@@ -141,7 +141,7 @@ class EnhancedMatchingService:
                 # 피요청자가 수락하면 candidate_accepted 상태로 변경
                 session_data["status"] = "candidate_accepted"  # 후보자 수락 대기 상태
                 session_data["accepted_candidate_code"] = candidate_code  # 수락한 후보자 코드
-                session_data["candidate_accepted_at"] = datetime.now().isoformat()
+                session_data["candidate_accepted_at"] = datetime.utcnow().isoformat()
                 
                 # 데이터베이스 상태 업데이트
                 await self._update_session_status_in_database(matching_id, "candidate_accepted", candidate_code, db)
@@ -186,7 +186,7 @@ class EnhancedMatchingService:
                 # 요청자가 승인하면 매칭 성사
                 session_data["status"] = "waiting_place_selection"  # 장소 선택 대기 상태
                 session_data["matched_user_code"] = target_candidate_code
-                session_data["matched_at"] = datetime.now().isoformat()
+                session_data["matched_at"] = datetime.utcnow().isoformat()
                 
                 # 데이터베이스 상태 업데이트
                 await self._update_session_status_in_database(matching_id, "waiting_place_selection", target_candidate_code, db)
@@ -208,7 +208,7 @@ class EnhancedMatchingService:
                 # 더 이상 수락자가 없으면 매칭 실패
                 if not session_data["accepted_queue"]:
                     session_data["status"] = "failed"
-                    session_data["failed_at"] = datetime.now().isoformat()
+                    session_data["failed_at"] = datetime.utcnow().isoformat()
                     
                     # 요청자에게 실패 알림
                     await self._send_matching_failed_notification(db, requester_code, matching_id)
@@ -271,7 +271,7 @@ class EnhancedMatchingService:
             
             # 상태를 장소 제안 완료로 변경
             session_data["status"] = "waiting_final_selection"  # 최종 선택 대기 상태
-            session_data["places_proposed_at"] = datetime.now().isoformat()
+            session_data["places_proposed_at"] = datetime.utcnow().isoformat()
             await redis_client.setex(session_key, self.response_timeout, json.dumps(session_data))
             
             # 요청자에게 장소 제안 알림
@@ -315,7 +315,7 @@ class EnhancedMatchingService:
             
             # 매칭 상태를 완료로 변경
             session_data["status"] = "completed"
-            session_data["completed_at"] = datetime.now().isoformat()
+            session_data["completed_at"] = datetime.utcnow().isoformat()
             
             # 최종 장소 정보 업데이트
             if final_place_id and final_date and final_time:
@@ -333,7 +333,7 @@ class EnhancedMatchingService:
             ).first()
             if wallet and wallet.heart_balance >= 1:
                 wallet.heart_balance -= 1
-                wallet.updated_at = datetime.now()
+                wallet.updated_at = datetime.utcnow()
             
             # RDB 상태 업데이트 (중요!)
             await self._update_session_status_in_database(matching_id, "completed", session_data.get("matched_user_code"), db)
@@ -682,7 +682,7 @@ class EnhancedMatchingService:
                 user_code=user_code,
                 other_user_code=other_user_code,
                 result=result,
-                attempted_at=datetime.now()
+                attempted_at=datetime.utcnow()
             )
             db.add(history)
             db.commit()
@@ -705,8 +705,8 @@ class EnhancedMatchingService:
                 "candidate_responses": {},
                 "accepted_queue": [],
                 "current_match_candidate": None,
-                "created_at": datetime.now().isoformat(),
-                "expires_at": (datetime.now() + timedelta(hours=72)).isoformat()
+                "created_at": datetime.utcnow().isoformat(),
+                "expires_at": (datetime.utcnow() + timedelta(hours=72)).isoformat()
             }
             
             session_key = f"enhanced_matching_session:{matching_id}"
@@ -753,7 +753,7 @@ class EnhancedMatchingService:
                 requester_code=requester_code,
                 status="pending",
                 candidates=json.dumps(candidate_codes),
-                expires_at=datetime.now() + timedelta(hours=72)
+                expires_at=datetime.utcnow() + timedelta(hours=72)
             )
             db.add(session)
             db.commit()
@@ -777,9 +777,9 @@ class EnhancedMatchingService:
                     session.status = status
                     if matched_user_code:
                         session.matched_user_code = matched_user_code
-                        session.matched_at = datetime.now()
+                        session.matched_at = datetime.utcnow()
                     if status == "completed":
-                        session.completed_at = datetime.now()
+                        session.completed_at = datetime.utcnow()
                     
                     db.commit()
                     logger.info(f"RDB 상태 업데이트 완료: {matching_id} -> {status}")

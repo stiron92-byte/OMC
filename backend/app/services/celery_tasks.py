@@ -11,16 +11,21 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Any, Optional
 from celery import Celery
+import redis as redis_sync
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models.user_documents import UserDocuments, DocumentVerificationLog, DocumentStatus
 from app.services.document_verification_service import document_verification_service
+from app.models.random_calls import RandomCalls, CallStatus
+from app.websocket_manager import websocket_manager
+from app.database import get_redis
 
-# Celery 설정
+# Celery 설정 (도커/로컬 모두 동작하도록 REDIS_URL 사용)
+REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
 celery_app = Celery(
     'document_verification',
-    broker='redis://localhost:6379/0',
-    backend='redis://localhost:6379/0'
+    broker=REDIS_URL,
+    backend=REDIS_URL
 )
 
 # Celery 설정
@@ -38,6 +43,10 @@ celery_app.conf.update(
         'cleanup-old-files': {
             'task': 'app.services.celery_tasks.cleanup_old_files',
             'schedule': 86400.0,  # 24시간마다 실행
+        },
+        'random-call-housekeeping': {
+            'task': 'app.services.celery_tasks.random_call_housekeeping',
+            'schedule': 300.0,  # 5분마다 실행
         },
     },
 )
@@ -75,7 +84,7 @@ def delete_document_file(self, document_id: str, file_path: str, delay_seconds: 
                 
                 # 로그 기록
                 log_record = DocumentVerificationLog(
-                    log_id=f"LOG_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{document_id}",
+                    log_id=f"LOG_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{document_id}",
                     user_code=document.user_code,
                     document_id=document_id,
                     action="FILE_DELETED",
@@ -137,7 +146,7 @@ def cleanup_expired_documents():
                     
                     # 로그 기록
                     log_record = DocumentVerificationLog(
-                        log_id=f"LOG_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{document.document_id}",
+                        log_id=f"LOG_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{document.document_id}",
                         user_code=document.user_code,
                         document_id=document.document_id,
                         action="EXPIRED_CLEANUP",
@@ -399,3 +408,176 @@ def schedule_verification_processing(document_id: str, delay_seconds: int = 0):
         args=[document_id],
         countdown=delay_seconds
     ) 
+
+# =============================================================================
+# Random Call - Distributed Timers
+# =============================================================================
+
+@celery_app.task
+def random_call_response_timeout(call_id: str, user1_code: str, user2_code: str):
+    """1분 응답 대기 타임아웃: 양측 미연결 시 취소 및 재매칭."""
+    try:
+        db = SessionLocal()
+        try:
+            # 연결 상태 확인 (Redis set)
+            redis = celery_app.loop.run_until_complete(get_redis()) if hasattr(celery_app, 'loop') else None
+            # Fallback 동기 접근은 지원 안되므로 skip; 연결 수는 DB/websocket_manager로 판단
+            connected = set()
+            try:
+                # best-effort: websocket_manager holds in-memory map; cross-process may be inaccurate
+                connected = celery_app.loop.run_until_complete(websocket_manager.get_random_call_users(call_id)) if hasattr(celery_app, 'loop') else set()
+            except Exception:
+                pass
+
+            if len(connected) < 2:
+                # DB 상태 업데이트
+                call = db.query(RandomCalls).filter(RandomCalls.call_id == call_id).first()
+                if call:
+                    call.call_status = CallStatus.ENDED_BY_USER
+                    call.ended_at = datetime.utcnow()
+                    call.ended_by_user_code = None
+                    db.commit()
+
+                # 연결 종료 및 Redis 정리
+                try:
+                    celery_app.loop.run_until_complete(websocket_manager.disconnect_random_call(call_id)) if hasattr(celery_app, 'loop') else None
+                except Exception:
+                    pass
+
+                try:
+                    r = celery_app.loop.run_until_complete(get_redis()) if hasattr(celery_app, 'loop') else None
+                    if r:
+                        celery_app.loop.run_until_complete(r.delete(f"random_call_users:{call_id}"))
+                        celery_app.loop.run_until_complete(r.delete(f"random_call_janus:{call_id}"))
+                        celery_app.loop.run_until_complete(r.delete(f"random_call_session:{call_id}"))
+                except Exception:
+                    pass
+
+        finally:
+            db.close()
+    except Exception as e:
+        logger.error(f"random_call_response_timeout failed: {e}")
+
+
+@celery_app.task
+def random_call_auto_end(call_id: str):
+    """5분 자동 종료: 통화 완료 처리."""
+    try:
+        db = SessionLocal()
+        try:
+            call = db.query(RandomCalls).filter(RandomCalls.call_id == call_id).first()
+            if call:
+                call.call_status = CallStatus.COMPLETED
+                call.ended_at = datetime.utcnow()
+                call.ended_by_user_code = None
+                db.commit()
+
+            # 알림 전송
+            try:
+                celery_app.loop.run_until_complete(websocket_manager.send_to_random_call(call_id, {
+                    "type": "call_ended",
+                    "message": "통화 시간이 종료되었습니다. (5분)",
+                    "reason": "time_limit",
+                    "ended_by": "system"
+                })) if hasattr(celery_app, 'loop') else None
+                celery_app.loop.run_until_complete(websocket_manager.disconnect_random_call(call_id)) if hasattr(celery_app, 'loop') else None
+            except Exception:
+                pass
+
+            try:
+                r = celery_app.loop.run_until_complete(get_redis()) if hasattr(celery_app, 'loop') else None
+                if r:
+                    celery_app.loop.run_until_complete(r.delete(f"random_call_users:{call_id}"))
+                    celery_app.loop.run_until_complete(r.delete(f"random_call_janus:{call_id}"))
+                    celery_app.loop.run_until_complete(r.delete(f"random_call_session:{call_id}"))
+            except Exception:
+                pass
+
+        finally:
+            db.close()
+    except Exception as e:
+        logger.error(f"random_call_auto_end failed: {e}")
+
+
+def schedule_random_call_response_timeout(call_id: str, user1_code: str, user2_code: str, delay_seconds: int = 60):
+    try:
+        default_delay = int(os.getenv("RANDOM_CALL_RESPONSE_TIMEOUT_SECONDS", "60"))
+    except Exception:
+        default_delay = 60
+    countdown = delay_seconds if delay_seconds is not None else default_delay
+    random_call_response_timeout.apply_async(args=[call_id, user1_code, user2_code], countdown=countdown)
+
+
+def schedule_random_call_auto_end(call_id: str, delay_seconds: int = 300):
+    try:
+        default_delay = int(os.getenv("RANDOM_CALL_DURATION_LIMIT_SECONDS", "300"))
+    except Exception:
+        default_delay = 300
+    countdown = delay_seconds if delay_seconds is not None else default_delay
+    random_call_auto_end.apply_async(args=[call_id], countdown=countdown)
+
+
+@celery_app.task
+def random_call_compensate(call_id: str):
+    """보상 정리 태스크: 불일치 상태 정리 및 안전 종료."""
+    try:
+        db = SessionLocal()
+        try:
+            call = db.query(RandomCalls).filter(RandomCalls.call_id == call_id).first()
+            if call and call.call_status == CallStatus.SCHEDULED:
+                call.call_status = CallStatus.ENDED_BY_USER
+                call.ended_at = datetime.utcnow()
+                call.ended_by_user_code = None
+                db.commit()
+
+            # WS 및 Redis 정리
+            try:
+                celery_app.loop.run_until_complete(websocket_manager.disconnect_random_call(call_id)) if hasattr(celery_app, 'loop') else None
+            except Exception:
+                pass
+            try:
+                r = celery_app.loop.run_until_complete(get_redis()) if hasattr(celery_app, 'loop') else None
+                if r:
+                    celery_app.loop.run_until_complete(r.delete(f"random_call_users:{call_id}"))
+                    celery_app.loop.run_until_complete(r.delete(f"random_call_janus:{call_id}"))
+                    celery_app.loop.run_until_complete(r.delete(f"random_call_session:{call_id}"))
+            except Exception:
+                pass
+        finally:
+            db.close()
+    except Exception as e:
+        logger.error(f"random_call_compensate failed: {e}")
+
+
+def schedule_random_call_compensation(call_id: str, delay_seconds: int = 0):
+    random_call_compensate.apply_async(args=[call_id], countdown=delay_seconds)
+
+
+@celery_app.task
+def random_call_housekeeping():
+    """
+    랜덤통화 하우스키핑:
+    - TTL 없는 세션 키 정리
+    - 대기열 Gauge 갱신
+    """
+    try:
+        r = redis_sync.from_url(os.getenv('REDIS_URL', 'redis://localhost:6379/0'))
+        # Clean sessions without TTL
+        cleaned = 0
+        for prefix in ("random_call_session:", "random_call_janus:"):
+            for key in r.scan_iter(f"{prefix}*"):
+                ttl = r.ttl(key)
+                if ttl == -1:  # no expiry
+                    r.delete(key)
+                    cleaned += 1
+        # Gauge update
+        try:
+            from app.services.metrics import random_call_waiting_users
+            qlen = r.llen("random_call_queue")
+            random_call_waiting_users.set(qlen)
+        except Exception:
+            pass
+        return {"success": True, "cleaned": cleaned}
+    except Exception as e:
+        logger.error(f"random_call_housekeeping failed: {e}")
+        return {"success": False, "error": str(e)}

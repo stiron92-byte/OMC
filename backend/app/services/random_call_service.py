@@ -16,6 +16,11 @@ from app.models.random_calls import RandomCalls, CallStatus, NextAction
 from app.services.janus_failover_service import janus_failover_service
 from app.services.redis_pubsub_service import redis_pubsub_service
 import logging
+from app.services.metrics import (
+    random_call_matches_created,
+    random_call_waiting_users,
+)
+from app.services.logging_setup import set_call_context, clear_call_context
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +31,19 @@ class RandomCallService:
         self.matching_time = time(20, 0)  # 오후 8시 (config로 관리 가능)
         self.max_wait_time = 300  # 5분 대기
         self._cache_ttl = 3600  # 1시간 캐시
+        # Lua script for atomic gender pair pop
+        self._lua_pop_pair = """
+        local male_q = KEYS[1]
+        local female_q = KEYS[2]
+        local male = redis.call('RPOP', male_q)
+        if not male then return {false, false} end
+        local female = redis.call('RPOP', female_q)
+        if not female then
+            redis.call('RPUSH', male_q, male)
+            return {false, false}
+        end
+        return {male, female}
+        """
 
     # ============================================================================
     # Redis 연결 관리
@@ -49,9 +67,14 @@ class RandomCallService:
 
     async def create_random_call_session(self, user1_code: str, user2_code: str, db: Session) -> Dict[str, Any]:
         """랜덤 통화 세션 생성 (random_calls 테이블용) - WebRTC 연동"""
-        call_id = f"RC_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+        call_id = f"RC_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
         
         try:
+            # 로깅 컨텍스트 설정
+            try:
+                set_call_context(call_id, None)
+            except Exception:
+                pass
             # Janus 세션 생성 (WebRTC 연결용)
             janus_service = await janus_failover_service.create_session_with_failover()
             if not janus_service:
@@ -81,8 +104,9 @@ class RandomCallService:
                 "call_id": call_id,
                 "user1_code": user1_code,
                 "user2_code": user2_code,
-                "status": "scheduled",
-                "created_at": datetime.now().isoformat(),
+                "status": "matched",
+                "created_at": datetime.utcnow().isoformat(),
+                "updated_at": datetime.utcnow().isoformat(),
                 "janus_session_id": str(janus_service.session_id),
                 "janus_handle_id": room_result["handle_id"],
                 "room_id": str(room_id)
@@ -118,8 +142,8 @@ class RandomCallService:
                 "call_id": call_id,
                 "user1_code": user1_code,
                 "user2_code": user2_code,
-                "status": "scheduled",
-                "created_at": datetime.now().isoformat(),
+                "status": "matched",
+                "created_at": datetime.utcnow().isoformat(),
                 "janus_session_id": str(janus_service.session_id),
                 "janus_handle_id": room_result["handle_id"],
                 "room_id": room_id,
@@ -129,6 +153,11 @@ class RandomCallService:
         except Exception as e:
             logger.error(f"Error creating random call session: {e}")
             raise e
+        finally:
+            try:
+                clear_call_context()
+            except Exception:
+                pass
 
     async def add_user_to_random_queue(self, user_code: str, user_data: Dict[str, Any]):
         """사용자를 랜덤 통화 대기열에 추가"""
@@ -141,15 +170,28 @@ class RandomCallService:
             "name": user_data.get("name", ""),
             "age": user_data.get("age", 0),
             "gender": user_data.get("gender", ""),
-            "joined_at": datetime.now().isoformat(),
+            "joined_at": datetime.utcnow().isoformat(),
             "status": "waiting"
         })
         await redis_client.expire(user_key, self._cache_ttl)
         
-        # 대기열에 추가
+        # 대기열에 추가 (호환 큐)
         await redis_client.lpush("random_call_queue", user_code)
+        # 성별 큐에도 추가 (원자적 매칭용)
+        try:
+            gender = str(user_data.get("gender", "")).lower()
+            if gender in ("male", "female"):
+                await redis_client.lpush(f"random_queue:{gender}", user_code)
+        except Exception:
+            pass
         
         logger.info(f"User {user_code} added to random call queue")
+        try:
+            # best-effort gauge adjust
+            queue_len = await redis_client.llen("random_call_queue")
+            random_call_waiting_users.set(queue_len)
+        except Exception:
+            pass
 
     async def get_waiting_random_users(self) -> List[Dict[str, Any]]:
         """랜덤 통화 대기 중인 사용자 목록 조회"""
@@ -179,55 +221,51 @@ class RandomCallService:
         return waiting_users
 
     async def match_random_users(self, db: Session) -> List[Dict[str, Any]]:
-        """랜덤 통화 사용자 매칭 실행 - 성별 매칭 강화 (남자-여자만)"""
+        """랜덤 통화 사용자 매칭 실행 - 성별 매칭 강화 (남자-여자만)
+        - 성별 큐 기반 원자 pop(Lua) 사용
+        - 구 대기열은 호환을 위해 유지
+        """
         logger.info("=" * 70)
         logger.info("🎯 match_random_users 함수 호출됨!")
         logger.info("=" * 70)
         
         redis_client = await self.get_redis()
         
-        # 대기 중인 사용자 가져오기
-        waiting_users = await self.get_waiting_random_users()
-        logger.info(f"📋 대기 중인 사용자 수: {len(waiting_users)}")
-
-        if len(waiting_users) < 2:
-            logger.info(f"Not enough users for random matching. Waiting: {len(waiting_users)}")
-            return []
-        
-        # 성별별로 사용자 분류
-        male_users = []
-        female_users = []
-        
-        for user in waiting_users:
-            gender = user.get("gender", "").lower()
-            if gender == "male":
-                male_users.append(user)
-            elif gender == "female":
-                female_users.append(user)
-            else:
-                logger.warning(f"Unknown gender for user {user.get('user_code')}: {gender}")
-        
-        logger.info(f"Random call gender distribution - Male: {len(male_users)}, Female: {len(female_users)}")
-        
-        # 남자와 여자가 모두 있어야 매칭 가능
-        if len(male_users) == 0 or len(female_users) == 0:
-            logger.info(f"Cannot match random calls - need both male and female users. Male: {len(male_users)}, Female: {len(female_users)}")
-            return []
-        
         matched_pairs = []
         
-        # 남자-여자 매칭 로직
-        while len(male_users) > 0 and len(female_users) > 0:
-            user1 = male_users.pop(0)  # 남자
-            user2 = female_users.pop(0)  # 여자
+        # 성별 큐에서 원자적으로 페어 팝
+        while True:
+            try:
+                res = await redis_client.eval(self._lua_pop_pair, 2, "random_queue:male", "random_queue:female")
+            except Exception as e:
+                logger.warning(f"Lua pop failed: {e}")
+                break
+            if not res or res[0] == False or res[1] == False:
+                break
+            user1_code = res[0].decode() if isinstance(res[0], (bytes, bytearray)) else res[0]
+            user2_code = res[1].decode() if isinstance(res[1], (bytes, bytearray)) else res[1]
+            # 사용자 정보 로드
+            u1_hash = await redis_client.hgetall(f"random_user:{user1_code}")
+            u2_hash = await redis_client.hgetall(f"random_user:{user2_code}")
+            def _conv(h):
+                if not h:
+                    return None
+                out = {}
+                for k, v in h.items():
+                    kk = k.decode() if isinstance(k, (bytes, bytearray)) else k
+                    vv = v.decode() if isinstance(v, (bytes, bytearray)) else v
+                    out[kk] = vv
+                return out
+            user1 = _conv(u1_hash) or {"user_code": user1_code, "gender": "male"}
+            user2 = _conv(u2_hash) or {"user_code": user2_code, "gender": "female"}
             
             try:
-                logger.info(f"🚀 Creating random call session for {user1['user_code']} and {user2['user_code']}")
+                logger.info(f"🚀 Creating random call session for {user1_code} and {user2_code}")
                 
                 # 랜덤 통화용 세션 생성
                 session_data = await self.create_random_call_session(
-                    user1["user_code"], 
-                    user2["user_code"], 
+                    user1_code, 
+                    user2_code, 
                     db
                 )
                 
@@ -242,19 +280,46 @@ class RandomCallService:
                 # 응답 대기 타이머 시작 (60초)
                 call_id = session_data.get("call_id")
                 logger.info(f"🔥 STARTING RESPONSE TIMER for call {call_id}")
-                from app.services.random_call_timer_service import random_call_timer_service
-                await random_call_timer_service.start_response_timer(call_id, user1["user_code"], user2["user_code"], db)
+                from app.services.celery_tasks import schedule_random_call_response_timeout
+                # Use default env-configured timeout
+                schedule_random_call_response_timeout(call_id, user1_code, user2_code, delay_seconds=None)
                 logger.info(f"✅ RESPONSE TIMER STARTED for call {call_id}")
                 
-                # 대기열에서 제거
-                await redis_client.lrem("random_call_queue", 1, user1["user_code"])
-                await redis_client.lrem("random_call_queue", 1, user2["user_code"])
+                # 사용자 대기 시간 측정(두 사용자의 joined_at 기준)
+                try:
+                    from datetime import datetime, timezone
+                    from app.services.metrics import random_call_wait_time_seconds
+                    def _parse_iso(s: str):
+                        try:
+                            return datetime.fromisoformat(s)
+                        except Exception:
+                            return None
+                    now = datetime.utcnow()
+                    for u in (user1, user2):
+                        joined = _parse_iso(u.get("joined_at"))
+                        if joined is not None:
+                            delta = (now - joined).total_seconds()
+                            if delta >= 0:
+                                random_call_wait_time_seconds.observe(delta)
+                except Exception:
+                    pass
+
+                # 구 대기열에서 제거(호환)
+                await redis_client.lrem("random_call_queue", 1, user1_code)
+                await redis_client.lrem("random_call_queue", 1, user2_code)
                 
                 # 사용자 정보 삭제
-                await redis_client.delete(f"random_user:{user1['user_code']}")
-                await redis_client.delete(f"random_user:{user2['user_code']}")
+                await redis_client.delete(f"random_user:{user1_code}")
+                await redis_client.delete(f"random_user:{user2_code}")
                 
-                logger.info(f"Random call matched: {user1['user_code']} <-> {user2['user_code']}")
+                logger.info(f"Random call matched: {user1_code} <-> {user2_code}")
+                try:
+                    random_call_matches_created.inc()
+                    # update gauge
+                    queue_len = await redis_client.llen("random_call_queue")
+                    random_call_waiting_users.set(queue_len)
+                except Exception:
+                    pass
                 
             except Exception as e:
                 logger.error(f"❌ ERROR creating random call session for {user1['user_code']} and {user2['user_code']}: {e}")
@@ -271,6 +336,17 @@ class RandomCallService:
         
         # 대기열에서 제거
         await redis_client.lrem("random_call_queue", 1, user_code)
+        # 성별 큐에서도 제거
+        try:
+            user_hash = await redis_client.hgetall(f"random_user:{user_code}")
+            g = user_hash.get(b"gender") or user_hash.get("gender")
+            if g:
+                gender = g.decode() if isinstance(g, (bytes, bytearray)) else str(g)
+                gender = gender.lower()
+                if gender in ("male", "female"):
+                    await redis_client.lrem(f"random_queue:{gender}", 1, user_code)
+        except Exception:
+            pass
         
         # 사용자 정보 삭제
         await redis_client.delete(f"random_user:{user_code}")

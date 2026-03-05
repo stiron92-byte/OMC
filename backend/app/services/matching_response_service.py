@@ -34,8 +34,8 @@ class MatchingResponseService:
             "matching_id": matching_id,
             "user_codes": user_codes,
             "matching_data": matching_data,
-            "created_at": datetime.now().isoformat(),
-            "expires_at": (datetime.now() + timedelta(hours=24)).isoformat(),
+            "created_at": datetime.utcnow().isoformat(),
+            "expires_at": (datetime.utcnow() + timedelta(hours=24)).isoformat(),
             "responses": {},
             "status": "pending"  # pending, completed, timeout
         }
@@ -82,7 +82,7 @@ class MatchingResponseService:
         # 응답 기록
         session_data["responses"][user_code] = {
             "response": response,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": datetime.utcnow().isoformat()
         }
 
         # DB에 응답 기록 저장
@@ -90,7 +90,7 @@ class MatchingResponseService:
             user_code=user_code,
             matched_user_code=session_data["matching_data"].get("partner_code", ""),
             decision=response,
-            decided_at=datetime.now()
+            decided_at=datetime.utcnow()
         )
         db.add(decision_data)
         db.commit()
@@ -207,7 +207,7 @@ class MatchingResponseService:
             
             # 만료 시간 확인
             expires_at = datetime.fromisoformat(session_data["expires_at"])
-            if datetime.now() > expires_at and session_data["status"] == "pending":
+            if datetime.utcnow() > expires_at and session_data["status"] == "pending":
                 # 타임아웃 처리
                 session_data["status"] = "timeout"
                 session_data["result"] = "timeout"
@@ -228,7 +228,7 @@ class MatchingResponseService:
                 timeout_sessions.append({
                     "matching_id": session_data["matching_id"],
                     "user_codes": session_data["user_codes"],
-                    "timeout_at": datetime.now().isoformat()
+                    "timeout_at": datetime.utcnow().isoformat()
                 })
                 
                 logger.info(f"Matching {session_data['matching_id']} timed out")

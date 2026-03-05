@@ -16,7 +16,7 @@ class NextAction(enum.Enum):
 class RandomCalls(Base):
     __tablename__ = "random_calls"
 
-    call_id = Column(String(20), primary_key=True, index=True)
+    call_id = Column(String(64), primary_key=True, index=True)
     user1_code = Column(String(8), ForeignKey("users.user_code"), nullable=False)
     user2_code = Column(String(8), ForeignKey("users.user_code"), nullable=False)
     scheduled_time = Column(DateTime, nullable=False)

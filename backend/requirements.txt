@@ -26,6 +26,12 @@ pyfcm
 google-auth
 google-cloud-speech==2.24.1
 requests
+prometheus-client==0.17.1
+python-json-logger==2.0.7
+opentelemetry-sdk==1.26.0
+opentelemetry-exporter-otlp==1.26.0
+opentelemetry-instrumentation-fastapi==0.47b0
+opentelemetry-instrumentation-requests==0.47b0
 
 # 서류 검증 시스템 의존성
 celery==5.3.4

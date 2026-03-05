@@ -62,7 +62,7 @@ class CallQualityMonitor:
                 "call_id": call_id,
                 "user1_code": session_data.get("user1_code"),
                 "user2_code": session_data.get("user2_code"),
-                "start_time": datetime.now(),
+                "start_time": datetime.utcnow(),
                 "is_active": True,
                 "monitoring_interval": 5,  # 5초마다 체크
                 "quality_alerts": [],
@@ -139,7 +139,7 @@ class CallQualityMonitor:
             quality_request = {
                 "type": "quality_metrics_request",
                 "call_id": call_id,
-                "timestamp": datetime.now().isoformat()
+                "timestamp": datetime.utcnow().isoformat()
             }
             
             # 클라이언트에게 요청 전송
@@ -155,7 +155,7 @@ class CallQualityMonitor:
                 
                 # QualityMetrics 객체 생성
                 metrics = QualityMetrics(
-                    timestamp=datetime.now(),
+                    timestamp=datetime.utcnow(),
                     call_id=call_id,
                     user_code=user_code,
                     rtt=data.get("rtt", 0),
@@ -316,7 +316,7 @@ class CallQualityMonitor:
                     "call_id": call_id,
                     "alerts": critical_alerts,
                     "suggestion": "네트워크 상태를 확인하고 다른 앱을 종료해보세요.",
-                    "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.utcnow().isoformat()
                 }
                 
                 await websocket_manager.send_to_user(user_code, quality_warning)
@@ -345,7 +345,7 @@ class CallQualityMonitor:
                         "target": "both_users",
                         "reason": "poor_quality",
                         "new_audio_bitrate": 32000,  # 32kbps로 감소
-                        "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.utcnow().isoformat()
                     }
                     adjustments.append(adjustment)
                     
@@ -355,7 +355,7 @@ class CallQualityMonitor:
                         "target": "both_users", 
                         "reason": "fair_quality",
                         "codec_preference": "opus",
-                        "timestamp": datetime.now().isoformat()
+                    "timestamp": datetime.utcnow().isoformat()
                     }
                     adjustments.append(adjustment)
             
@@ -444,7 +444,7 @@ class CallQualityMonitor:
                 "user_statistics": user_stats,
                 "total_alerts": len(self.active_monitors.get(call_id, {}).get("quality_alerts", [])),
                 "total_adjustments": len(self.active_monitors.get(call_id, {}).get("adaptive_adjustments", [])),
-                "generated_at": datetime.now().isoformat()
+                "generated_at": datetime.utcnow().isoformat()
             }
             
             # DB에 저장 (실제로는 call_reports 테이블 등에 저장)
@@ -478,7 +478,7 @@ class CallQualityMonitor:
         for call_id, monitor_info in self.active_monitors.items():
             status["monitors"][call_id] = {
                 "is_active": monitor_info["is_active"],
-                "duration_minutes": (datetime.now() - monitor_info["start_time"]).total_seconds() / 60,
+                "duration_minutes": (datetime.utcnow() - monitor_info["start_time"]).total_seconds() / 60,
                 "total_alerts": len(monitor_info["quality_alerts"]),
                 "total_adjustments": len(monitor_info["adaptive_adjustments"])
             }

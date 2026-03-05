@@ -218,7 +218,7 @@ async def get_raw_logs(
                 
             except Exception as e:
                 logs = f"Docker 로그 읽기 오류: {str(e)}\n"
-                logs += f"현재 시간: {datetime.now()}\n"
+                logs += f"현재 시간: {datetime.utcnow().isoformat()}Z\n"
         elif service == "mariadb":
             # 컨테이너 내부의 Docker MariaDB 로그 파일에서 읽기
             try:
@@ -245,7 +245,7 @@ async def get_raw_logs(
                 
             except Exception as e:
                 logs = f"Docker 로그 읽기 오류: {str(e)}\n"
-                logs += f"현재 시간: {datetime.now()}\n"
+                logs += f"현재 시간: {datetime.utcnow().isoformat()}Z\n"
                 
         elif service == "mongodb":
             # 컨테이너 내부의 Docker MongoDB 로그 파일에서 읽기
@@ -273,7 +273,7 @@ async def get_raw_logs(
                 
             except Exception as e:
                 logs = f"Docker 로그 읽기 오류: {str(e)}\n"
-                logs += f"현재 시간: {datetime.now()}\n"
+                logs += f"현재 시간: {datetime.utcnow().isoformat()}Z\n"
             
         elif service == "redis":
             # 컨테이너 내부의 Docker Redis 로그 파일에서 읽기
@@ -407,6 +407,6 @@ async def get_system_status():
     except Exception as e:
         return {
             "status": "offline",
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.utcnow().isoformat() + "Z",
             "error": str(e)
         }

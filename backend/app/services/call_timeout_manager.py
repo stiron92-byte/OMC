@@ -88,7 +88,7 @@ class CallTimeoutManager:
                 db, 
                 call_id, 
                 call_status="timeout_no_acceptance",
-                ended_at=datetime.now()
+                ended_at=datetime.utcnow()
             )
             
             # Redis 세션 삭제
@@ -125,7 +125,7 @@ class CallTimeoutManager:
                 db,
                 call_id,
                 call_status="timeout_partial_acceptance", 
-                ended_at=datetime.now()
+                ended_at=datetime.utcnow()
             )
             await redis_client.delete(f"random_call_session:{call_id}")
             
@@ -182,7 +182,7 @@ class CallTimeoutManager:
         """재매칭 세션 생성"""
         try:
             # 새 Call ID 생성
-            new_call_id = f"RC_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{user1_data[:4]}_R"
+            new_call_id = f"RC_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{user1_data[:4]}_R"
             
             # Redis 세션 생성
             session_data = {
@@ -191,8 +191,8 @@ class CallTimeoutManager:
                 "user2_code": user2_data["user_code"],
                 "status": "waiting_acceptance",
                 "is_rematch": True,
-                "created_at": datetime.now().isoformat(),
-                "expires_at": (datetime.now() + timedelta(minutes=2)).isoformat()
+                "created_at": datetime.utcnow().isoformat(),
+                "expires_at": (datetime.utcnow() + timedelta(minutes=2)).isoformat()
             }
             
             await redis_client.setex(
@@ -209,7 +209,7 @@ class CallTimeoutManager:
                 call_id=new_call_id,
                 user1_code=user1_data,
                 user2_code=user2_data["user_code"],
-                scheduled_time=datetime.now(),
+                scheduled_time=datetime.utcnow(),
                 call_status="scheduled",
                 next_action="pending"
             )

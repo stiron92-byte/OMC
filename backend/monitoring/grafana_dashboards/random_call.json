@@ -1,0 +1,81 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "random-call-dashboard",
+    "title": "Random Call - Overview",
+    "timezone": "browser",
+    "schemaVersion": 36,
+    "version": 1,
+    "refresh": "10s",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "type": "stat",
+        "title": "Waiting Users",
+        "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+        "targets": [
+          { "expr": "random_call_waiting_users", "refId": "A" }
+        ],
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "type": "stat",
+        "title": "WS Connections",
+        "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 },
+        "targets": [
+          { "expr": "random_call_ws_connections_total", "refId": "A" }
+        ],
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "type": "timeseries",
+        "title": "Matches vs Timeouts (rate/5m)",
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+        "targets": [
+          { "expr": "rate(random_call_matches_created_total[5m])", "refId": "A", "legendFormat": "matches_rate" },
+          { "expr": "rate(random_call_response_timeouts_total[5m])", "refId": "B", "legendFormat": "timeouts_rate" }
+        ]
+      },
+      {
+        "type": "timeseries",
+        "title": "WS Rate Limited / Dropped (rate/5m)",
+        "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 },
+        "targets": [
+          { "expr": "rate(random_call_ws_rate_limited_total[5m])", "refId": "A", "legendFormat": "ws_rate_limited" },
+          { "expr": "rate(random_call_ws_message_dropped_total[5m])", "refId": "B", "legendFormat": "ws_message_dropped" }
+        ]
+      },
+      {
+        "type": "bargauge",
+        "title": "Connect Time (P50/P90/P99)",
+        "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+        "options": {
+          "reduceOptions": { "calcs": ["lastNotNull"] }
+        },
+        "targets": [
+          { "expr": "histogram_quantile(0.5, sum(rate(random_call_connect_time_seconds_bucket[5m])) by (le))", "refId": "A", "legendFormat": "p50" },
+          { "expr": "histogram_quantile(0.9, sum(rate(random_call_connect_time_seconds_bucket[5m])) by (le))", "refId": "B", "legendFormat": "p90" },
+          { "expr": "histogram_quantile(0.99, sum(rate(random_call_connect_time_seconds_bucket[5m])) by (le))", "refId": "C", "legendFormat": "p99" }
+        ]
+      },
+      {
+        "type": "bargauge",
+        "title": "Call Duration (P50/P90/P99)",
+        "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
+        "options": {
+          "reduceOptions": { "calcs": ["lastNotNull"] }
+        },
+        "targets": [
+          { "expr": "histogram_quantile(0.5, sum(rate(random_call_call_duration_seconds_bucket[5m])) by (le))", "refId": "A", "legendFormat": "p50" },
+          { "expr": "histogram_quantile(0.9, sum(rate(random_call_call_duration_seconds_bucket[5m])) by (le))", "refId": "B", "legendFormat": "p90" },
+          { "expr": "histogram_quantile(0.99, sum(rate(random_call_call_duration_seconds_bucket[5m])) by (le))", "refId": "C", "legendFormat": "p99" }
+        ]
+      }
+    ],
+    "templating": { "list": [] }
+  }
+}
+

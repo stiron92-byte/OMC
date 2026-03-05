@@ -144,7 +144,7 @@ class DocumentVerificationService:
 
     def _generate_document_id(self) -> str:
         """문서 ID 생성"""
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
         random_suffix = uuid.uuid4().hex[:8]
         return f"DOC_{timestamp}_{random_suffix}"
 
@@ -416,7 +416,7 @@ class DocumentVerificationService:
     ):
         """행위 로그 기록"""
         try:
-            log_id = f"LOG_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+            log_id = f"LOG_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
             
             log_record = DocumentVerificationLog(
                 log_id=log_id,

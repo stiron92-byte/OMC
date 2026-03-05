@@ -5,6 +5,7 @@ from typing import Dict, Set, Optional
 from fastapi import WebSocket, WebSocketDisconnect
 from app.database import get_redis
 from app.services.redis_pubsub_service import redis_pubsub_service
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -13,11 +14,16 @@ class WebSocketManager:
         self.active_connections: Dict[int, WebSocket] = {}
         self.user_sessions: Dict[int, str] = {}  # user_id -> session_id
         self.session_users: Dict[str, Set[int]] = {}  # session_id -> set of user_ids
-        # 랜덤통화용 연결 관리
-        self.random_call_connections: Dict[str, WebSocket] = {}  # call_id -> WebSocket
+        # 랜덤통화용 연결 관리 (call_id -> { user_code -> WebSocket })
+        self.random_call_connections: Dict[str, Dict[str, WebSocket]] = {}
         self.random_call_users: Dict[str, Set[str]] = {}  # call_id -> set of user_codes
         self.redis_client = None
         self.pubsub_initialized = False
+        self._random_call_cleanup_tasks: Dict[str, asyncio.Task] = {}
+        try:
+            self._cleanup_grace_seconds = int(os.getenv("RANDOM_CALL_WS_GRACE_SECONDS", "20"))
+        except Exception:
+            self._cleanup_grace_seconds = 20
     
     async def get_redis(self):
         if not self.redis_client:
@@ -212,62 +218,90 @@ class WebSocketManager:
     # 랜덤통화용 WebSocket 관리 함수들
     # ============================================================================
     
-    async def connect_random_call(self, websocket: WebSocket, call_id: str):
-        """랜덤통화용 WebSocket 연결"""
+    async def connect_random_call(self, websocket: WebSocket, call_id: str, user_code: str):
+        """랜덤통화용 WebSocket 연결(참가자 단위)"""
         await websocket.accept()
-        self.random_call_connections[call_id] = websocket
-        
-        # Redis에 랜덤통화 연결 상태 저장
+        if call_id not in self.random_call_connections:
+            self.random_call_connections[call_id] = {}
+        self.random_call_connections[call_id][user_code] = websocket
+
+        # Redis에 연결 상태 저장(가볍게 표시)
         redis_client = await self.get_redis()
-        await redis_client.hset(f"random_call:{call_id}", "websocket_connected", "true")
-        
-        logger.info(f"Random call {call_id} connected to WebSocket")
-    
-    async def disconnect_random_call(self, call_id: str):
-        """랜덤통화용 WebSocket 연결 해제"""
-        if call_id in self.random_call_connections:
-            del self.random_call_connections[call_id]
-        
-        if call_id in self.random_call_users:
-            del self.random_call_users[call_id]
-        
-        # Redis에서 연결 상태 삭제
+        await redis_client.hset(f"random_call:{call_id}", f"ws_{user_code}", "true")
+
+        logger.info(f"Random call {call_id} user {user_code} connected to WebSocket")
+        # Cancel pending cleanup if exists (reconnection within grace)
+        try:
+            task = self._random_call_cleanup_tasks.pop(call_id, None)
+            if task:
+                task.cancel()
+        except Exception:
+            pass
+
+    async def update_random_call_last_seen(self, call_id: str, user_code: str):
+        """랜덤통화 사용자의 최근 활동 시간 기록"""
         try:
             redis_client = await self.get_redis()
-            
-            # Janus 세션 정보 가져오기
-            janus_info = await redis_client.hgetall(f"random_call_janus:{call_id}")
-            
-            # Janus 세션 정리 (비정상 종료 시)
-            if janus_info:
-                try:
-                    from app.services.janus_failover_service import janus_failover_service
-                    janus_session_id = janus_info.get(b'janus_session_id') or janus_info.get('janus_session_id')
-                    if janus_session_id:
-                        if isinstance(janus_session_id, bytes):
-                            janus_session_id = janus_session_id.decode()
-                        # Janus 세션 정리는 자동으로 만료됨 (로깅만)
-                        logger.info(f"Janus session {janus_session_id} for call {call_id} will expire automatically")
-                except Exception as e:
-                    logger.warning(f"Error cleaning up Janus session for call {call_id}: {e}")
-            
+            await redis_client.hset(f"random_call_last_seen:{call_id}", user_code, str(__import__("time").time()))
+            await redis_client.expire(f"random_call_last_seen:{call_id}", 3600)
+        except Exception as e:
+            logger.debug(f"Failed to update last seen for {call_id}/{user_code}: {e}")
+    
+    async def disconnect_random_call_user(self, call_id: str, user_code: str):
+        """특정 사용자의 랜덤통화 WebSocket 연결 해제"""
+        try:
+            if call_id in self.random_call_connections:
+                self.random_call_connections[call_id].pop(user_code, None)
+                if not self.random_call_connections[call_id]:
+                    del self.random_call_connections[call_id]
+            # Redis 표식 제거
+            redis_client = await self.get_redis()
+            await redis_client.hdel(f"random_call:{call_id}", f"ws_{user_code}")
+        except Exception as e:
+            logger.error(f"Error disconnecting user {user_code} for call {call_id}: {e}")
+        # If no users remain, schedule cleanup with grace period
+        try:
+            if call_id not in self.random_call_connections or not self.random_call_connections.get(call_id):
+                await self._schedule_random_call_cleanup(call_id, delay_seconds=self._cleanup_grace_seconds)
+        except Exception as e:
+            logger.debug(f"Failed to schedule cleanup for {call_id}: {e}")
+
+    async def disconnect_random_call(self, call_id: str):
+        """해당 콜의 모든 WebSocket 연결/상태 정리"""
+        try:
+            if call_id in self.random_call_connections:
+                del self.random_call_connections[call_id]
+            if call_id in self.random_call_users:
+                del self.random_call_users[call_id]
+
+            # Redis 정리
+            redis_client = await self.get_redis()
             await redis_client.delete(f"random_call:{call_id}")
             await redis_client.delete(f"random_call_janus:{call_id}")
             await redis_client.delete(f"random_call_users:{call_id}")
         except Exception as e:
             logger.error(f"Error cleaning up Redis for random call {call_id}: {e}")
-        
-        logger.info(f"Random call {call_id} disconnected from WebSocket")
+        logger.info(f"Random call {call_id} disconnected (all users)")
+        # Clear pending cleanup task
+        try:
+            t = self._random_call_cleanup_tasks.pop(call_id, None)
+            if t:
+                t.cancel()
+        except Exception:
+            pass
     
     async def send_to_random_call(self, call_id: str, message: Dict):
-        """랜덤통화에 메시지 전송"""
-        if call_id in self.random_call_connections:
-            websocket = self.random_call_connections[call_id]
-            try:
-                await websocket.send_text(json.dumps(message))
-            except Exception as e:
-                logger.error(f"Error sending message to random call {call_id}: {e}")
-                await self.disconnect_random_call(call_id)
+        """랜덤통화의 모든 참가자에게 메시지 전송"""
+        try:
+            connections = self.random_call_connections.get(call_id, {})
+            for uc, ws in list(connections.items()):
+                try:
+                    await ws.send_text(json.dumps(message))
+                except Exception as e:
+                    logger.error(f"Error sending message to user {uc} in call {call_id}: {e}")
+                    await self.disconnect_random_call_user(call_id, uc)
+        except Exception as e:
+            logger.error(f"Error broadcasting to call {call_id}: {e}")
     
     async def join_random_call(self, user_code: str, call_id: str):
         """사용자를 랜덤통화에 참가시킴"""
@@ -304,7 +338,26 @@ class WebSocketManager:
     
     async def is_random_call_active(self, call_id: str) -> bool:
         """랜덤통화가 활성 상태인지 확인"""
-        return call_id in self.random_call_connections
+        return call_id in self.random_call_connections and bool(self.random_call_connections.get(call_id))
+
+    async def _schedule_random_call_cleanup(self, call_id: str, delay_seconds: int = 20):
+        """Schedule delayed cleanup if no reconnection within grace period."""
+        if call_id in self._random_call_cleanup_tasks:
+            return
+        async def _cleanup():
+            try:
+                await asyncio.sleep(delay_seconds)
+                if call_id not in self.random_call_connections or not self.random_call_connections.get(call_id):
+                    logger.info(f"Cleanup after grace: disconnect random call {call_id}")
+                    await self.disconnect_random_call(call_id)
+            except asyncio.CancelledError:
+                logger.debug(f"Cleanup task cancelled for call {call_id}")
+            except Exception as e:
+                logger.error(f"Cleanup task error for call {call_id}: {e}")
+            finally:
+                self._random_call_cleanup_tasks.pop(call_id, None)
+        task = asyncio.create_task(_cleanup())
+        self._random_call_cleanup_tasks[call_id] = task
 
 # 전역 WebSocket 매니저 인스턴스
 websocket_manager = WebSocketManager() 

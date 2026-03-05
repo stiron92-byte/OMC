@@ -63,7 +63,7 @@ def get_active_calls_by_user(db: Session, user_code: str) -> List[RandomCalls]:
     return db.query(RandomCalls).filter(
         and_(
             or_(RandomCalls.user1_code == user_code, RandomCalls.user2_code == user_code),
-            RandomCalls.call_status.in_([CallStatus.SCHEDULED, CallStatus.COMPLETED])
+            RandomCalls.call_status.in_([CallStatus.SCHEDULED])
         )
     ).all()
 

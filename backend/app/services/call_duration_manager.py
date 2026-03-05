@@ -85,7 +85,7 @@ class CallDurationManager:
                 db,
                 call_id,
                 call_status="completed", 
-                ended_at=datetime.now(),
+                ended_at=datetime.utcnow(),
                 ended_by_user_id="system"
             )
             
@@ -119,7 +119,7 @@ class CallDurationManager:
                 "call_id": call_id,
                 "reason": reason,
                 "message": "통화 시간이 10분에 도달하여 자동으로 종료되었습니다.",
-                "timestamp": datetime.now().isoformat()
+                "timestamp": datetime.utcnow().isoformat()
             }
             
             # 양쪽 사용자에게 전송
@@ -254,7 +254,7 @@ class CallDurationManager:
                 return self.max_call_duration
             
             start_time = datetime.fromisoformat(started_at)
-            elapsed = (datetime.now() - start_time).total_seconds()
+            elapsed = (datetime.utcnow() - start_time).total_seconds()
             remaining = max(0, self.max_call_duration - elapsed)
             
             return int(remaining)

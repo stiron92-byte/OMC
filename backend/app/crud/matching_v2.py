@@ -20,8 +20,8 @@ def create_matching_session(
     expires_in_hours: int = 72
 ) -> MatchingSessions:
     """매칭 세션 생성"""
-    matching_id = f"MATCH_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{str(uuid.uuid4())[:8]}"
-    expires_at = datetime.now() + timedelta(hours=expires_in_hours)
+    matching_id = f"MATCH_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{str(uuid.uuid4())[:8]}"
+    expires_at = datetime.utcnow() + timedelta(hours=expires_in_hours)
     
     session = MatchingSessions(
         matching_id=matching_id,
@@ -73,10 +73,10 @@ def update_matching_session_status(
     session.status = status
     if matched_user_code:
         session.matched_user_code = matched_user_code
-        session.matched_at = datetime.now()
+        session.matched_at = datetime.utcnow()
     
     if status in ['completed', 'failed']:
-        session.completed_at = datetime.now()
+        session.completed_at = datetime.utcnow()
     
     db.commit()
     db.refresh(session)
@@ -99,7 +99,7 @@ def update_candidate_response(
     for candidate in session.candidates:
         if candidate.get('user_code') == candidate_code:
             candidate['response'] = response
-            candidate['responded_at'] = datetime.now().isoformat()
+            candidate['responded_at'] = datetime.utcnow().isoformat()
             if rejection_reason:
                 candidate['rejection_reason'] = rejection_reason
         updated_candidates.append(candidate)
@@ -123,7 +123,7 @@ def create_matching_history(
         other_user_code=other_user_code,
         result=result,
         rejection_reason=rejection_reason,
-        attempted_at=datetime.now()
+        attempted_at=datetime.utcnow()
     )
     
     db.add(history)
@@ -138,7 +138,7 @@ def get_matching_history(
     days: int = 30
 ) -> List[MatchingHistory]:
     """특정 사용자와의 매칭 히스토리 조회"""
-    cutoff_date = datetime.now() - timedelta(days=days)
+    cutoff_date = datetime.utcnow() - timedelta(days=days)
     
     return db.query(MatchingHistory).filter(
         and_(
@@ -206,7 +206,7 @@ def update_place_selection(
         'date': selected_date,
         'time': selected_time,
         'selected_by': selected_by,
-        'selected_at': datetime.now().isoformat()
+        'selected_at': datetime.utcnow().isoformat()
     })
     
     place.selected_dates = selected_dates
@@ -229,7 +229,7 @@ def complete_matching(
     
     # 매칭 세션 상태 업데이트
     session.status = 'completed'
-    session.completed_at = datetime.now()
+    session.completed_at = datetime.utcnow()
     
     # 최종 장소 정보 업데이트
     if final_place_id and final_date and final_time:
@@ -248,7 +248,7 @@ def complete_matching(
         ).first()
         if wallet and wallet.heart_balance >= 1:
             wallet.heart_balance -= 1
-            wallet.updated_at = datetime.now()
+            wallet.updated_at = datetime.utcnow()
     
     db.commit()
     return True
@@ -292,7 +292,7 @@ def cleanup_expired_sessions(db: Session) -> int:
     """만료된 매칭 세션 정리"""
     expired_sessions = db.query(MatchingSessions).filter(
         and_(
-            MatchingSessions.expires_at < datetime.now(),
+            MatchingSessions.expires_at < datetime.utcnow(),
             MatchingSessions.status.in_(['searching', 'waiting_response'])
         )
     ).all()
@@ -300,7 +300,7 @@ def cleanup_expired_sessions(db: Session) -> int:
     count = 0
     for session in expired_sessions:
         session.status = 'expired'
-        session.completed_at = datetime.now()
+        session.completed_at = datetime.utcnow()
         count += 1
     
     db.commit()

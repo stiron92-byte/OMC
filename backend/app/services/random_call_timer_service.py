@@ -10,6 +10,10 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
+from app.services.metrics import (
+    random_call_response_timeouts,
+    random_call_calls_completed,
+)
 
 class RandomCallTimerService:
     def __init__(self):
@@ -44,6 +48,10 @@ class RandomCallTimerService:
                 
                 if connected_count < 2:
                     logger.warning(f"⏰ Response timeout for call {call_id}. Connected: {connected_count}/2")
+                    try:
+                        random_call_response_timeouts.inc()
+                    except Exception:
+                        pass
                     
                     # 연결된 유저에게 알림
                     await websocket_manager.send_to_random_call(call_id, {
@@ -222,6 +230,15 @@ class RandomCallTimerService:
                 call.ended_at = datetime.utcnow()
                 call.ended_by_user_code = None  # 시스템에 의한 종료
                 new_db.commit()
+                # 통화 지속시간 히스토그램
+                try:
+                    from app.services.metrics import random_call_call_duration_seconds
+                    if call.started_at and call.ended_at:
+                        duration = (call.ended_at - call.started_at).total_seconds()
+                        if duration >= 0:
+                            random_call_call_duration_seconds.observe(duration)
+                except Exception:
+                    pass
             
             # 3. WebSocket 연결 종료
             await asyncio.sleep(2)  # 2초 후 연결 종료 (메시지 전달 시간)
@@ -234,6 +251,10 @@ class RandomCallTimerService:
             await redis_client.delete(f"random_call_session:{call_id}")
             
             logger.info(f"Call {call_id} automatically ended after 5 minutes")
+            try:
+                random_call_calls_completed.inc()
+            except Exception:
+                pass
             
         except Exception as e:
             logger.error(f"Error in automatic call end for call {call_id}: {e}")

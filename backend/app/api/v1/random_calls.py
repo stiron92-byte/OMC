@@ -4,7 +4,7 @@
 - 통화 상태 관리
 - 통화 기록 조회
 """
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
 from datetime import datetime, timedelta
@@ -21,6 +21,8 @@ from app.schemas.random_calls import (
 from app.crud import random_calls as crud
 from app.models.random_calls import CallStatus, NextAction
 from app.services.random_call_service import RandomCallService
+from app.services.rate_limiter import enforce_rate_limit
+from app.services.logging_setup import set_call_context, clear_call_context
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,12 @@ async def start_random_matching(
     """
     try:
         logger.info(f"Random matching request from user: {current_user.user_code}")
+        # 레이트 리미트 (사용자 단위, 1분 10회)
+        await enforce_rate_limit(
+            key=f"rl:user:{current_user.user_code}:start-matching",
+            max_requests=10,
+            window_seconds=60
+        )
         
         # URL의 user_code와 토큰의 user_code 일치 확인
         if current_user.user_code != user_code:
@@ -154,6 +162,13 @@ async def cancel_random_matching(
                 detail="요청한 사용자와 인증된 사용자가 일치하지 않습니다."
             )
         
+        # 레이트 리미트 (사용자 단위, 1분 10회)
+        await enforce_rate_limit(
+            key=f"rl:user:{current_user.user_code}:cancel-matching",
+            max_requests=10,
+            window_seconds=60
+        )
+
         random_call_service = RandomCallService(db)
         await random_call_service.remove_user_from_random_queue(current_user.user_code)
         
@@ -370,7 +385,7 @@ async def join_random_call(
         
         # 통화 상태 업데이트
         call.call_status = CallStatus.SCHEDULED
-        call.started_at = datetime.now()
+        call.started_at = datetime.utcnow()
         db.commit()
         
         return {
@@ -395,6 +410,7 @@ async def join_random_call(
 @router.get("/call-status/{call_id}")
 async def get_call_connection_status(
     call_id: str,
+    request: Request,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -403,6 +419,22 @@ async def get_call_connection_status(
     - 참가자 수, 연결된 사용자 목록 반환
     """
     try:
+        # rate limit: status polling
+        await enforce_rate_limit(
+            key=f"rl:user:{current_user.user_code}:call-status:{call_id}",
+            max_requests=60,
+            window_seconds=60
+        )
+        # rate limit: IP-based protection
+        try:
+            client_ip = request.client.host if request and request.client else "unknown"
+        except Exception:
+            client_ip = "unknown"
+        await enforce_rate_limit(
+            key=f"rl:ip:{client_ip}:call-status",
+            max_requests=120,
+            window_seconds=60
+        )
         from app.websocket_manager import websocket_manager
         from app.database import get_redis
         
@@ -428,6 +460,12 @@ async def get_call_connection_status(
         redis_client = await get_redis()
         redis_users = await redis_client.smembers(f"random_call_users:{call_id}")
         redis_users_list = [u.decode() if isinstance(u, bytes) else u for u in redis_users] if redis_users else []
+        # 세션 상태
+        session_info = await redis_client.hgetall(f"random_call_session:{call_id}")
+        session_status = None
+        if session_info:
+            v = session_info.get(b"status") or session_info.get("status")
+            session_status = v.decode() if isinstance(v, bytes) else v
         
         return {
             "call_id": call_id,
@@ -436,6 +474,7 @@ async def get_call_connection_status(
             "redis_users": redis_users_list,
             "total_connected": len(connected_users),
             "both_connected": len(connected_users) >= 2,
+            "session_status": session_status,
             "user1": call.user1_code,
             "user2": call.user2_code
         }
@@ -460,6 +499,11 @@ async def end_random_call(
     랜덤통화 종료
     """
     try:
+        # 로깅 컨텍스트
+        try:
+            set_call_context(call_id, current_user.user_code if hasattr(current_user, 'user_code') else None)
+        except Exception:
+            pass
         # 통화 권한 확인
         call = crud.get_random_call(db, call_id)
         if not call:
@@ -478,21 +522,29 @@ async def end_random_call(
         from app.services.random_call_timer_service import random_call_timer_service
         await random_call_timer_service.cancel_response_timer(call_id)
         await random_call_timer_service.cancel_call_duration_timer(call_id)
-        
+
         # 통화 상태 업데이트
         call.call_status = CallStatus.ENDED_BY_USER
-        call.ended_at = datetime.now()
+        call.ended_at = datetime.utcnow()
         call.ended_by_user_code = current_user.user_code
         db.commit()
-        
-        # Redis에서 Janus 세션 정보 삭제
+
+        # Redis 등 리소스 정리 (공통 유틸)
         try:
-            from app.database import get_redis
-            redis_client = await get_redis()
-            session_key = f"random_call_janus:{call_id}"
-            await redis_client.delete(session_key)
+            from app.services.random_call_cleanup import cleanup_random_call_resources
+            await cleanup_random_call_resources(call_id)
         except Exception as e:
-            logger.warning(f"Failed to clean up Redis session: {e}")
+            logger.warning(f"Failed to cleanup resources for call {call_id}: {e}")
+
+        # 메트릭: 통화 지속시간 기록(수동 종료)
+        try:
+            from app.services.metrics import random_call_call_duration_seconds
+            if call.started_at and call.ended_at:
+                duration = (call.ended_at - call.started_at).total_seconds()
+                if duration >= 0:
+                    random_call_call_duration_seconds.observe(duration)
+        except Exception:
+            pass
         
         return {
             "success": True,
@@ -508,3 +560,8 @@ async def end_random_call(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"통화 종료 중 오류가 발생했습니다: {str(e)}"
         ) 
+    finally:
+        try:
+            clear_call_context()
+        except Exception:
+            pass

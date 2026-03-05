@@ -61,7 +61,7 @@ class DailyMatchingScheduler:
     @circuit_breaker(name="daily_matching", failure_threshold=3, timeout=300)
     async def run_daily_matching(self):
         """일일 매칭 실행 - 오후 8시 정각"""
-        start_time = datetime.now()
+        start_time = datetime.utcnow()
         logger.info(f"🚀 Daily random matching started at {start_time}")
         
         db = SessionLocal()
@@ -90,7 +90,7 @@ class DailyMatchingScheduler:
             # 5. 통계 기록
             await self.record_daily_stats(db, len(eligible_users), len(matched_pairs), start_time)
             
-            logger.info(f"✅ Daily matching completed in {datetime.now() - start_time}")
+            logger.info(f"✅ Daily matching completed in {datetime.utcnow() - start_time}")
             
         except Exception as e:
             logger.error(f"❌ Daily matching failed: {e}")
@@ -102,7 +102,7 @@ class DailyMatchingScheduler:
     async def get_eligible_users(self, db: Session) -> List[Dict[str, Any]]:
         """자격 있는 사용자 조회"""
         # 14일 이내 로그인 + 랜덤전화 동의 사용자
-        fourteen_days_ago = datetime.now() - timedelta(days=14)
+        fourteen_days_ago = datetime.utcnow() - timedelta(days=14)
         
         query = db.query(
             Users.user_code,
@@ -169,7 +169,7 @@ class DailyMatchingScheduler:
                 matched_pairs.append({
                     "user1": male,
                     "user2": best_match,
-                    "scheduled_time": datetime.now()
+                    "scheduled_time": datetime.utcnow()
                 })
                 
                 used_users.add(male["user_code"])
@@ -185,7 +185,7 @@ class DailyMatchingScheduler:
         for pair in matched_pairs:
             try:
                 # Call ID 생성
-                call_id = f"RC_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{pair['user1']['user_code'][:4]}"
+                call_id = f"RC_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{pair['user1']['user_code'][:4]}"
                 
                 # Redis 세션 저장 (2분 TTL)
                 session_data = {
@@ -193,8 +193,8 @@ class DailyMatchingScheduler:
                     "user1_code": pair["user1"]["user_code"],
                     "user2_code": pair["user2"]["user_code"],
                     "status": "waiting_acceptance",
-                    "created_at": datetime.now().isoformat(),
-                    "expires_at": (datetime.now() + timedelta(minutes=2)).isoformat()
+                    "created_at": datetime.utcnow().isoformat(),
+                    "expires_at": (datetime.utcnow() + timedelta(minutes=2)).isoformat()
                 }
                 
                 await redis_client.setex(
@@ -262,8 +262,8 @@ class DailyMatchingScheduler:
                 "total_eligible_users": total_users,
                 "matched_pairs": matched_pairs,
                 "matching_rate": (matched_pairs * 2 / total_users * 100) if total_users > 0 else 0,
-                "execution_time": (datetime.now() - start_time).total_seconds(),
-                "timestamp": datetime.now().isoformat()
+                "execution_time": (datetime.utcnow() - start_time).total_seconds(),
+                "timestamp": datetime.utcnow().isoformat()
             }
             
             logger.info(f"📈 Daily stats: {stats}")

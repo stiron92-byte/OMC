@@ -25,7 +25,7 @@ def validate_password(password: str) -> bool:
 
 def generate_user_code(db: Session) -> str:
     """U + 년도 끝 2자리 + 5자리 숫자 증가 방식으로 user_code 생성"""
-    current_year = datetime.now().year
+    current_year = datetime.utcnow().year
     year_suffix = str(current_year)[-2:]  # 년도 끝 2자리
     
     # 현재 년도의 가장 큰 user_code 조회
@@ -110,7 +110,7 @@ def create_user_signup(db: Session, signup_data) -> dict:
         wallet = UserHeartWallet(
             user_code=user_code,
             heart_balance=1,
-            updated_at=datetime.now()
+            updated_at=datetime.utcnow()
         )
         db.add(wallet)
         

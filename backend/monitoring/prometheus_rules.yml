@@ -1,0 +1,23 @@
+groups:
+- name: random-call-alerts
+  rules:
+  - alert: HighResponseTimeoutRate
+    expr: rate(random_call_response_timeouts_total[5m]) / clamp_min(rate(random_call_matches_created_total[5m]), 1) > 0.3
+    for: 10m
+    labels: { severity: warning }
+    annotations:
+      summary: "Random call response timeout rate high (>30%)"
+  - alert: LowMatchThroughput
+    expr: rate(random_call_matches_created_total[10m]) < 0.1
+    for: 15m
+    labels: { severity: warning }
+    annotations:
+      summary: "Random call match throughput low"
+  - alert: BackendUnhealthy
+    expr: probe_success{job="omc-backend-health"} == 0
+    for: 2m
+    labels: { severity: critical }
+    annotations:
+      summary: "Backend health endpoint failing"
+
+

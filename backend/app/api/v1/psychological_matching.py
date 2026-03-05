@@ -51,7 +51,7 @@ def get_top_recommendations(request: RecommendationRequest, db: Session = Depend
             user_code=request.user_code,
             candidates=candidates,
             total_count=len(candidates),
-            calculated_at=datetime.now()
+            calculated_at=datetime.utcnow()
         )
         
     except Exception as e:
@@ -73,7 +73,7 @@ def get_psychological_matching_statistics(db: Session = Depends(get_db), current
             successful_matches=stats.get("successful_matches", 0),
             success_rate=stats.get("success_rate", 0.0),
             average_scores=stats.get("average_scores", {}),
-            calculated_at=datetime.now()
+            calculated_at=datetime.utcnow()
         )
         
     except Exception as e:

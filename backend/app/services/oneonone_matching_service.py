@@ -332,7 +332,7 @@ class OneOnOneMatchingService:
         """나이 계산"""
         if not birthdate:
             return 0
-        return relativedelta(datetime.now(), birthdate).years
+        return relativedelta(datetime.utcnow(), birthdate).years
     
     def _is_location_compatible(self, user_location: str, candidate_location: str) -> bool:
         """지역 호환성 확인"""
@@ -629,7 +629,7 @@ class OneOnOneMatchingService:
         """매칭 통계 조회"""
         try:
             # 최근 30일 매칭 통계 (간단한 통계)
-            start_date = datetime.now() - timedelta(days=30)
+            start_date = datetime.utcnow() - timedelta(days=30)
             
             # 설문 답변 통계
             total_answers = self.db.query(UserSurveyAnswer).filter(
